@@ -135,7 +135,7 @@ export function RepurposingStudioTab({
         type: selectedType,
         title: `${typeLabel} — ${metadata.title.slice(0, 45)}...`,
         content: generatedText,
-        modelUsed: 'gemini-3.8-flash',
+        modelUsed: 'gemini-4-hydrogen',
         createdAt: Date.now(),
         isSaved: true,
       });

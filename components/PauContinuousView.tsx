@@ -84,6 +84,9 @@ interface PauContinuousViewProps {
   result: PauAnalysisResult;
   videoTitle?: string;
   videoId?: string;
+  promptName?: string;
+  promptVersion?: string;
+  modelUsed?: string;
   onBack: () => void;
   backButtonText?: string;
 }
@@ -92,6 +95,9 @@ export function PauContinuousView({
   result,
   videoTitle,
   videoId,
+  promptName,
+  promptVersion,
+  modelUsed,
   onBack,
   backButtonText = 'Volver al video y comentarios',
 }: PauContinuousViewProps) {
@@ -125,7 +131,9 @@ export function PauContinuousView({
       const mdContent = generatePauMarkdown(result, {
         videoTitle: currentVideoTitle,
         videoId: videoId || result.videoId,
-        modelUsed: (result as any).modelUsed,
+        modelUsed: modelUsed || (result as any).modelUsed,
+        promptName,
+        promptVersion,
       });
 
       const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
@@ -215,6 +223,9 @@ export function PauContinuousView({
     deseos = [],
     que_ha_intentado = [],
     voz_del_cliente = [],
+    dolor_futuro,
+    disposicion_compra,
+    brecha_mercado,
     ideas_pau = [],
     recomendacion_final,
   } = result;
@@ -259,6 +270,21 @@ export function PauContinuousView({
               {currentVideoTitle}
             </span>
             <span>·</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-[#121111] dark:text-slate-200">
+              Prompt: {promptName || 'Detector PAU'}
+            </span>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-50 text-[#2848F0] dark:bg-blue-950 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
+              {promptVersion || 'v2.0'}
+            </span>
+            {modelUsed && (
+              <>
+                <span>·</span>
+                <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                  {modelUsed.replace('gemini-', '')}
+                </span>
+              </>
+            )}
+            <span>·</span>
             <span className="font-mono tabular-nums">
               {meta?.comentarios_analizados || 0} comentarios analizados
             </span>
@@ -266,7 +292,7 @@ export function PauContinuousView({
               <>
                 <span>·</span>
                 <span className="font-mono tabular-nums text-[#5B5B66] dark:text-slate-500">
-                  {meta.comentarios_descartados} descartados (spam/cortos)
+                  {meta.comentarios_descartados} descartados
                 </span>
               </>
             )}
@@ -614,6 +640,43 @@ export function PauContinuousView({
             )}
           </div>
         </div>
+
+        {/* Dolor Futuro a 1 Mes (Visión Cruda y Consecuencias dentro de 30 días) */}
+        {dolor_futuro && dolor_futuro.descripcion && (
+          <div className="rounded-2xl border-2 border-red-200/90 bg-gradient-to-r from-red-50/80 via-rose-50/40 to-white dark:border-red-900/50 dark:bg-gradient-to-r dark:from-red-950/40 dark:via-rose-950/20 dark:to-slate-950 p-5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+                <ShieldAlert className="h-4 w-4" />
+                <h3 className="text-xs font-bold font-heading uppercase tracking-wider">
+                  Dolor Futuro a 1 Mes (Crudeza Emocional dentro de 30 días)
+                </h3>
+              </div>
+              <span className="text-[10px] font-bold text-red-700 bg-red-100 dark:text-red-300 dark:bg-red-950 px-2.5 py-0.5 rounded-full font-mono uppercase">
+                Si no resuelve hoy
+              </span>
+            </div>
+
+            <p className="text-xs sm:text-sm text-[#121111] dark:text-slate-200 leading-relaxed font-medium">
+              <BilingualInlineText text={dolor_futuro.descripcion} />
+            </p>
+
+            {dolor_futuro.evidencia && dolor_futuro.evidencia.length > 0 && (
+              <div className="pt-2 border-t border-red-100 dark:border-red-900/40 space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-red-800 dark:text-red-400 font-heading">
+                  Evidencia Textual en Comentarios:
+                </span>
+                <ul className="space-y-1 text-xs text-[#5B5B66] dark:text-slate-300">
+                  {dolor_futuro.evidencia.map((ev, i) => (
+                    <li key={i} className="flex items-start gap-1.5 italic">
+                      <span className="text-red-400 font-bold">•</span>
+                      <BilingualInlineText text={ev} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* BLOQUE 4: LA VOZ DEL CLIENTE (CITAS VERIFICADAS) */}
@@ -778,6 +841,122 @@ export function PauContinuousView({
                 <p className="text-emerald-950/80 dark:text-slate-300">{recomendacion_final.siguiente_paso}</p>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Métricas v2: Disposición de Compra y Brecha de Mercado */}
+        {(disposicion_compra || brecha_mercado) && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Disposición de Compra */}
+            {disposicion_compra && (
+              <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400 font-heading">
+                    Disposición de Compra Real
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold font-mono uppercase ${
+                        disposicion_compra.nivel === 'alta'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          : disposicion_compra.nivel === 'media'
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                          : 'bg-neutral-100 text-neutral-800 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      Nivel {disposicion_compra.nivel}
+                    </span>
+                    {disposicion_compra.nivel_numerico ? (
+                      <span className="text-xs font-mono font-bold text-[#121111] dark:text-white">
+                        {disposicion_compra.nivel_numerico}/10
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+
+                <p className="text-xs text-[#5B5B66] dark:text-slate-300 leading-relaxed font-medium">
+                  <BilingualInlineText text={disposicion_compra.motivo} />
+                </p>
+
+                {disposicion_compra.senales && disposicion_compra.senales.length > 0 && (
+                  <div className="pt-2 border-t border-neutral-100 dark:border-slate-800 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400 font-heading">
+                      Señales de Intención Detectadas:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {disposicion_compra.senales.map((s, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60"
+                        >
+                          ✓ <BilingualInlineText text={s} />
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Brecha de Mercado & Saturación Real */}
+            {brecha_mercado && (
+              <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400 font-heading">
+                    Brecha de Mercado & Saturación
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-blue-50 text-[#2848F0] dark:bg-blue-950 dark:text-blue-300 border border-blue-200/60">
+                      Saturación: {brecha_mercado.saturacion}
+                    </span>
+                    {brecha_mercado.recomendacion && (
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase font-mono ${
+                          brecha_mercado.recomendacion === 'crear'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            : brecha_mercado.recomendacion === 'no_crear'
+                            ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                        }`}
+                      >
+                        {brecha_mercado.recomendacion === 'no_crear' ? '🚫 No Crear' : `Dictamen: ${brecha_mercado.recomendacion}`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#121111] dark:text-slate-300 font-heading">
+                    Ángulo de Diferenciación:
+                  </span>
+                  <p className="text-xs text-[#5B5B66] dark:text-slate-300 leading-relaxed font-medium">
+                    <BilingualInlineText text={brecha_mercado.oportunidad} />
+                  </p>
+                </div>
+
+                {brecha_mercado.evidencia && brecha_mercado.evidencia.length > 0 && (
+                  <div className="pt-2 border-t border-neutral-100 dark:border-slate-800 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400 font-heading">
+                      Evidencia en Comentarios:
+                    </span>
+                    <ul className="space-y-1 text-xs text-[#5B5B66] dark:text-slate-300">
+                      {brecha_mercado.evidencia.map((ev, i) => (
+                        <li key={i} className="flex items-start gap-1.5 italic">
+                          <span className="text-blue-400 font-bold">•</span>
+                          <BilingualInlineText text={ev} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {brecha_mercado.limitaciones && (
+                  <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 italic pt-1 border-t border-neutral-100 dark:border-slate-800">
+                    ⚠️ Limitación: {brecha_mercado.limitaciones}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
 

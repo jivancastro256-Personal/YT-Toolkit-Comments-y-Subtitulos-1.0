@@ -166,6 +166,9 @@ export function PromptOutputsTab({
         result={activeViewingRecord.result}
         videoTitle={activeViewingRecord.videoTitle}
         videoId={activeViewingRecord.videoId}
+        promptName={activeViewingRecord.promptName}
+        promptVersion={activeViewingRecord.promptVersion || (activeViewingRecord.promptId?.includes('v1') ? 'v1.0' : 'v2.0')}
+        modelUsed={activeViewingRecord.modelUsed}
         onBack={() => setActiveViewingRecord(null)}
         backButtonText="Volver al historial de Salidas prompt"
       />
@@ -270,6 +273,7 @@ export function PromptOutputsTab({
                 <tr className="border-b border-neutral-200/90 bg-[#FAFAFA] text-[11px] font-bold uppercase tracking-wider text-[#5B5B66] dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 font-heading">
                   <th className="py-3 px-4">Video Analizado</th>
                   <th className="py-3 px-4">Prompt Ejecutado</th>
+                  <th className="py-3 px-4">Versión</th>
                   <th className="py-3 px-4">Modelo Gemini</th>
                   <th className="py-3 px-4 text-center">Comentarios</th>
                   <th className="py-3 px-4">Fecha y Hora</th>
@@ -305,7 +309,7 @@ export function PromptOutputsTab({
                             onClick={() => {
                               if (onOpenVideoWatch) {
                                 onOpenVideoWatch({
-                                  id: item.videoId,
+                                   id: item.videoId,
                                   title: item.videoTitle,
                                   channelTitle: item.channelTitle || '',
                                   description: '',
@@ -336,6 +340,13 @@ export function PromptOutputsTab({
                           ID: {item.promptId}
                         </span>
                       </div>
+                    </td>
+
+                    {/* Columna Versión (solicitada por el usuario antes del modelo Gemini) */}
+                    <td className="py-3 px-4">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-50 text-[#2848F0] dark:bg-blue-950 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
+                        {item.promptVersion || (item.promptId?.includes('v1') ? 'v1.0' : 'v2.0')}
+                      </span>
                     </td>
 
                     {/* Columna Modelo */}

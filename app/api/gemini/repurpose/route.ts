@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { RepurposedContentType } from '@/lib/types';
+import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,12 +14,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = getResolvedServerSecrets().geminiApiKey;
     if (!apiKey) {
       return NextResponse.json(
         {
           error:
-            'La clave GEMINI_API_KEY no está configurada en las variables de entorno. Por favor, actívala en el panel de Secrets de AI Studio.',
+            'Falta la clave de Gemini. Configúrala en Configuración > Proveedores de IA o en GEMINI_API_KEY.',
         },
         { status: 500 }
       );
@@ -129,7 +130,7 @@ ${transcriptText.slice(0, 15000)}
     }
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       contents: promptUser,
       config: {
         systemInstruction: promptSystem,
@@ -140,7 +141,7 @@ ${transcriptText.slice(0, 15000)}
 
     return NextResponse.json({
       content: generatedText,
-      modelUsed: 'gemini-3.8-flash',
+      modelUsed: 'gemini-4-hydrogen',
       type,
       videoTitle,
       createdAt: Date.now(),

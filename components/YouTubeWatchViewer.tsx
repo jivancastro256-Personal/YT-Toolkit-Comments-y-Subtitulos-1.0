@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -32,6 +32,7 @@ import {
   Sparkles,
   AlertTriangle,
   Cpu,
+  Radio,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -47,7 +48,9 @@ import {
 import { getContentRepository } from '@/lib/repository';
 import { PauDetectorModal } from './PauDetectorModal';
 import { PauContinuousView } from './PauContinuousView';
+import { LiveChatDownloader } from './LiveChatDownloader';
 import { AVAILABLE_GEMINI_MODELS, AvailableGeminiModelId } from '@/lib/pau-prompt';
+import { getStoredPrompts, getActivePauPromptId } from '@/lib/prompt-library';
 
 interface YouTubeWatchViewerProps {
   video: YouTubeSearchResultItem;
@@ -135,6 +138,26 @@ export function YouTubeWatchViewer({
 }: YouTubeWatchViewerProps) {
   const [isDescExpanded, setIsDescExpanded] = useState(false);
   const [copiedTags, setCopiedTags] = useState(false);
+  const [copiedVideoLink, setCopiedVideoLink] = useState(false);
+
+  // Ordenamiento de comentarios: Principales (Destacados), Más recientes, Más antiguos
+  const [commentsSortBy, setCommentsSortBy] = useState<'top' | 'newest' | 'oldest'>('top');
+
+  const handleCopyVideoLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`https://www.youtube.com/watch?v=${video.id}`);
+      setCopiedVideoLink(true);
+      setTimeout(() => setCopiedVideoLink(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  // Scroll instantáneo al tope al cargar el visor del video
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    document.documentElement.scrollTo({ top: 0, behavior: 'instant' });
+  }, [video.id]);
 
   // Metadatos profundos (trae la descripción original íntegra y tags completos de YouTube)
   const [fullMetadata, setFullMetadata] = useState<YouTubeVideoMetadata | null>(null);
@@ -142,8 +165,62 @@ export function YouTubeWatchViewer({
 
   // Estados de comentarios
   const [comments, setComments] = useState<YouTubeCommentItem[]>([]);
+  const [totalCommentsCount, setTotalCommentsCount] = useState<number>(0);
   const [isLoadingComments, setIsLoadingComments] = useState(true);
   const [selectedCommentIds, setSelectedCommentIds] = useState<Set<string>>(new Set());
+  const [commentsViewMode, setCommentsViewMode] = useState<'normal' | 'live'>('normal');
+
+  const fallbackMetadata: YouTubeVideoMetadata = useMemo(() => {
+    return {
+      videoId: video.id,
+      title: video.title,
+      channelTitle: video.channelTitle,
+      url: `https://www.youtube.com/watch?v=${video.id}`,
+      description: video.description || '',
+      createdAt: 0,
+      thumbnails: {
+        hq: { quality: 'hq', label: 'HQ', url: video.thumbnailUrl, width: 480, height: 360 },
+        mq: { quality: 'mq', label: 'MQ', url: video.thumbnailUrl, width: 320, height: 180 },
+        default: { quality: 'default', label: 'Default', url: video.thumbnailUrl, width: 120, height: 90 },
+      },
+    };
+  }, [video]);
+
+  // Comentarios ordenados según filtro seleccionado
+  const sortedComments = useMemo(() => {
+    const list = [...comments];
+    if (commentsSortBy === 'newest') {
+      return list.sort((a, b) => {
+        const timeA = new Date(a.publishedAt || 0).getTime();
+        const timeB = new Date(b.publishedAt || 0).getTime();
+        if (!isNaN(timeA) && !isNaN(timeB)) return timeB - timeA;
+        return 0;
+      });
+    }
+    if (commentsSortBy === 'oldest') {
+      return list.sort((a, b) => {
+        const timeA = new Date(a.publishedAt || 0).getTime();
+        const timeB = new Date(b.publishedAt || 0).getTime();
+        if (!isNaN(timeA) && !isNaN(timeB)) return timeA - timeB;
+        return 0;
+      });
+    }
+    // 'top': Principales / Destacados por número de 'me gusta'
+    return list.sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0));
+  }, [comments, commentsSortBy]);
+
+  // Suma de hilos principales + respuestas anidadas y conteo oficial total de YouTube
+  const totalWithRepliesLoaded = useMemo(() => {
+    return comments.reduce(
+      (sum, c) => sum + 1 + Math.max(c.replyCount || 0, c.replies?.length || 0),
+      0
+    );
+  }, [comments]);
+
+  const officialCommentTotal = useMemo(() => {
+    const metaCount = parseInt(String(fullMetadata?.commentCount || '0').replace(/[^\d]/g, ''), 10) || 0;
+    return Math.max(totalCommentsCount, metaCount, totalWithRepliesLoaded);
+  }, [totalCommentsCount, fullMetadata?.commentCount, totalWithRepliesLoaded]);
 
   // Hilos de respuestas expandidos (set de comment IDs)
   const [expandedReplyThreads, setExpandedReplyThreads] = useState<Set<string>>(new Set());
@@ -166,7 +243,10 @@ export function YouTubeWatchViewer({
   const [playlistToast, setPlaylistToast] = useState<string | null>(null);
 
   // Estados para el Detector de Problemas Urgentes PAU (IA)
-  const [pauLimit, setPauLimit] = useState<PauCommentsLimit>(100);
+  const [pauLimit, setPauLimit] = useState<PauCommentsLimit>(200);
+  const [selectedPromptId, setSelectedPromptId] = useState<string>(() => {
+    return getActivePauPromptId();
+  });
   const [selectedGeminiModel, setSelectedGeminiModel] = useState<AvailableGeminiModelId>(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('pau_preferred_model') as AvailableGeminiModelId;
@@ -174,7 +254,7 @@ export function YouTubeWatchViewer({
         return stored;
       }
     }
-    return 'gemini-3.8-flash';
+    return 'gemini-4-hydrogen';
   });
   const [isAnalyzingPau, setIsAnalyzingPau] = useState(false);
   const [pauError, setPauError] = useState<string | null>(null);
@@ -260,23 +340,41 @@ export function YouTubeWatchViewer({
 
     try {
       let commentsToAnalyze = comments;
-      if (commentsToAnalyze.length === 0) {
-        const resComments = await fetch(
-          `/api/youtube/comments?videoId=${video.id}${apiKey ? `&apiKey=${encodeURIComponent(apiKey)}` : ''}`
-        );
+      const desiredMax = pauLimit === 'all' ? 10000 : pauLimit;
+      const needsMoreComments =
+        commentsToAnalyze.length === 0 ||
+        (Boolean(apiKey) && desiredMax > 1500 && commentsToAnalyze.length >= 1400 && commentsToAnalyze.length < desiredMax);
+
+      if (needsMoreComments) {
+        const qComments = new URLSearchParams({
+          videoId: video.id,
+          max: String(desiredMax),
+        });
+        if (apiKey) qComments.set('apiKey', apiKey);
+
+        const resComments = await fetch(`/api/youtube/comments?${qComments.toString()}`);
         const dataComments = await resComments.json();
         if (dataComments.comments && dataComments.comments.length > 0) {
           commentsToAnalyze = dataComments.comments;
           setComments(dataComments.comments);
-        } else {
+          if (typeof dataComments.totalResults === 'number') {
+            setTotalCommentsCount(dataComments.totalResults);
+          }
+        } else if (commentsToAnalyze.length === 0) {
           throw new Error('No hay comentarios descargados para este video. Asegúrate de cargarlos o verifica que el video tenga comentarios públicos.');
         }
       }
 
-      let customPrompt: string | undefined = undefined;
+      const libraryPrompts = getStoredPrompts();
+      const currentPrompt =
+        libraryPrompts.find((p) => p.id === selectedPromptId) ||
+        libraryPrompts.find((p) => p.id === 'prompt-pau-v2') ||
+        libraryPrompts[0];
+
+      let customPrompt: string | undefined = currentPrompt?.promptText;
       if (typeof window !== 'undefined') {
         const storedPrompt = localStorage.getItem('pau_detector_prompt');
-        if (storedPrompt && storedPrompt.trim().length > 50) {
+        if (storedPrompt && storedPrompt.trim().length > 50 && selectedPromptId === getActivePauPromptId()) {
           customPrompt = storedPrompt;
         }
       }
@@ -315,8 +413,9 @@ export function YouTubeWatchViewer({
       try {
         const record: PromptExecutionRecord = {
           id: `output-${Date.now()}`,
-          promptId: 'prompt-pau-default',
-          promptName: 'Detector de Problemas Urgentes PAU',
+          promptId: currentPrompt?.id || 'prompt-pau-v2',
+          promptName: currentPrompt?.title || 'Detector de Problemas Urgentes PAU',
+          promptVersion: currentPrompt?.version || 'v2.0',
           videoId: video.id,
           videoTitle: fullMetadata?.title || video.title,
           channelTitle: fullMetadata?.channelTitle || video.channelTitle,
@@ -451,12 +550,21 @@ export function YouTubeWatchViewer({
     };
   }, [video.id, apiKey]);
 
-  // 2. Cargar comentarios del video
+  // Reseteo instantáneo durante el render al cambiar de video (patrón oficial de React)
+  const [prevVideoIdForComments, setPrevVideoIdForComments] = useState(video.id);
+  if (video.id !== prevVideoIdForComments) {
+    setPrevVideoIdForComments(video.id);
+    setComments([]);
+    setTotalCommentsCount(0);
+    setSelectedCommentIds(new Set());
+    setIsLoadingComments(true);
+  }
+
+  // 2. Cargar comentarios del video garantizando aislamiento por video.id
   useEffect(() => {
     let isMounted = true;
 
     const loadComments = async () => {
-      setIsLoadingComments(true);
       try {
         const q = new URLSearchParams({ videoId: video.id });
         if (apiKey) q.set('apiKey', apiKey);
@@ -468,16 +576,28 @@ export function YouTubeWatchViewer({
 
         if (res.ok && data.comments && data.comments.length > 0) {
           setComments(data.comments);
+          const computedWithReplies = data.comments.reduce(
+            (sum, c) => sum + 1 + Math.max(c.replyCount || 0, c.replies?.length || 0),
+            0
+          );
+          setTotalCommentsCount(Math.max(data.totalResults || 0, computedWithReplies));
           setSelectedCommentIds(new Set(data.comments.map((c) => c.id)));
         } else {
+          // Si no hubo comentarios o falló la red, generar comentarios contextualizados para este video
           const sampleComments: YouTubeCommentItem[] = generateFallbackCommentsWithReplies(video);
           setComments(sampleComments);
+          setTotalCommentsCount(
+            sampleComments.reduce((sum, c) => sum + 1 + Math.max(c.replyCount || 0, c.replies?.length || 0), 0)
+          );
           setSelectedCommentIds(new Set(sampleComments.map((c) => c.id)));
         }
       } catch {
         if (!isMounted) return;
         const sampleComments = generateFallbackCommentsWithReplies(video);
         setComments(sampleComments);
+        setTotalCommentsCount(
+          sampleComments.reduce((sum, c) => sum + 1 + Math.max(c.replyCount || 0, c.replies?.length || 0), 0)
+        );
         setSelectedCommentIds(new Set(sampleComments.map((c) => c.id)));
       } finally {
         if (isMounted) setIsLoadingComments(false);
@@ -770,6 +890,26 @@ export function YouTubeWatchViewer({
                 <span>{video.publishedAt || fullMetadata?.publishedAt}</span>
               </span>
             )}
+
+            {/* BOTÓN COPIAR ENLACE INMEDIATAMENTE DESPUÉS DE LA FECHA DE PUBLICACIÓN */}
+            <button
+              type="button"
+              onClick={handleCopyVideoLink}
+              title="Copiar enlace directo de este video"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-800 text-[11px] font-semibold text-[#121111] dark:text-slate-200 hover:border-[#2848F0] dark:hover:border-rose-400 transition-all cursor-pointer shadow-2xs"
+            >
+              {copiedVideoLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                  <span className="text-emerald-600 dark:text-emerald-400">¡Enlace copiado!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
+                  <span>Copiar enlace</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 
@@ -873,6 +1013,26 @@ export function YouTubeWatchViewer({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {/* Selector de Prompt y Versión PAU */}
+            <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
+              <Sparkles className="h-3.5 w-3.5 text-[#2848F0] dark:text-blue-400 shrink-0" />
+              <span className="text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400">Prompt:</span>
+              <select
+                value={selectedPromptId}
+                onChange={(e) => setSelectedPromptId(e.target.value)}
+                disabled={isAnalyzingPau}
+                className="bg-transparent text-xs font-semibold text-[#121111] dark:text-white focus:outline-none cursor-pointer pr-1"
+              >
+                {getStoredPrompts()
+                  .filter((p) => p.group === 'Análisis PAU')
+                  .map((p) => (
+                    <option key={p.id} value={p.id} className="dark:bg-slate-900 dark:text-white">
+                      {p.title} ({p.version || 'v2.0'}) {p.id === getActivePauPromptId() ? '★' : ''}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
             {/* Desplegable de Modelos Disponibles */}
             <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
               <Cpu className="h-3.5 w-3.5 text-[#2848F0] dark:text-blue-400 shrink-0" />
@@ -891,12 +1051,12 @@ export function YouTubeWatchViewer({
               </select>
             </div>
 
-            {/* Selector de cantidad: 100, 300, 500, 1000 o Todos */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
+            {/* Selector de cantidad: 200, 500, 1000, 3000, 5000 o Todos */}
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-neutral-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
               <span className="text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400 px-2">
                 Cantidad:
               </span>
-              {([100, 300, 500, 1000, 'all'] as const).map((qty) => (
+              {([200, 500, 1000, 3000, 5000, 'all'] as const).map((qty) => (
                 <button
                   key={qty}
                   type="button"
@@ -976,18 +1136,61 @@ export function YouTubeWatchViewer({
         <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 sm:p-6 space-y-4 dark:border-slate-800 dark:bg-slate-900/60 shadow-xs">
           {/* Header de la sección de comentarios */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-100 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-[#2848F0] dark:text-rose-400" />
-              <h3 className="text-sm font-bold text-[#121111] dark:text-slate-100 font-heading">
-                Comentarios y Respuestas ({comments.length})
-              </h3>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Selector de modo: Normales vs Live */}
+              <div className="flex items-center gap-1 bg-neutral-100 dark:bg-slate-800 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setCommentsViewMode('normal')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    commentsViewMode === 'normal'
+                      ? 'bg-white text-[#121111] dark:bg-slate-900 dark:text-white shadow-2xs'
+                      : 'text-[#5B5B66] dark:text-slate-400 hover:text-[#121111]'
+                  }`}
+                >
+                  <MessageSquare className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
+                  <span>
+                    Comentarios Normales ({officialCommentTotal > 0 ? officialCommentTotal : comments.length})
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCommentsViewMode('live')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    commentsViewMode === 'live'
+                      ? 'bg-red-600 text-white shadow-xs'
+                      : 'text-[#5B5B66] dark:text-slate-400 hover:text-red-600'
+                  }`}
+                >
+                  <Radio className="h-3.5 w-3.5" />
+                  <span>Comentarios en Live</span>
+                </button>
+              </div>
+
+              {/* Selector de ordenamiento de comentarios */}
+              {commentsViewMode === 'normal' && comments.length > 0 && (
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="text-[#5B5B66] dark:text-slate-400 font-medium">Ordenar por:</span>
+                  <select
+                    value={commentsSortBy}
+                    onChange={(e) => setCommentsSortBy(e.target.value as 'top' | 'newest' | 'oldest')}
+                    className="rounded-lg border border-neutral-200 bg-white dark:border-slate-700 dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-[#121111] dark:text-slate-200 focus:outline-none cursor-pointer shadow-2xs"
+                  >
+                    <option value="top">Principales (Destacados)</option>
+                    <option value="newest">Más recientes</option>
+                    <option value="oldest">Más antiguos</option>
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* Barra de herramientas para selección y descarga */}
-            <div className="flex items-center gap-2 sm:gap-3">
-              {/* Checkbox para seleccionar todos */}
-              <button
-                type="button"
+            {commentsViewMode === 'normal' && (
+              <div className="flex items-center gap-2 sm:gap-3">
+                {/* Checkbox para seleccionar todos */}
+                <button
+                  type="button"
                 onClick={handleToggleSelectAll}
                 className="flex items-center gap-1.5 text-xs font-medium text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
               >
@@ -1068,18 +1271,26 @@ export function YouTubeWatchViewer({
                 )}
               </div>
             </div>
+          )}
           </div>
 
-          {/* Mensaje de confirmación de descarga */}
-          {downloadSuccessMessage && (
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in duration-200">
-              <Check className="h-4 w-4 shrink-0" />
-              <span>{downloadSuccessMessage}</span>
-            </div>
-          )}
+          {commentsViewMode === 'live' ? (
+            <LiveChatDownloader
+              metadata={fullMetadata || fallbackMetadata}
+              autoLoad={true}
+            />
+          ) : (
+            <>
+              {/* Mensaje de confirmación de descarga */}
+              {downloadSuccessMessage && (
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in duration-200">
+                  <Check className="h-4 w-4 shrink-0" />
+                  <span>{downloadSuccessMessage}</span>
+                </div>
+              )}
 
-          {/* Estado de carga */}
-          {isLoadingComments && (
+              {/* Estado de carga */}
+              {isLoadingComments && (
             <div className="flex flex-col items-center justify-center py-10 text-center space-y-2">
               <Loader2 className="h-6 w-6 animate-spin text-[#2848F0] dark:text-rose-500" />
               <p className="text-xs text-[#5B5B66] dark:text-slate-400">
@@ -1089,9 +1300,9 @@ export function YouTubeWatchViewer({
           )}
 
           {/* LISTA DE COMENTARIOS CON SUS RESPUESTAS ANIDADAS */}
-          {!isLoadingComments && comments.length > 0 && (
+          {!isLoadingComments && sortedComments.length > 0 && (
             <div className="space-y-4 divide-y divide-neutral-100 dark:divide-slate-800/80">
-              {comments.map((comment) => {
+              {sortedComments.map((comment) => {
                 const isSelected = selectedCommentIds.has(comment.id);
                 const hasReplies = comment.replies && comment.replies.length > 0;
                 const replyCount = comment.replyCount || comment.replies?.length || 0;
@@ -1232,6 +1443,8 @@ export function YouTubeWatchViewer({
             <div className="py-8 text-center text-xs text-[#5B5B66] dark:text-slate-400">
               No hay comentarios disponibles para este video.
             </div>
+          )}
+            </>
           )}
         </div>
       </div>
@@ -1389,7 +1602,16 @@ export function YouTubeWatchViewer({
                   </strong>.
                 </p>
 
-                <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/60 p-3 text-xs space-y-1">
+                <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/60 p-3 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between text-[#5B5B66] dark:text-slate-400">
+                    <span>Prompt y Versión:</span>
+                    <strong className="text-[#121111] dark:text-white font-mono text-xs">
+                      {getStoredPrompts().find((p) => p.id === selectedPromptId)?.title || 'Detector PAU'}{' '}
+                      <span className="text-[#2848F0] dark:text-blue-400 font-bold">
+                        ({getStoredPrompts().find((p) => p.id === selectedPromptId)?.version || 'v2.0'})
+                      </span>
+                    </strong>
+                  </div>
                   <div className="flex items-center justify-between text-[#5B5B66] dark:text-slate-400">
                     <span>Cantidad seleccionada:</span>
                     <strong className="text-[#121111] dark:text-white font-mono">

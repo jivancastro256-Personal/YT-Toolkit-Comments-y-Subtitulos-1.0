@@ -1,9 +1,23 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Schema, ThinkingLevel, Type } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_PAU_DETECTOR_PROMPT } from '@/lib/pau-prompt';
+import { getResolvedServerSecrets } from '@/lib/server-script-config';
 import { PauAnalysisResult } from '@/lib/types';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+function createGeminiClient() {
+  const apiKey = getResolvedServerSecrets().geminiApiKey;
+  if (!apiKey) {
+    throw new Error('Falta la clave de Gemini. Configúrala en Configuración > Proveedores de IA o en GEMINI_API_KEY.');
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
 
 const ALLOWED_PRICES = [5, 9, 17, 27, 47];
 
@@ -14,39 +28,324 @@ function snapToAllowedPrice(price: number): number {
   );
 }
 
-const CANDIDATE_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
+const CANDIDATE_MODELS = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
 
-async function generateWithFallbackAndRetry(prompt: string, preferredModel?: string) {
+const MODEL_ALIAS_MAP: Record<string, string> = {
+  'gemini-3.8-flash': 'gemini-4-hydrogen',
+  'gemini-flash-latest': 'gemini-4-hydrogen',
+  'gemini-4-hydrogen': 'gemini-4-hydrogen',
+  'gemini-3.1-flash-lite': 'gemini-3.1-flash-lite',
+};
+
+const PAU_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    meta: {
+      type: Type.OBJECT,
+      properties: {
+        comentarios_recibidos: { type: Type.INTEGER },
+        comentarios_analizados: { type: Type.INTEGER },
+        comentarios_descartados: { type: Type.INTEGER },
+        idioma: { type: Type.STRING },
+        confianza: { type: Type.STRING },
+        notas: { type: Type.STRING, nullable: true },
+      },
+      required: ['idioma', 'confianza'],
+    },
+    avatar: {
+      type: Type.OBJECT,
+      properties: {
+        nombre_ficticio: { type: Type.STRING },
+        edad_aproximada: { type: Type.STRING, nullable: true },
+        situacion_actual: { type: Type.STRING },
+        nivel_conciencia: { type: Type.STRING, nullable: true },
+        que_ha_intentado: { type: Type.ARRAY, items: { type: Type.STRING } },
+        que_lo_bloquea: { type: Type.ARRAY, items: { type: Type.STRING } },
+        que_quiere_conseguir: { type: Type.STRING },
+        frase_caracteristica: { type: Type.STRING, nullable: true },
+      },
+      required: ['nombre_ficticio', 'situacion_actual', 'que_ha_intentado', 'que_lo_bloquea', 'que_quiere_conseguir'],
+    },
+    problema_principal: {
+      type: Type.OBJECT,
+      properties: {
+        titulo: { type: Type.STRING },
+        descripcion: { type: Type.STRING },
+        urgencia: { type: Type.INTEGER },
+        intensidad: { type: Type.INTEGER },
+        frecuencia: { type: Type.STRING },
+        menciones_estimadas: { type: Type.INTEGER },
+        evidencia: { type: Type.ARRAY, items: { type: Type.STRING } },
+        por_que_es_prioritario: { type: Type.STRING },
+      },
+      required: ['titulo', 'descripcion', 'urgencia', 'intensidad', 'frecuencia', 'menciones_estimadas', 'evidencia', 'por_que_es_prioritario'],
+    },
+    urgencia_general: {
+      type: Type.OBJECT,
+      properties: {
+        nivel: { type: Type.INTEGER },
+        senales: { type: Type.ARRAY, items: { type: Type.STRING } },
+        explicacion: { type: Type.STRING },
+      },
+      required: ['nivel', 'senales', 'explicacion'],
+    },
+    emocion_raiz: {
+      type: Type.OBJECT,
+      properties: {
+        emocion_dominante: { type: Type.STRING },
+        intensidad: { type: Type.INTEGER },
+        explicacion: { type: Type.STRING },
+        evidencia: { type: Type.ARRAY, items: { type: Type.STRING } },
+      },
+      required: ['emocion_dominante', 'intensidad', 'explicacion', 'evidencia'],
+    },
+    problemas: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          titulo: { type: Type.STRING },
+          descripcion: { type: Type.STRING },
+          menciones_estimadas: { type: Type.INTEGER },
+          intensidad: { type: Type.INTEGER },
+          urgencia: { type: Type.INTEGER },
+          frecuencia: { type: Type.STRING },
+          citas: { type: Type.ARRAY, items: { type: Type.STRING } },
+        },
+        required: ['titulo', 'descripcion', 'menciones_estimadas', 'intensidad', 'urgencia', 'frecuencia', 'citas'],
+      },
+    },
+    dolores: { type: Type.ARRAY, items: { type: Type.STRING } },
+    miedos: { type: Type.ARRAY, items: { type: Type.STRING } },
+    deseos: { type: Type.ARRAY, items: { type: Type.STRING } },
+    que_ha_intentado: { type: Type.ARRAY, items: { type: Type.STRING } },
+    voz_del_cliente: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          frase: { type: Type.STRING },
+          traduccion_espanol: { type: Type.STRING, nullable: true },
+          tema: { type: Type.STRING },
+          likes: { type: Type.INTEGER },
+          por_que_es_relevante: { type: Type.STRING },
+        },
+        required: ['frase', 'tema', 'likes', 'por_que_es_relevante'],
+      },
+    },
+    dolor_futuro: {
+      type: Type.OBJECT,
+      properties: {
+        descripcion: { type: Type.STRING },
+        evidencia: { type: Type.ARRAY, items: { type: Type.STRING } },
+      },
+      required: ['descripcion', 'evidencia'],
+    },
+    disposicion_compra: {
+      type: Type.OBJECT,
+      properties: {
+        nivel: { type: Type.STRING },
+        nivel_numerico: { type: Type.INTEGER },
+        senales: { type: Type.ARRAY, items: { type: Type.STRING } },
+        motivo: { type: Type.STRING },
+      },
+      required: ['nivel', 'nivel_numerico', 'senales', 'motivo'],
+    },
+    brecha_mercado: {
+      type: Type.OBJECT,
+      properties: {
+        saturacion: { type: Type.STRING },
+        oportunidad: { type: Type.STRING },
+        evidencia: { type: Type.ARRAY, items: { type: Type.STRING } },
+        limitaciones: { type: Type.STRING, nullable: true },
+        recomendacion: { type: Type.STRING },
+      },
+      required: ['saturacion', 'oportunidad', 'evidencia', 'recomendacion'],
+    },
+    ideas_pau: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          nombre: { type: Type.STRING },
+          problema_que_resuelve: { type: Type.STRING },
+          promesa: { type: Type.STRING },
+          formato: { type: Type.STRING },
+          resultado_visible: { type: Type.STRING },
+          tiempo_resultado_dias: { type: Type.STRING },
+          precio_sugerido_usd: { type: Type.INTEGER },
+          urgencia: { type: Type.INTEGER },
+          potencial_compra: { type: Type.INTEGER },
+          potencial_comercial: { type: Type.INTEGER },
+          por_que: { type: Type.STRING },
+          evidencia_relacionada: { type: Type.ARRAY, items: { type: Type.STRING } },
+        },
+        required: [
+          'nombre',
+          'problema_que_resuelve',
+          'promesa',
+          'formato',
+          'resultado_visible',
+          'tiempo_resultado_dias',
+          'precio_sugerido_usd',
+          'urgencia',
+          'potencial_compra',
+          'potencial_comercial',
+          'por_que',
+          'evidencia_relacionada',
+        ],
+      },
+    },
+    recomendacion_final: {
+      type: Type.OBJECT,
+      properties: {
+        idea_elegida: { type: Type.STRING, nullable: true },
+        problema_que_debe_resolver: { type: Type.STRING, nullable: true },
+        motivo: { type: Type.STRING },
+        por_que_ahora: { type: Type.STRING },
+        siguiente_paso: { type: Type.STRING },
+      },
+      required: ['motivo', 'por_que_ahora', 'siguiente_paso'],
+    },
+  },
+  required: [
+    'meta',
+    'avatar',
+    'problema_principal',
+    'urgencia_general',
+    'emocion_raiz',
+    'problemas',
+    'dolores',
+    'miedos',
+    'deseos',
+    'que_ha_intentado',
+    'voz_del_cliente',
+    'dolor_futuro',
+    'disposicion_compra',
+    'brecha_mercado',
+    'ideas_pau',
+    'recomendacion_final',
+  ],
+};
+
+function sanitizeAndParseJson(rawText: string): PauAnalysisResult {
+  let cleaned = (rawText || '').trim();
+  // Eliminar bloques markdown en cualquier posición
+  cleaned = cleaned.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+
+  // Extraer el objeto JSON más externo si vino texto antes o después
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+  }
+
+  try {
+    return JSON.parse(cleaned) as PauAnalysisResult;
+  } catch {
+    // Segundo intento: limpiar comas finales antes de } o ] y caracteres de control no escapados dentro de strings
+    let repaired = cleaned.replace(/,\s*([}\]])/g, '$1');
+
+    // Escapar saltos de línea o tabulaciones literales que hayan quedado dentro de comillas JSON
+    let inString = false;
+    let escaped = false;
+    let out = '';
+    for (let i = 0; i < repaired.length; i++) {
+      const ch = repaired[i];
+      if (escaped) {
+        out += ch;
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\') {
+        out += ch;
+        escaped = true;
+        continue;
+      }
+      if (ch === '"') {
+        inString = !inString;
+        out += ch;
+        continue;
+      }
+      if (inString) {
+        if (ch === '\n') {
+          out += '\\n';
+          continue;
+        }
+        if (ch === '\r') {
+          out += '\\r';
+          continue;
+        }
+        if (ch === '\t') {
+          out += '\\t';
+          continue;
+        }
+      }
+      out += ch;
+    }
+
+    repaired = out;
+    return JSON.parse(repaired) as PauAnalysisResult;
+  }
+}
+
+async function generateParsedAnalysis(prompt: string, preferredModel?: string) {
   let lastError: any = null;
+  const ai = createGeminiClient();
 
-  // Si el usuario especificó un modelo en el desplegable, colocarlo como primera opción
-  const modelsToTry = preferredModel && CANDIDATE_MODELS.includes(preferredModel)
-    ? [preferredModel, ...CANDIDATE_MODELS.filter((m) => m !== preferredModel)]
-    : CANDIDATE_MODELS;
+  const resolvedPreferred = preferredModel ? MODEL_ALIAS_MAP[preferredModel] || preferredModel : undefined;
+  const modelsToTry =
+    resolvedPreferred && (CANDIDATE_MODELS as readonly string[]).includes(resolvedPreferred)
+      ? [resolvedPreferred, ...CANDIDATE_MODELS.filter((m) => m !== resolvedPreferred)]
+      : [...CANDIDATE_MODELS];
 
   for (const model of modelsToTry) {
-    // Hasta 2 intentos por modelo en caso de saturación temporal (503 / 429)
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         if (attempt > 0) {
-          await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+          await new Promise((resolve) => setTimeout(resolve, 1200 * attempt));
         }
+
+        const useSchema = !(attempt === 1 && model !== 'gemini-4-hydrogen');
+        const config: Record<string, any> = {
+          systemInstruction:
+            'Eres un analista experto en Voice of Customer (VOC). Devuelve EXCLUSIVAMENTE un objeto JSON válido que cumpla exactamente el esquema solicitado. Escapa cualquier comilla doble interna dentro de cadenas de texto con \\\".',
+          responseMimeType: 'application/json',
+        };
+
+        if (useSchema) {
+          config.responseSchema = PAU_RESPONSE_SCHEMA;
+        }
+
+        if (model === 'gemini-4-hydrogen') {
+          config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+        }
+
         const response = await ai.models.generateContent({
           model,
           contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-            temperature: 0.4,
-          },
+          config,
         });
 
-        if (response.text && response.text.trim().length > 0) {
-          return { text: response.text, modelUsed: model };
+        const rawText = response.text?.trim();
+        if (!rawText) {
+          throw new Error('Respuesta vacía del modelo');
         }
+
+        const parsed = sanitizeAndParseJson(rawText);
+        if (!parsed || typeof parsed !== 'object') {
+          throw new Error('JSON devuelto no es un objeto válido');
+        }
+
+        return { parsedResult: parsed, modelUsed: model };
       } catch (err: any) {
         lastError = err;
         const msg = String(err?.message || '');
-        const isTransient =
+        const isRetryable =
+          err instanceof SyntaxError ||
+          msg.includes('JSON') ||
+          msg.includes('Unexpected') ||
+          msg.includes('Respuesta vacía') ||
           msg.includes('503') ||
           msg.includes('high demand') ||
           msg.includes('UNAVAILABLE') ||
@@ -54,15 +353,17 @@ async function generateWithFallbackAndRetry(prompt: string, preferredModel?: str
           msg.includes('RESOURCE_EXHAUSTED') ||
           msg.includes('overloaded');
 
-        if (!isTransient) {
-          // Si no es sobrecarga temporal, probar siguiente modelo
+        if (!isRetryable) {
           break;
         }
       }
     }
   }
 
-  throw lastError || new Error('Los servidores de Gemini están experimentando alta demanda. Por favor reintenta en unos instantes.');
+  throw (
+    lastError ||
+    new Error('Los servidores de Gemini están experimentando alta demanda. Por favor reintenta en unos instantes.')
+  );
 }
 
 // Regex para detectar enlaces y URLs comunes
@@ -77,6 +378,16 @@ interface CommentInput {
 
 export async function POST(req: NextRequest) {
   try {
+    if (!process.env.GEMINI_API_KEY) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'No se encontró la clave GEMINI_API_KEY en el servidor para ejecutar el análisis.',
+        },
+        { status: 500 }
+      );
+    }
+
     const body = await req.json();
     const {
       comments,
@@ -111,18 +422,12 @@ export async function POST(req: NextRequest) {
       const rawText = (c.text || '').trim();
       const normalizedKey = rawText.toLowerCase().replace(/\s+/g, ' ');
 
-      // Filtro de duplicados
       if (seenTexts.has(normalizedKey)) continue;
-
-      // Filtro de enlaces y promociones evidentes
       if (LINK_REGEX.test(rawText)) continue;
-
-      // Filtro de longitud mínima (menos de 25 caracteres)
       if (rawText.length < 25) continue;
 
       seenTexts.add(normalizedKey);
-      // Evitar que comentarios monstruosos desborden el contexto
-      const safeText = rawText.length > 600 ? rawText.slice(0, 600) + '...' : rawText;
+      const safeText = rawText.length > 500 ? rawText.slice(0, 500) + '...' : rawText;
       cleanComments.push({
         text: safeText,
         likeCount: typeof c.likeCount === 'number' ? c.likeCount : 0,
@@ -132,7 +437,7 @@ export async function POST(req: NextRequest) {
     // 2. Ordenar por likes de forma descendente
     cleanComments.sort((a, b) => b.likeCount - a.likeCount);
 
-    // 3. Aplicar límite seleccionado (100, 500 o todos)
+    // 3. Aplicar límite seleccionado (200, 500, 1000, 3000, 5000 o todos)
     let selectedComments = cleanComments;
     if (typeof limit === 'number' && limit > 0) {
       selectedComments = cleanComments.slice(0, limit);
@@ -152,15 +457,23 @@ export async function POST(req: NextRequest) {
     const comentarios_analizados = selectedComments.length;
     const comentarios_descartados = Math.max(0, comentarios_recibidos - comentarios_analizados);
 
-    // 4. Formatear cada comentario como: [Likes: n] texto del comentario
-    const formattedCommentsBlock = selectedComments
-      .map((c) => `[Likes: ${c.likeCount}] ${c.text}`)
-      .join('\n');
+    // 4. Formatear comentarios acotando el bloque total para evitar desbordamiento de contexto
+    const MAX_COMMENTS_CHARS = 55000;
+    const formattedLines: string[] = [];
+    let currentChars = 0;
+    for (const c of selectedComments) {
+      const line = `[Likes: ${c.likeCount}] ${c.text}`;
+      if (currentChars + line.length + 1 > MAX_COMMENTS_CHARS && formattedLines.length >= 20) {
+        break;
+      }
+      formattedLines.push(line);
+      currentChars += line.length + 1;
+    }
+    const formattedCommentsBlock = formattedLines.join('\n');
 
     // 5. Preparar prompt reemplazando {{COMENTARIOS}} o anexando al final
-    const basePrompt = (customPrompt && customPrompt.trim().length > 50)
-      ? customPrompt
-      : DEFAULT_PAU_DETECTOR_PROMPT;
+    const basePrompt =
+      customPrompt && customPrompt.trim().length > 50 ? customPrompt : DEFAULT_PAU_DETECTOR_PROMPT;
 
     let finalPrompt: string;
     if (basePrompt.includes('{{COMENTARIOS}}')) {
@@ -169,33 +482,12 @@ export async function POST(req: NextRequest) {
       finalPrompt = `${basePrompt}\n\nCOMENTARIOS:\n\n${formattedCommentsBlock}`;
     }
 
-    // Si se tiene el título del video, añadir contexto sutil en la cabecera
     if (videoTitle) {
       finalPrompt = `[Contexto del Video de YouTube: "${videoTitle}"]\n\n${finalPrompt}`;
     }
 
-    // 6. Llamada a Gemini con cascada de modelos y reintentos automáticos
-    const { text: rawGeneratedText } = await generateWithFallbackAndRetry(finalPrompt, selectedModel);
-
-    let rawResponseText = rawGeneratedText || '';
-    if (!rawResponseText) {
-      throw new Error('Gemini devolvió una respuesta vacía.');
-    }
-
-    // Limpieza de bloques markdown en caso de que vengan delimitados
-    rawResponseText = rawResponseText.trim();
-    if (rawResponseText.startsWith('```json')) {
-      rawResponseText = rawResponseText.replace(/^```json\s*/i, '').replace(/\s*```$/, '');
-    } else if (rawResponseText.startsWith('```')) {
-      rawResponseText = rawResponseText.replace(/^```\s*/, '').replace(/\s*```$/, '');
-    }
-
-    let parsedResult: PauAnalysisResult;
-    try {
-      parsedResult = JSON.parse(rawResponseText);
-    } catch {
-      throw new Error('El modelo generó un formato JSON inválido. Intenta ejecutar el análisis nuevamente.');
-    }
+    // 6. Llamada a Gemini con responseSchema, cascada de modelos y reintento automático
+    const { parsedResult, modelUsed } = await generateParsedAnalysis(finalPrompt, selectedModel);
 
     // 7. Sobrescribir campos meta con los conteos reales del preprocesamiento
     if (!parsedResult.meta) {
@@ -273,19 +565,23 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      modelUsed,
       data: parsedResult,
     });
   } catch (error: any) {
     console.error('Error en /api/gemini/analyze-comments:', error);
     let errorMessage = error?.message || 'Error al procesar el análisis con Gemini.';
-    if (
+    if (error instanceof SyntaxError || errorMessage.includes('JSON') || errorMessage.includes('Unexpected')) {
+      errorMessage =
+        'No se pudo estructurar la respuesta en JSON válido en este intento. Por favor vuelve a intentarlo o reduce la cantidad de comentarios (ej. 200 o 500).';
+    } else if (
       errorMessage.includes('503') ||
       errorMessage.includes('high demand') ||
       errorMessage.includes('UNAVAILABLE') ||
       errorMessage.includes('overloaded')
     ) {
       errorMessage =
-        'Los servidores de Gemini están experimentando alta demanda momentánea (error 503). Por favor espera unos segundos y pulsa "Reintentar", o prueba seleccionando "100" comentarios para una respuesta más rápida.';
+        'Los servidores de Gemini están experimentando alta demanda momentánea (error 503). Por favor espera unos segundos y pulsa "Reintentar", o prueba seleccionando "200" comentarios para una respuesta más rápida.';
     } else if (
       errorMessage.includes('429') ||
       errorMessage.includes('quota') ||

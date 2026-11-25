@@ -17,6 +17,10 @@ export class YouTubeToolkitDB extends Dexie {
   favorite_channels!: Table<import('./types').FavoriteChannel, string>;
   playlists!: Table<import('./types').UserPlaylist, string>;
   prompt_outputs!: Table<import('./types').PromptExecutionRecord, string>;
+  script_structures!: Table<import('./types').ScriptStructureRecord, string>;
+  script_workspace_docs!: Table<import('./types').ScriptWorkspaceDoc, string>;
+  prompt_library!: Table<import('./types').StoredPromptRecord, string>;
+  error_logs!: Table<import('./types').AppErrorLogRecord, number>;
 
   constructor() {
     super('YouTubeToolkitDB');
@@ -64,6 +68,48 @@ export class YouTubeToolkitDB extends Dexie {
       favorite_channels: 'channelId, title, handle, addedAt',
       playlists: 'id, name, createdAt, updatedAt',
       prompt_outputs: 'id, promptId, videoId, modelUsed, createdAt',
+    });
+
+    this.version(6).stores({
+      videos: 'videoId, title, channelTitle, publishedAt, createdAt, isFavorite',
+      transcripts: '++id, videoId, language, createdAt',
+      generated_content: '++id, videoId, type, createdAt, isSaved',
+      operations: '++id, videoId, operationType, status, timestamp',
+      comments: 'videoId, fetchedAt',
+      favorite_channels: 'channelId, title, handle, addedAt',
+      playlists: 'id, name, createdAt, updatedAt',
+      prompt_outputs: 'id, promptId, videoId, modelUsed, createdAt',
+      script_structures: 'id, name, status, versionNumber, createdAt, updatedAt',
+      script_workspace_docs: 'id, phase, title, createdAt, updatedAt',
+    });
+
+    this.version(7).stores({
+      videos: 'videoId, title, channelTitle, publishedAt, createdAt, isFavorite',
+      transcripts: '++id, videoId, language, createdAt',
+      generated_content: '++id, videoId, type, createdAt, isSaved',
+      operations: '++id, videoId, operationType, status, timestamp',
+      comments: 'videoId, fetchedAt',
+      favorite_channels: 'channelId, title, handle, addedAt',
+      playlists: 'id, name, createdAt, updatedAt',
+      prompt_outputs: 'id, promptId, videoId, modelUsed, createdAt',
+      script_structures: 'id, name, status, versionNumber, createdAt, updatedAt',
+      script_workspace_docs: 'id, phase, title, createdAt, updatedAt',
+      prompt_library: 'id, group, title, scriptPromptId, updatedAt',
+    });
+
+    this.version(8).stores({
+      videos: 'videoId, title, channelTitle, publishedAt, createdAt, isFavorite',
+      transcripts: '++id, videoId, language, createdAt',
+      generated_content: '++id, videoId, type, createdAt, isSaved',
+      operations: '++id, videoId, operationType, status, timestamp',
+      comments: 'videoId, fetchedAt',
+      favorite_channels: 'channelId, title, handle, addedAt',
+      playlists: 'id, name, createdAt, updatedAt',
+      prompt_outputs: 'id, promptId, videoId, modelUsed, createdAt',
+      script_structures: 'id, name, status, versionNumber, createdAt, updatedAt',
+      script_workspace_docs: 'id, phase, title, createdAt, updatedAt',
+      prompt_library: 'id, group, title, scriptPromptId, updatedAt',
+      error_logs: '++id, errorNumber, errorCode, source, timestamp',
     });
   }
 }

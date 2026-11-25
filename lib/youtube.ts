@@ -14,10 +14,10 @@ export function extractYouTubeVideoId(input: string): string | null {
 
   // Patrones de URLs de YouTube
   const patterns = [
-    /(?:https?:\/\/)?(?:www\.)?youtube\.com\/watch\?(?:.*&)?v=([a-zA-Z0-9_-]{11})/i,
-    /(?:https?:\/\/)?(?:www\.)?youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/i,
-    /(?:https?:\/\/)?(?:www\.)?youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/i,
-    /(?:https?:\/\/)?(?:www\.)?youtube\.com\/live\/([a-zA-Z0-9_-]{11})/i,
+    /(?:https?:\/\/)?(?:www\.|m\.|music\.)?youtube\.com\/watch\?(?:.*&)?v=([a-zA-Z0-9_-]{11})/i,
+    /(?:https?:\/\/)?(?:www\.|m\.|music\.)?youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/i,
+    /(?:https?:\/\/)?(?:www\.|m\.|music\.)?youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/i,
+    /(?:https?:\/\/)?(?:www\.|m\.|music\.)?youtube\.com\/live\/([a-zA-Z0-9_-]{11})/i,
     /(?:https?:\/\/)?youtu\.be\/([a-zA-Z0-9_-]{11})/i,
   ];
 
@@ -156,6 +156,16 @@ export function segmentsToVtt(segments: TranscriptSegment[]): string {
  */
 export function segmentsToPlainText(segments: TranscriptSegment[]): string {
   return segments.map((seg) => seg.text.trim()).filter(Boolean).join('\n');
+}
+
+/**
+ * Convierte segmentos de transcripción a texto legible con marcas de tiempo [MM:SS]
+ */
+export function segmentsToTimestampedText(segments: TranscriptSegment[]): string {
+  return segments
+    .map((seg) => `[${formatDuration(seg.start)}] ${seg.text.trim()}`)
+    .filter(Boolean)
+    .join('\n');
 }
 
 /**

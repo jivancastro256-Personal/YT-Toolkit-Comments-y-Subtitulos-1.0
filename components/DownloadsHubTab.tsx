@@ -22,15 +22,35 @@ import {
   Eye,
   FileSpreadsheet,
   FileCode,
+  Radio,
+  Languages,
+  Globe,
+  AlertCircle,
 } from 'lucide-react';
-import { YouTubeVideoMetadata, VideoTranscript, VideoCommentsData } from '@/lib/types';
+import {
+  YouTubeVideoMetadata,
+  VideoTranscript,
+  VideoCommentsData,
+  AvailableCaptionTrack,
+} from '@/lib/types';
 import { extractVideoId, formatDuration } from '@/lib/youtube';
 import { AudioDownloaderTab } from '@/components/AudioDownloaderTab';
 import { ThumbnailStudioTab } from '@/components/ThumbnailStudioTab';
 import { TranscriptTab } from '@/components/TranscriptTab';
 import { CommentsTab } from '@/components/CommentsTab';
+import { LiveChatDownloader } from '@/components/LiveChatDownloader';
 
-export type DownloadCategory = 'audio' | 'video' | 'thumbnails' | 'transcript' | 'comments';
+export type DownloadCategory = 'audio' | 'video' | 'thumbnails' | 'transcript' | 'comments' | 'live-comments';
+
+const TRANSCRIPT_LANGUAGES = [
+  { code: 'en', label: 'Inglés', short: 'EN' },
+  { code: 'es', label: 'Español', short: 'ES' },
+  { code: 'fr', label: 'Francés', short: 'FR' },
+  { code: 'pt', label: 'Portugués', short: 'PT' },
+  { code: 'it', label: 'Italiano', short: 'IT' },
+] as const;
+
+type TranscriptLanguageCode = (typeof TRANSCRIPT_LANGUAGES)[number]['code'];
 
 interface DownloadsHubTabProps {
   metadata: YouTubeVideoMetadata | null;
@@ -39,6 +59,8 @@ interface DownloadsHubTabProps {
   onAnalyzeVideo: (videoId: string, targetTab?: any) => Promise<void>;
   onInspectVideo: (videoId: string) => void;
   onFetchTranscript?: () => Promise<void>;
+  onTranscriptSuccess?: (transcript: VideoTranscript) => void;
+  onNavigateToRepurpose?: () => void;
   onFetchComments?: () => Promise<void>;
   onOpenSettings: () => void;
   hasApiKey: boolean;
@@ -52,6 +74,8 @@ export function DownloadsHubTab({
   onAnalyzeVideo,
   onInspectVideo,
   onFetchTranscript,
+  onTranscriptSuccess,
+  onNavigateToRepurpose,
   onFetchComments,
   onOpenSettings,
   hasApiKey,
@@ -59,9 +83,48 @@ export function DownloadsHubTab({
 }: DownloadsHubTabProps) {
   const [activeCategory, setActiveCategory] = useState<DownloadCategory>('audio');
   const [inputUrl, setInputUrl] = useState('');
+  const [localTranscript, setLocalTranscript] = useState<VideoTranscript | null>(transcript);
   const [videoDownloadQuality, setVideoDownloadQuality] = useState<'1080p' | '720p' | '480p' | '360p'>('1080p');
   const [isVideoDownloading, setIsVideoDownloading] = useState(false);
   const [videoDownloadSuccess, setVideoDownloadSuccess] = useState(false);
+
+  // Estado para el selector de idioma de transcripción (YouTube nativo o Gemini API)
+  const [externalTranscriptSeq, setExternalTranscriptSeq] = useState(0);
+  const [baseYouTubeTranscript, setBaseYouTubeTranscript] = useState<VideoTranscript | null>(null);
+  const [transcriptLangState, setTranscriptLangState] = useState<{
+    videoId: string;
+    selectedLang: TranscriptLanguageCode | '';
+    isLoading: boolean;
+    sourceType: 'youtube' | 'gemini' | null;
+    sourceMessage: string | null;
+    progress: { done: number; total: number } | null;
+    error: string | null;
+    availableLangCodes: string[];
+  } | null>(null);
+  const langSwitchSessionRef = React.useRef(0);
+
+  const effectiveTranscript = React.useMemo(() => {
+    const validProp = transcript && metadata && transcript.videoId === metadata.videoId ? transcript : null;
+    const validLocal =
+      localTranscript && metadata && localTranscript.videoId === metadata.videoId ? localTranscript : null;
+    if (validLocal && validProp) {
+      return (validLocal.createdAt || 0) >= (validProp.createdAt || 0) ? validLocal : validProp;
+    }
+    return validLocal || validProp;
+  }, [transcript, localTranscript, metadata]);
+
+  const activeLangState =
+    metadata && transcriptLangState?.videoId === metadata.videoId ? transcriptLangState : null;
+
+  const activeBaseTranscript =
+    metadata && baseYouTubeTranscript?.videoId === metadata.videoId
+      ? baseYouTubeTranscript
+      : effectiveTranscript &&
+        metadata &&
+        effectiveTranscript.videoId === metadata.videoId &&
+        !effectiveTranscript.languageName?.includes('Gemini')
+      ? effectiveTranscript
+      : null;
 
   const categories = [
     {
@@ -98,11 +161,19 @@ export function DownloadsHubTab({
     },
     {
       id: 'comments' as DownloadCategory,
-      label: 'Comentarios y Respuestas',
+      label: 'Comentarios Normales',
       icon: MessageSquare,
       badge: 'CSV / JSON / TXT',
       color: 'text-rose-600 dark:text-rose-400',
       activeBg: 'bg-rose-600 text-white shadow-rose-500/20',
+    },
+    {
+      id: 'live-comments' as DownloadCategory,
+      label: 'Comentarios en Live',
+      icon: Radio,
+      badge: 'Chat en Vivo 🔴',
+      color: 'text-red-600 dark:text-red-400',
+      activeBg: 'bg-red-600 text-white shadow-red-500/20',
     },
   ];
 
@@ -139,6 +210,255 @@ export function DownloadsHubTab({
       setTimeout(() => setVideoDownloadSuccess(false), 4000);
     } finally {
       setIsVideoDownloading(false);
+    }
+  };
+
+  const handleSelectTranscriptLanguage = async (langCode: TranscriptLanguageCode) => {
+    if (!metadata) return;
+    const videoId = metadata.videoId;
+    const langMeta = TRANSCRIPT_LANGUAGES.find((l) => l.code === langCode);
+    if (!langMeta) return;
+
+    const mySession = ++langSwitchSessionRef.current;
+
+    setTranscriptLangState((prev) => ({
+      videoId,
+      selectedLang: langCode,
+      isLoading: true,
+      sourceType: null,
+      sourceMessage: `Consultando pistas disponibles en YouTube para ${langMeta.label}...`,
+      progress: null,
+      error: null,
+      availableLangCodes: prev?.videoId === videoId ? prev.availableLangCodes : [],
+    }));
+
+    try {
+      // 1. Consultar las pistas nativas disponibles en YouTube
+      const langsRes = await fetch(`/api/youtube/transcript?videoId=${videoId}&action=languages`);
+      const langsData = await langsRes.json();
+      if (langSwitchSessionRef.current !== mySession) return;
+
+      const tracks: AvailableCaptionTrack[] = Array.isArray(langsData?.languages)
+        ? langsData.languages
+        : [];
+
+      const availableLangCodes = Array.from(
+        new Set(tracks.map((t) => t.languageCode.split('-')[0].toLowerCase()))
+      );
+
+      if (!langsRes.ok && (langsData?.hasNoCaptions || langsRes.status === 404)) {
+        throw new Error(
+          langsData?.error ||
+            'Este video no tiene subtítulos disponibles en YouTube para extraer ni traducir.'
+        );
+      }
+
+      // Buscar coincidencia nativa (priorizando subtítulo oficial/manual sobre ASR)
+      const matchingTracks = tracks.filter(
+        (t) =>
+          t.languageCode.toLowerCase() === langCode ||
+          t.languageCode.toLowerCase().startsWith(`${langCode}-`)
+      );
+      const nativeTrack =
+        matchingTracks.find((t) => !t.isAutoGenerated) || matchingTracks[0] || null;
+
+      // 2A. Si el idioma nativo existe en YouTube, obtener esa versión específica
+      if (nativeTrack) {
+        setTranscriptLangState({
+          videoId,
+          selectedLang: langCode,
+          isLoading: true,
+          sourceType: 'youtube',
+          sourceMessage: `Obteniendo transcripción nativa en ${langMeta.label} desde YouTube...`,
+          progress: null,
+          error: null,
+          availableLangCodes,
+        });
+
+        const q = new URLSearchParams({
+          videoId,
+          lang: nativeTrack.languageCode,
+          kind: nativeTrack.isAutoGenerated ? 'asr' : 'manual',
+        });
+        if (nativeTrack.label || nativeTrack.languageName) {
+          q.set('label', nativeTrack.label || nativeTrack.languageName);
+        }
+
+        const ytRes = await fetch(`/api/youtube/transcript?${q.toString()}`);
+        const ytData = await ytRes.json();
+        if (langSwitchSessionRef.current !== mySession) return;
+
+        if (ytRes.ok && Array.isArray(ytData?.segments) && ytData.segments.length > 0) {
+          const youtubeTranscript: VideoTranscript = {
+            ...ytData,
+            videoId,
+            language: nativeTrack.languageCode || langCode,
+            languageName: nativeTrack.languageName || langMeta.label,
+            isAutoGenerated: nativeTrack.isAutoGenerated ?? ytData.isAutoGenerated ?? false,
+            createdAt: Date.now(),
+          };
+
+          setBaseYouTubeTranscript(youtubeTranscript);
+          setLocalTranscript(youtubeTranscript);
+          setExternalTranscriptSeq((n) => n + 1);
+          if (onTranscriptSuccess) {
+            onTranscriptSuccess(youtubeTranscript);
+          }
+
+          setTranscriptLangState({
+            videoId,
+            selectedLang: langCode,
+            isLoading: false,
+            sourceType: 'youtube',
+            sourceMessage: `Transcripción cargada desde la API de YouTube en ${langMeta.label} (${
+              youtubeTranscript.isAutoGenerated ? 'generada automáticamente' : 'pista oficial nativa'
+            }).`,
+            progress: null,
+            error: null,
+            availableLangCodes,
+          });
+          return;
+        }
+      }
+
+      // 2B. Si el idioma nativo NO está disponible en YouTube, obtener transcripción base y traducir con Gemini API
+      setTranscriptLangState({
+        videoId,
+        selectedLang: langCode,
+        isLoading: true,
+        sourceType: 'gemini',
+        sourceMessage: `${langMeta.label} no está disponible de forma nativa en YouTube. Iniciando traducción con Gemini API...`,
+        progress: null,
+        error: null,
+        availableLangCodes,
+      });
+
+      let baseTranscript = activeBaseTranscript;
+      if (!baseTranscript || baseTranscript.segments.length === 0) {
+        const originalTrack =
+          tracks.find((t) => t.isOriginal) ||
+          tracks.find((t) => !t.isAutoGenerated) ||
+          tracks[0];
+
+        const baseQuery = new URLSearchParams({ videoId });
+        if (originalTrack) {
+          baseQuery.set('lang', originalTrack.languageCode);
+          baseQuery.set('kind', originalTrack.isAutoGenerated ? 'asr' : 'manual');
+          if (originalTrack.label || originalTrack.languageName) {
+            baseQuery.set('label', originalTrack.label || originalTrack.languageName);
+          }
+        }
+
+        const baseRes = await fetch(`/api/youtube/transcript?${baseQuery.toString()}`);
+        const baseData = await baseRes.json();
+        if (langSwitchSessionRef.current !== mySession) return;
+
+        if (!baseRes.ok || !Array.isArray(baseData?.segments) || baseData.segments.length === 0) {
+          throw new Error(
+            baseData?.error ||
+              'No se pudo obtener la transcripción base desde YouTube para traducirla con Gemini.'
+          );
+        }
+
+        baseTranscript = {
+          ...baseData,
+          videoId,
+          createdAt: Date.now(),
+        } as VideoTranscript;
+        setBaseYouTubeTranscript(baseTranscript);
+      }
+
+      const baseSegments = baseTranscript.segments;
+      const total = baseSegments.length;
+      const BATCH_SIZE = 50;
+      const translatedTexts: string[] = [];
+
+      for (let offset = 0; offset < total; offset += BATCH_SIZE) {
+        if (langSwitchSessionRef.current !== mySession) return;
+
+        const sliceTexts = baseSegments.slice(offset, offset + BATCH_SIZE).map((s) => s.text);
+        setTranscriptLangState({
+          videoId,
+          selectedLang: langCode,
+          isLoading: true,
+          sourceType: 'gemini',
+          sourceMessage: `Traduciendo transcripción a ${langMeta.label} con Gemini API (${Math.min(
+            offset + sliceTexts.length,
+            total
+          )} / ${total} segmentos)...`,
+          progress: { done: offset, total },
+          error: null,
+          availableLangCodes,
+        });
+
+        const geminiRes = await fetch('/api/gemini/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phrases: sliceTexts,
+            targetLanguage: langMeta.label,
+            sourceLanguage: baseTranscript.languageName || baseTranscript.language,
+          }),
+        });
+
+        const geminiData = await geminiRes.json();
+        if (langSwitchSessionRef.current !== mySession) return;
+
+        if (!geminiRes.ok || !geminiData?.success || !Array.isArray(geminiData?.translations)) {
+          throw new Error(
+            geminiData?.error || 'La API de Gemini no pudo completar la traducción de la transcripción.'
+          );
+        }
+
+        for (let i = 0; i < sliceTexts.length; i++) {
+          translatedTexts.push(geminiData.translations[i] || sliceTexts[i]);
+        }
+      }
+
+      const translatedSegments = baseSegments.map((seg, idx) => ({
+        ...seg,
+        text: translatedTexts[idx] || seg.text,
+      }));
+
+      const geminiTranscript: VideoTranscript = {
+        videoId,
+        language: langCode,
+        languageName: `${langMeta.label} (Traducida con Gemini)`,
+        isAutoGenerated: baseTranscript.isAutoGenerated,
+        segments: translatedSegments,
+        fullText: translatedSegments.map((s) => s.text).join(' '),
+        createdAt: Date.now(),
+      };
+
+      setLocalTranscript(geminiTranscript);
+      setExternalTranscriptSeq((n) => n + 1);
+      if (onTranscriptSuccess) {
+        onTranscriptSuccess(geminiTranscript);
+      }
+
+      setTranscriptLangState({
+        videoId,
+        selectedLang: langCode,
+        isLoading: false,
+        sourceType: 'gemini',
+        sourceMessage: `${langMeta.label} no disponible en YouTube · Traducida al ${langMeta.label} con Gemini API (${translatedSegments.length} segmentos).`,
+        progress: null,
+        error: null,
+        availableLangCodes,
+      });
+    } catch (err: unknown) {
+      if (langSwitchSessionRef.current !== mySession) return;
+      const errorObj = err as Error;
+      setTranscriptLangState((prev) => ({
+        videoId,
+        selectedLang: langCode,
+        isLoading: false,
+        sourceType: null,
+        sourceMessage: null,
+        progress: null,
+        error: errorObj?.message || 'Error al obtener o traducir la transcripción.',
+        availableLangCodes: prev?.videoId === videoId ? prev.availableLangCodes : [],
+      }));
     }
   };
 
@@ -186,28 +506,66 @@ export function DownloadsHubTab({
               type="text"
               value={inputUrl}
               onChange={(e) => setInputUrl(e.target.value)}
-              placeholder="Pega cualquier enlace de YouTube o ID para descargar sus recursos..."
+              placeholder="Pega cualquier enlace de YouTube o ID (ej: https://www.youtube.com/watch?v=LP9afeSiUpM)..."
               className="w-full rounded-xl border border-neutral-200 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-[#121111] placeholder-[#5B5B66]/70 focus:border-[#2848F0] focus:outline-none dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 shadow-2xs"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={!inputUrl.trim() || isLoadingVideo}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50"
-          >
-            {isLoadingVideo ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Cargando...</span>
-              </>
-            ) : (
-              <>
-                <Download className="h-4 w-4" />
-                <span>Cargar Video</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="submit"
+              disabled={!inputUrl.trim() || isLoadingVideo}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
+            >
+              {isLoadingVideo ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Cargando...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" />
+                  <span>Cargar Video</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const id = extractVideoId(inputUrl);
+                if (id) {
+                  setActiveCategory('transcript');
+                  await onAnalyzeVideo(id, 'downloads');
+                  setInputUrl('');
+                }
+              }}
+              disabled={!inputUrl.trim() || isLoadingVideo}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 text-xs sm:text-sm font-bold shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
+              title="Cargar video y mostrar directamente sus subtítulos e idiomas"
+            >
+              <FileText className="h-4 w-4" />
+              <span>Subtítulos</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const id = extractVideoId(inputUrl);
+                if (id) {
+                  setActiveCategory('live-comments');
+                  await onAnalyzeVideo(id, 'downloads');
+                  setInputUrl('');
+                }
+              }}
+              disabled={!inputUrl.trim() || isLoadingVideo}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 text-xs sm:text-sm font-bold shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
+              title="Cargar video y extraer directamente los comentarios del en vivo"
+            >
+              <Radio className="h-4 w-4" />
+              <span>Comentarios en Live</span>
+            </button>
+          </div>
         </form>
 
         {/* Selector de Pestañas del Hub (Audio | Video | Miniaturas | Transcripción | Comentarios) */}
@@ -361,27 +719,214 @@ export function DownloadsHubTab({
 
           {/* CATEGORÍA 4: TRANSCRIPCIÓN */}
           {activeCategory === 'transcript' && (
-            <TranscriptTab
-              metadata={metadata}
-              transcript={transcript}
-              isLoading={false}
-              error={null}
-              onFetchTranscript={onFetchTranscript || (() => Promise.resolve())}
-              onTranscriptSuccess={() => {}}
-              onNavigateToRepurpose={() => {}}
-              onSeekPlayer={() => {}}
-            />
+            <div className="space-y-4">
+              {/* Selector de Idioma de Transcripción (Inglés, Español, Francés, Portugués, Italiano) */}
+              <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-5 shadow-xs space-y-4">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
+                        <Languages className="h-4 w-4" />
+                      </div>
+                      <h3 className="text-sm font-bold text-[#121111] dark:text-slate-100 font-heading">
+                        Idioma de la Transcripción
+                      </h3>
+                    </div>
+                    <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+                      Elige un idioma: si existe pista nativa en YouTube se cargará directamente; si no está disponible, se traducirá automáticamente con Gemini API.
+                    </p>
+                  </div>
+
+                  {/* Select desplegable sincronizado */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <label
+                      htmlFor="downloads-transcript-lang-select"
+                      className="text-xs font-semibold text-[#5B5B66] dark:text-slate-400"
+                    >
+                      Idioma:
+                    </label>
+                    <select
+                      id="downloads-transcript-lang-select"
+                      value={activeLangState?.selectedLang || ''}
+                      disabled={Boolean(activeLangState?.isLoading)}
+                      onChange={(e) => {
+                        const val = e.target.value as TranscriptLanguageCode | '';
+                        if (val) {
+                          void handleSelectTranscriptLanguage(val);
+                        }
+                      }}
+                      className="rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-700 dark:bg-slate-900 py-2 px-3 text-xs font-semibold text-[#121111] dark:text-slate-100 focus:border-[#2848F0] dark:focus:border-rose-500 focus:outline-none cursor-pointer disabled:opacity-50"
+                    >
+                      <option value="">Seleccionar idioma...</option>
+                      {TRANSCRIPT_LANGUAGES.map((lang) => (
+                        <option key={lang.code} value={lang.code}>
+                          {lang.label} ({lang.short})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Botones rápidos de selección para los 5 idiomas */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {TRANSCRIPT_LANGUAGES.map((lang) => {
+                    const isSelected = activeLangState?.selectedLang === lang.code;
+                    const isThisLoading = isSelected && activeLangState?.isLoading;
+                    const isNativeKnown =
+                      activeLangState &&
+                      activeLangState.availableLangCodes.length > 0 &&
+                      activeLangState.availableLangCodes.includes(lang.code);
+
+                    return (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        disabled={Boolean(activeLangState?.isLoading)}
+                        onClick={() => void handleSelectTranscriptLanguage(lang.code)}
+                        className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 ${
+                          isSelected
+                            ? activeLangState?.sourceType === 'gemini'
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                              : 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                            : 'bg-neutral-50 text-[#121111] border-neutral-200 hover:bg-neutral-100 dark:bg-slate-800/70 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {isThisLoading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <Globe className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                        )}
+                        <span>{lang.label}</span>
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
+                            isSelected
+                              ? 'bg-black/20 text-white'
+                              : isNativeKnown
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-white dark:bg-slate-900 text-[#5B5B66] dark:text-slate-400'
+                          }`}
+                        >
+                          {isNativeKnown ? 'YouTube' : lang.short}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Estado de carga, origen (YouTube vs Gemini) o error */}
+                {activeLangState?.isLoading && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 dark:border-blue-900/50 dark:bg-blue-950/20 px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-xs font-medium text-blue-900 dark:text-blue-200">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#2848F0] dark:text-blue-400 shrink-0" />
+                      <span>{activeLangState.sourceMessage}</span>
+                    </div>
+                    {activeLangState.progress && (
+                      <span className="text-[11px] font-mono font-bold text-[#2848F0] dark:text-blue-300 shrink-0 tabular-nums">
+                        {Math.round(
+                          (activeLangState.progress.done / Math.max(1, activeLangState.progress.total)) *
+                            100
+                        )}
+                        %
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {!activeLangState?.isLoading && activeLangState?.sourceMessage && !activeLangState?.error && (
+                  <div
+                    className={`rounded-xl border px-4 py-2.5 flex items-center gap-2.5 text-xs font-medium ${
+                      activeLangState.sourceType === 'gemini'
+                        ? 'border-indigo-200 bg-indigo-50/70 text-indigo-950 dark:border-indigo-900/50 dark:bg-indigo-950/20 dark:text-indigo-200'
+                        : 'border-emerald-200 bg-emerald-50/70 text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-200'
+                    }`}
+                  >
+                    {activeLangState.sourceType === 'gemini' ? (
+                      <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    ) : (
+                      <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    )}
+                    <span>{activeLangState.sourceMessage}</span>
+                  </div>
+                )}
+
+                {activeLangState?.error && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/70 dark:border-rose-900/50 dark:bg-rose-950/20 px-4 py-2.5 flex items-center gap-2.5 text-xs font-medium text-rose-900 dark:text-rose-200">
+                    <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <span>{activeLangState.error}</span>
+                  </div>
+                )}
+              </div>
+
+              <TranscriptTab
+                key={`${metadata.videoId}::${externalTranscriptSeq}`}
+                metadata={metadata}
+                transcript={effectiveTranscript}
+                isLoading={false}
+                error={null}
+                onFetchTranscript={onFetchTranscript || (() => Promise.resolve())}
+                onTranscriptSuccess={(newTranscript) => {
+                  setLocalTranscript(newTranscript);
+                  if (!newTranscript.languageName?.includes('Gemini')) {
+                    setBaseYouTubeTranscript(newTranscript);
+                  }
+                  if (onTranscriptSuccess) {
+                    onTranscriptSuccess(newTranscript);
+                  }
+                }}
+                onNavigateToRepurpose={() => {
+                  if (onNavigateToRepurpose) onNavigateToRepurpose();
+                }}
+                onSeekPlayer={() => {}}
+                disableAutoSideBySide={Boolean(activeLangState?.sourceType)}
+              />
+            </div>
           )}
 
-          {/* CATEGORÍA 5: COMENTARIOS Y RESPUESTAS */}
+          {/* CATEGORÍA 5: COMENTARIOS Y RESPUESTAS NORMALES */}
           {activeCategory === 'comments' && (
-            <CommentsTab
+            <div className="space-y-4">
+              {/* Banner directo para cambiar a Comentarios en Live */}
+              <div className="rounded-xl border border-red-200 bg-red-50/70 dark:border-red-900/40 dark:bg-red-950/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 text-white shrink-0 shadow-xs">
+                    <Radio className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-red-950 dark:text-red-200">
+                      ¿Este video fue una Transmisión en Vivo?
+                    </h4>
+                    <p className="text-[11px] text-red-800 dark:text-red-400">
+                      Los comentarios mostrados aquí abajo son los comentarios estáticos. Si deseas extraer los cientos o miles de mensajes que el público escribió en tiempo real durante el directo, ve a Comentarios en Live.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveCategory('live-comments')}
+                  className="flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-xs font-bold shadow-xs whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <Radio className="h-3.5 w-3.5" />
+                  <span>Ver Comentarios en Live →</span>
+                </button>
+              </div>
+
+              <CommentsTab
+                metadata={metadata}
+                commentsData={commentsData}
+                isLoading={false}
+                onFetchComments={onFetchComments || (() => Promise.resolve())}
+                onOpenSettings={onOpenSettings}
+                hasApiKey={hasApiKey}
+              />
+            </div>
+          )}
+
+          {/* CATEGORÍA 6: COMENTARIOS EN LIVE (CHAT EN TIEMPO REAL) */}
+          {activeCategory === 'live-comments' && (
+            <LiveChatDownloader
               metadata={metadata}
-              commentsData={commentsData}
-              isLoading={false}
-              onFetchComments={onFetchComments || (() => Promise.resolve())}
               onOpenSettings={onOpenSettings}
-              hasApiKey={hasApiKey}
+              autoLoad={true}
             />
           )}
         </div>

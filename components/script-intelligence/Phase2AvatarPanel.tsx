@@ -1,0 +1,450 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  UserCheck,
+  Loader2,
+  XCircle,
+  Copy,
+  Check,
+  Download,
+  FileText,
+  Eye,
+  Pencil,
+  History,
+  AlertCircle,
+  ShieldAlert,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
+import {
+  ScriptAiProvider,
+  ScriptAvatarRunItem,
+  ScriptIntelligencePublicConfig,
+} from '@/lib/types';
+import { formatDateSafe } from '@/lib/youtube';
+import { markdownToPlainText } from '@/lib/markdown-to-plain-text';
+import { MarkdownRenderer } from './MarkdownRenderer';
+import { ModelExecutionSelector } from './ModelExecutionSelector';
+
+interface Phase2AvatarPanelProps {
+  config: ScriptIntelligencePublicConfig | null;
+  documentTitle: string;
+  sourceLabel: string;
+  hasSourceText: boolean;
+  currentRun: ScriptAvatarRunItem | null;
+  historyRuns: ScriptAvatarRunItem[];
+  provider: ScriptAiProvider;
+  model: string;
+  onChangeProvider: (provider: ScriptAiProvider) => void;
+  onChangeModel: (model: string) => void;
+  includeMaestroSystem: boolean;
+  onChangeIncludeMaestroSystem: (include: boolean) => void;
+  isRunning: boolean;
+  errorMsg: string | null;
+  feedbackMsg: string | null;
+  onExecute: () => Promise<void>;
+  onCancel: () => void;
+  onUpdateAvatarMarkdown: (nextMarkdown: string) => void;
+  onSaveManualEdit: () => Promise<void>;
+  onSelectHistoryRun: (run: ScriptAvatarRunItem) => void;
+  onOpenSettings: () => void;
+}
+
+export function Phase2AvatarPanel({
+  config,
+  documentTitle,
+  sourceLabel,
+  hasSourceText,
+  currentRun,
+  historyRuns,
+  provider,
+  model,
+  onChangeProvider,
+  onChangeModel,
+  includeMaestroSystem,
+  onChangeIncludeMaestroSystem,
+  isRunning,
+  errorMsg,
+  feedbackMsg,
+  onExecute,
+  onCancel,
+  onUpdateAvatarMarkdown,
+  onSaveManualEdit,
+  onSelectHistoryRun,
+  onOpenSettings,
+}: Phase2AvatarPanelProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSavingManual, setIsSavingManual] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+
+  const handleCopyPlainText = async () => {
+    if (!currentRun?.avatarMarkdown) return;
+    const plain = markdownToPlainText(currentRun.avatarMarkdown);
+    await navigator.clipboard.writeText(plain);
+    setCopiedText(true);
+    setTimeout(() => setCopiedText(false), 2000);
+  };
+
+  const handleDownload = (ext: 'md' | 'txt') => {
+    if (!currentRun?.avatarMarkdown) return;
+    const slug =
+      (documentTitle || 'guion')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/(^-|-$)/g, '') || 'guion';
+    const mime = ext === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
+    const blob = new Blob([currentRun.avatarMarkdown], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}-avatar.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSaveEdits = async () => {
+    setIsSavingManual(true);
+    try {
+      await onSaveManualEdit();
+    } finally {
+      setIsSavingManual(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Tarjeta de acción debajo de la Nota de control editorial */}
+      <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1 flex-1 min-w-[260px]">
+            <div className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-[#2848F0] dark:text-rose-400 shrink-0" />
+              <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                Extractor de Avatar y Cliente Ideal (Prompt 2.3)
+              </h3>
+            </div>
+            <p className="text-xs text-[#5B5B66] dark:text-slate-400 leading-relaxed">
+              Analiza este guion ({sourceLabel}) para extraer nicho, subnicho, avatar principal, 2 avatares secundarios, perfiles alternativos, mapa de empatía, los 8 motivadores de <em>Cashvertising</em> y voz del usuario.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {historyRuns.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowHistory((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+              >
+                <History className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
+                <span className="font-mono tabular-nums">Versiones ({historyRuns.length})</span>
+              </button>
+            )}
+
+            {isRunning && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 dark:border-rose-800 px-3.5 py-2.5 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer whitespace-nowrap"
+              >
+                <XCircle className="h-4 w-4" />
+                <span>Cancelar</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void onExecute()}
+              disabled={isRunning || !hasSourceText}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {isRunning ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Extrayendo avatar (Prompt 2.3)...</span>
+                </>
+              ) : (
+                <>
+                  <UserCheck className="h-4 w-4" />
+                  <span>{currentRun ? 'Volver a extraer Avatar' : 'Extractor de Avatar'}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Selector de modelo + opción avanzada colapsable */}
+        <div className="pt-3 border-t border-neutral-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <ModelExecutionSelector
+            config={config}
+            provider={provider}
+            model={model}
+            onChangeProvider={onChangeProvider}
+            onChangeModel={onChangeModel}
+            disabled={isRunning}
+          />
+
+          <button
+            type="button"
+            onClick={() => setShowOptions((v) => !v)}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-white cursor-pointer"
+          >
+            {showOptions ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            <span>Opciones del Prompt 2.3</span>
+          </button>
+        </div>
+
+        {showOptions && (
+          <div className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/40 p-3 flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-start gap-2.5 cursor-pointer text-xs">
+              <input
+                type="checkbox"
+                checked={includeMaestroSystem}
+                disabled={isRunning}
+                onChange={(e) => onChangeIncludeMaestroSystem(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#2848F0] focus:ring-[#2848F0]"
+              />
+              <div>
+                <span className="font-bold text-[#121111] dark:text-white block">
+                  Enviar el Prompt Maestro Central como sistema
+                </span>
+                <span className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                  Apagada por defecto (Prompt 2.3 es autosuficiente y editable desde Configuración).
+                </span>
+              </div>
+            </label>
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="text-[11px] font-semibold text-[#2848F0] dark:text-rose-400 hover:underline cursor-pointer"
+            >
+              Editar Prompt 2.3 en Configuración
+            </button>
+          </div>
+        )}
+
+        {/* Alertas de ejecución */}
+        {errorMsg && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/30 px-4 py-3 text-xs text-rose-800 dark:text-rose-200">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="flex-1 space-y-1">
+              <p className="font-medium">{errorMsg}</p>
+              {(errorMsg.includes('Configuración') || errorMsg.includes('clave')) && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="font-bold underline hover:opacity-80 cursor-pointer"
+                >
+                  Abrir Configuración ahora
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {feedbackMsg && (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/30 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+            <Check className="h-4 w-4 shrink-0" />
+            <span>{feedbackMsg}</span>
+          </div>
+        )}
+      </section>
+
+      {/* Historial de extracciones de avatar para este documento */}
+      {showHistory && historyRuns.length > 0 && (
+        <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400">
+              Historial de análisis de Avatar vinculados a este guion
+            </h4>
+            <button
+              type="button"
+              onClick={() => setShowHistory(false)}
+              className="text-xs font-semibold text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+            >
+              Cerrar
+            </button>
+          </div>
+          <div className="divide-y divide-neutral-100 dark:divide-slate-800">
+            {historyRuns.map((run) => {
+              const isCurrent = currentRun?.id === run.id;
+              return (
+                <div
+                  key={run.id}
+                  className="py-2 flex flex-wrap items-center justify-between gap-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="font-mono tabular-nums text-[11px] text-[#5B5B66] dark:text-slate-400">
+                      {formatDateSafe(run.createdAt)}
+                    </span>
+                    <span className="font-mono text-[11px] font-semibold text-[#121111] dark:text-slate-200">
+                      {run.providerUsed} / {run.modelUsed}
+                    </span>
+                    <span className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                      Base: {run.sourceTab === 'refined' ? 'Refinado 2.1' : 'Formateado 2'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isCurrent}
+                    onClick={() => {
+                      onSelectHistoryRun(run);
+                      setShowHistory(false);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                      isCurrent
+                        ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800 dark:text-rose-400 cursor-default'
+                        : 'border border-neutral-200 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800 text-[#121111] dark:text-slate-200'
+                    }`}
+                  >
+                    {isCurrent ? 'Activo' : 'Ver este análisis'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Resultado del Extractor de Avatar */}
+      {currentRun && (
+        <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+          {currentRun.truncated && (
+            <div className="flex items-start gap-2.5 border-b border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/30 px-5 py-3 text-xs text-rose-900 dark:text-rose-200">
+              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <span>
+                El análisis de avatar alcanzó el límite de tokens del modelo y pudo quedar incompleto. Prueba con un modelo de mayor salida (ej. <code className="font-mono">gpt-4.1</code> o <code className="font-mono">gemini-3.1-flash-lite</code>).
+              </span>
+            </div>
+          )}
+
+          {/* Cabecera del resultado */}
+          <div className="p-5 border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/40 dark:bg-slate-950/30 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1 min-w-[220px]">
+              <h4 className="text-base font-bold text-[#121111] dark:text-white font-heading">
+                Radiografía de Avatar y Psicología del Cliente Ideal
+              </h4>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-[#5B5B66] dark:text-slate-400">
+                <span>Prompt 2.3</span>
+                <span>·</span>
+                <span>
+                  {currentRun.providerUsed} / {currentRun.modelUsed}
+                </span>
+                <span>·</span>
+                <span>
+                  Fuente: {currentRun.sourceTab === 'refined' ? 'Refinado 2.1' : 'Formateado 2'}
+                </span>
+                <span>·</span>
+                <span>{formatDateSafe(currentRun.createdAt)}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleCopyPlainText()}
+                title="Copiar el análisis de avatar en texto plano"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {copiedText ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Texto copiado</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Copiar texto</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleDownload('txt')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>Descargar .txt</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleDownload('md')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Descargar .md</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Sub-barra Lectura / Editar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/50 px-4 py-2">
+            <span className="text-xs font-semibold text-[#5B5B66] dark:text-slate-400">
+              Perfil completo · Nicho, Avatares, Mapa de Empatía, Life-Force 8 y Voz del Usuario
+            </span>
+
+            <div className="flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-slate-800 p-0.5 bg-white dark:bg-slate-900 text-xs">
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                  !isEditing
+                    ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800 dark:text-white'
+                    : 'text-[#5B5B66] dark:text-slate-400'
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span>Lectura</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                  isEditing
+                    ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800 dark:text-white'
+                    : 'text-[#5B5B66] dark:text-slate-400'
+                }`}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>Editar</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Contenido */}
+          <div className="p-5 sm:p-6">
+            {isEditing ? (
+              <div className="space-y-3">
+                <textarea
+                  value={currentRun.avatarMarkdown}
+                  onChange={(e) => onUpdateAvatarMarkdown(e.target.value)}
+                  rows={22}
+                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#121111] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveEdits()}
+                    disabled={isSavingManual}
+                    className="px-3.5 py-1.5 rounded-xl bg-neutral-900 dark:bg-slate-800 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    {isSavingManual ? 'Guardando...' : 'Guardar edición manual'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <MarkdownRenderer content={currentRun.avatarMarkdown} />
+            )}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

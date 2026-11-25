@@ -11,10 +11,13 @@ import { FavoritesTab } from '@/components/FavoritesTab';
 import { DownloadsHubTab } from '@/components/DownloadsHubTab';
 import { PlaylistsTab } from '@/components/PlaylistsTab';
 import { YouTubeWatchViewer } from '@/components/YouTubeWatchViewer';
-import { SettingsModal } from '@/components/SettingsModal';
+import { SettingsDashboardView } from '@/components/SettingsDashboardView';
 import { PromptManagementTab } from '@/components/PromptManagementTab';
 import { PromptOutputsTab } from '@/components/PromptOutputsTab';
+import { ScriptIntelligenceTab } from '@/components/ScriptIntelligenceTab';
 import { getContentRepository } from '@/lib/repository';
+import { recordAppError } from '@/lib/error-logger';
+import { readApiJson } from '@/lib/safe-fetch-json';
 import {
   YouTubeVideoMetadata,
   VideoTranscript,
@@ -28,7 +31,6 @@ import { useLocalStorageString, useLocalStorageBoolean } from '@/lib/useLocalSto
 import {
   Search,
   Sparkles,
-  Users,
   Loader2,
 } from 'lucide-react';
 
@@ -52,19 +54,21 @@ export default function HomePage() {
   });
 
   const [isLoading, setIsLoading] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  // Estados de Canal / Usuario
+  // Estados de Canal / Usuario (renderizado dentro del Buscador unificado #1)
   const [activeChannel, setActiveChannel] = useState<ChannelDetails | null>(null);
   const [isChannelLoading, setIsChannelLoading] = useState(false);
   const [channelError, setChannelError] = useState<string | null>(null);
-  const [channelInput, setChannelInput] = useState('');
 
   // Preferencias en LocalStorage
   const [apiKey, setApiKey] = useLocalStorageString('yt_api_key', '');
   const [theme, setTheme] = useLocalStorageString('yt_theme', 'dark');
   const [autoAnalyze, setAutoAnalyze] = useLocalStorageBoolean('yt_auto_analyze', true);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useLocalStorageBoolean(
+    'yt_sidebar_collapsed',
+    false
+  );
 
   const repository = getContentRepository();
 
@@ -76,6 +80,41 @@ export default function HomePage() {
       document.documentElement.classList.remove('dark');
     }
   }, [theme]);
+
+  // Capturar errores globales de ejecución y promesas no controladas para Registro de errores
+  useEffect(() => {
+    const onWindowError = (event: ErrorEvent) => {
+      void recordAppError({
+        source: event.filename ? `JS · ${event.filename.split('/').pop()}` : 'Ejecución JS',
+        errorCode: 'ERR-JS',
+        message: event.message || 'Error de ejecución en el navegador',
+        details: event.error?.stack || `Línea ${event.lineno}:${event.colno}`,
+      });
+    };
+
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      const msg =
+        reason instanceof Error
+          ? reason.message
+          : typeof reason === 'string'
+            ? reason
+            : 'Promesa rechazada sin controlar';
+      void recordAppError({
+        source: 'Promesa / Red',
+        errorCode: 'ERR-PROMISE',
+        message: msg,
+        details: reason instanceof Error ? reason.stack : undefined,
+      });
+    };
+
+    window.addEventListener('error', onWindowError);
+    window.addEventListener('unhandledrejection', onUnhandledRejection);
+    return () => {
+      window.removeEventListener('error', onWindowError);
+      window.removeEventListener('unhandledrejection', onUnhandledRejection);
+    };
+  }, []);
 
   // Refrescar datos del historial e IndexedDB
   const refreshLibraryData = useCallback(async () => {
@@ -142,8 +181,9 @@ export default function HomePage() {
   const handleSelectTab = (tab: TabType) => {
     setActiveWatchVideo(null);
     if (tab === 'search') {
-      // Si el usuario hace clic en Buscador de videos (incluso viendo un video en pantalla completa),
-      // emitir la señal para salir inmediatamente del reproductor y mostrar el buscador
+      // Volver al Buscador de Videos (#1) cerrando cualquier vista de canal o reproductor abierto
+      setActiveChannel(null);
+      setChannelError(null);
       setResetSearchSignal((prev) => prev + 1);
     }
     setActiveTab(tab);
@@ -201,19 +241,23 @@ export default function HomePage() {
     }
   };
 
-  // Abrir y cargar datos completos del canal / usuario
+  // Abrir y cargar datos completos del canal / usuario dentro del Buscador unificado
   const handleOpenChannel = async (channelQuery: string) => {
     if (!channelQuery.trim()) return;
     setIsChannelLoading(true);
     setChannelError(null);
-    setActiveTab('channel');
+    setActiveWatchVideo(null);
+    setActiveTab('search');
 
     try {
       const q = new URLSearchParams({ channel: channelQuery.trim() });
       if (apiKey) q.set('apiKey', apiKey);
 
       const res = await fetch(`/api/youtube/channel?${q.toString()}`);
-      const data = await res.json();
+      const data = await readApiJson<ChannelDetails & { error?: string }>(
+        res,
+        'Canal de YouTube'
+      );
 
       if (res.ok && data.channelId) {
         setActiveChannel(data);
@@ -320,8 +364,10 @@ export default function HomePage() {
         storageUsageFormatted={storageInfo.usageFormatted}
         theme={theme}
         onToggleTheme={() => handleChangeTheme(theme === 'dark' ? 'light' : 'dark')}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => handleSelectTab('settings')}
         onResetDashboard={handleResetDashboard}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
         isOpenMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
@@ -343,147 +389,44 @@ export default function HomePage() {
             />
           ) : (
             <>
-              {/* TAB 1: Buscador de YouTube con Filtros (incluyendo En vivo y reseteo inmediato) */}
+              {/* TAB 1 UNIFICADA: Buscador de Videos (#1 predominante) + Shorts + Por Usuario / Canal */}
               {activeTab === 'search' && (
-            <YouTubeSearchTab
-              key="search-tab"
-              initialType="all"
-              onAnalyzeVideo={handleAnalyze}
-              onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
-              onOpenChannel={handleOpenChannel}
-              apiKey={apiKey}
-              hasApiKey={Boolean(apiKey)}
-              onOpenSettings={() => setIsSettingsOpen(true)}
-              resetSignal={resetSearchSignal}
-              onFavoriteChanged={refreshLibraryData}
-            />
-          )}
-
-          {/* TAB 2: Pestaña dedicada para YouTube Shorts */}
-          {activeTab === 'shorts' && (
-            <YouTubeSearchTab
-              key="shorts-tab"
-              initialType="short"
-              onAnalyzeVideo={handleAnalyze}
-              onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
-              onOpenChannel={handleOpenChannel}
-              apiKey={apiKey}
-              hasApiKey={Boolean(apiKey)}
-              onOpenSettings={() => setIsSettingsOpen(true)}
-              resetSignal={resetSearchSignal}
-              onFavoriteChanged={refreshLibraryData}
-            />
-          )}
-
-          {/* TAB 3: Búsqueda por Usuario / Canal y Catálogo de Canal con Ficha Directa */}
-          {activeTab === 'channel' && (
-            <div>
-              {isChannelLoading ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center space-y-3">
-                  <Loader2 className="h-8 w-8 animate-spin text-[#2848F0] dark:text-rose-500" />
-                  <h3 className="text-sm font-bold text-[#121111] dark:text-slate-200 font-heading">
-                    Cargando perfil y videos del canal...
-                  </h3>
-                  <p className="text-xs text-[#5B5B66] dark:text-slate-400 max-w-md">
-                    Obteniendo avatar, portada, suscriptores y catálogo de videos ordenables.
-                  </p>
-                </div>
-              ) : activeChannel ? (
-                <ChannelDashboard
-                  channel={activeChannel}
-                  onBack={() => {
-                    setActiveChannel(null);
-                  }}
-                  onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
-                  apiKey={apiKey}
-                  onChannelFavoriteChanged={refreshLibraryData}
-                />
-              ) : (
-                /* Estado para buscar cualquier canal */
-                <div className="space-y-6">
-                  <div className="rounded-3xl border border-neutral-200/90 bg-gradient-to-b from-[#FAFAFA] to-white p-8 sm:p-12 text-center dark:border-slate-800 dark:from-slate-900/60 dark:to-slate-950 shadow-xs space-y-4">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-50 border border-purple-200/40 text-purple-600 shadow-sm dark:bg-purple-950/50 dark:border-purple-900/40 dark:text-purple-400">
-                      <Users className="h-7 w-7" />
-                    </div>
-                    <div className="space-y-1.5 max-w-xl mx-auto">
-                      <h3 className="text-xl font-bold text-[#121111] dark:text-white font-heading">
-                        Búsqueda por Usuario o Canal de YouTube
-                      </h3>
-                      <p className="text-xs sm:text-sm text-[#5B5B66] dark:text-slate-400 leading-relaxed">
-                        Ingresa el handle con arroba (ej. <strong>@MrBeast</strong>, <strong>@midudev</strong>), la URL completa del canal o su nombre para ver su perfil y todos sus videos ordenados por más vistos, menos vistos o fecha.
-                      </p>
-                    </div>
-
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (channelInput.trim()) {
-                          handleOpenChannel(channelInput.trim());
-                        }
-                      }}
-                      className="max-w-xl mx-auto flex flex-col sm:flex-row items-center gap-2 pt-2"
-                    >
-                      <input
-                        type="text"
-                        value={channelInput}
-                        onChange={(e) => setChannelInput(e.target.value)}
-                        placeholder="ej. @MrBeast, https://youtube.com/@midudev o nombre del canal"
-                        className="w-full rounded-xl border border-neutral-200 bg-white py-3 px-4 text-xs sm:text-sm text-[#121111] placeholder-[#5B5B66]/70 focus:border-purple-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 shadow-2xs"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!channelInput.trim() || isChannelLoading}
-                        className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-700 py-3 px-6 text-xs sm:text-sm font-bold text-white shadow-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                      >
-                        <Search className="h-4 w-4" />
-                        <span>Ver Canal</span>
-                      </button>
-                    </form>
-
-                    {channelError && (
-                      <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
-                        {channelError}
-                      </p>
-                    )}
+                isChannelLoading ? (
+                  <div className="flex flex-col items-center justify-center py-20 text-center space-y-3">
+                    <Loader2 className="h-8 w-8 animate-spin text-[#2848F0] dark:text-rose-500" />
+                    <h3 className="text-sm font-bold text-[#121111] dark:text-slate-200 font-heading">
+                      Cargando perfil y videos del canal...
+                    </h3>
+                    <p className="text-xs text-[#5B5B66] dark:text-slate-400 max-w-md">
+                      Obteniendo avatar, portada, suscriptores y catálogo de videos ordenables.
+                    </p>
                   </div>
-
-                  {/* Canales populares para probar */}
-                  <div className="space-y-3">
-                    <span className="text-xs font-bold text-[#121111] dark:text-slate-300 font-heading flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                      <span>Explora canales populares:</span>
-                    </span>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {[
-                        { handle: '@MrBeast', name: 'MrBeast', category: 'Entretenimiento' },
-                        { handle: '@midudev', name: 'midudev', category: 'Desarrollo Web' },
-                        { handle: '@platzi', name: 'Platzi', category: 'Educación y Tech' },
-                        { handle: '@FaztCode', name: 'Fazt Code', category: 'Programación' },
-                      ].map((s) => (
-                        <button
-                          key={s.handle}
-                          type="button"
-                          onClick={() => handleOpenChannel(s.handle)}
-                          className="flex flex-col p-3 rounded-2xl border border-neutral-200/90 bg-white hover:border-purple-300 hover:shadow-xs transition-all text-left dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-purple-700 cursor-pointer"
-                        >
-                          <span className="text-xs font-bold text-[#121111] dark:text-white truncate">
-                            {s.name}
-                          </span>
-                          <span className="text-[11px] font-mono text-purple-600 dark:text-purple-400">
-                            {s.handle}
-                          </span>
-                          <span className="text-[10px] text-[#5B5B66] dark:text-slate-500 mt-1">
-                            {s.category}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                ) : activeChannel ? (
+                  <ChannelDashboard
+                    channel={activeChannel}
+                    onBack={() => {
+                      setActiveChannel(null);
+                    }}
+                    onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
+                    apiKey={apiKey}
+                    onChannelFavoriteChanged={refreshLibraryData}
+                  />
+                ) : (
+                  <YouTubeSearchTab
+                    key="search-tab"
+                    initialType="video"
+                    onAnalyzeVideo={handleAnalyze}
+                    onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
+                    onOpenChannel={handleOpenChannel}
+                    channelError={channelError}
+                    apiKey={apiKey}
+                    hasApiKey={Boolean(apiKey)}
+                    onOpenSettings={() => handleSelectTab('settings')}
+                    resetSignal={resetSearchSignal}
+                    onFavoriteChanged={refreshLibraryData}
+                  />
+                )
               )}
-            </div>
-          )}
 
           {/* TAB 4: Centro Unificado de Descargas */}
           {activeTab === 'downloads' && (
@@ -494,8 +437,13 @@ export default function HomePage() {
               onAnalyzeVideo={handleAnalyze}
               onInspectVideo={(vid) => handleAnalyze(vid, 'downloads')}
               onFetchTranscript={() => fetchTranscriptForVideo(metadata?.videoId || '')}
+              onTranscriptSuccess={(newTranscript) => {
+                setTranscript(newTranscript);
+                void repository.saveTranscript(newTranscript);
+              }}
+              onNavigateToRepurpose={() => setActiveTab('repurpose')}
               onFetchComments={() => fetchCommentsForVideo(metadata?.videoId || '')}
-              onOpenSettings={() => setIsSettingsOpen(true)}
+              onOpenSettings={() => handleSelectTab('settings')}
               hasApiKey={Boolean(apiKey)}
               isLoadingVideo={isLoading}
             />
@@ -588,6 +536,26 @@ export default function HomePage() {
 
           {/* TAB 9: Gestión de Prompts (Almacén centralizado de prompts de IA) */}
           {activeTab === 'prompts' && <PromptManagementTab />}
+
+          {/* TAB 10: Módulo Script Intelligence */}
+          {activeTab === 'script-intelligence' && <ScriptIntelligenceTab />}
+
+          {/* TAB 11: Configuración en panel central */}
+          {activeTab === 'settings' && (
+            <SettingsDashboardView
+              apiKey={apiKey}
+              onSaveApiKey={handleSaveApiKey}
+              theme={theme}
+              onChangeTheme={handleChangeTheme}
+              autoAnalyze={autoAnalyze}
+              onToggleAutoAnalyze={setAutoAnalyze}
+              isSidebarCollapsed={isSidebarCollapsed}
+              onToggleSidebarCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              onClearAllData={handleClearAllData}
+              onDataRestored={refreshLibraryData}
+              onNavigateHome={() => handleSelectTab('search')}
+            />
+          )}
             </>
           )}
         </main>
@@ -602,18 +570,6 @@ export default function HomePage() {
           </div>
         </footer>
       </div>
-
-      {/* Modal de Configuración y Clave API */}
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        apiKey={apiKey}
-        onSaveApiKey={handleSaveApiKey}
-        theme={theme}
-        onChangeTheme={handleChangeTheme}
-        autoAnalyze={autoAnalyze}
-        onToggleAutoAnalyze={setAutoAnalyze}
-      />
     </div>
   );
 }

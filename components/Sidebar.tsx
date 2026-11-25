@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import {
   Youtube,
   Search,
-  Flame,
   Sparkles,
   History,
   Sun,
@@ -12,31 +11,32 @@ import {
   Settings,
   X,
   RotateCcw,
-  Users,
   Star,
   Download,
   LogOut,
-  User,
   Check,
   CheckCircle2,
   ListMusic,
   Terminal,
   Layers,
+  BrainCircuit,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { YouTubeVideoMetadata } from '@/lib/types';
 import { formatDuration } from '@/lib/youtube';
 
 export type TabType =
   | 'search'
-  | 'shorts'
-  | 'channel'
   | 'downloads'
   | 'playlists'
   | 'favorites'
   | 'history'
   | 'repurpose'
   | 'outputs'
-  | 'prompts';
+  | 'prompts'
+  | 'script-intelligence'
+  | 'settings';
 
 interface SidebarProps {
   activeTab: TabType;
@@ -48,6 +48,8 @@ interface SidebarProps {
   onToggleTheme: () => void;
   onOpenSettings: () => void;
   onResetDashboard: () => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
 }
@@ -56,100 +58,60 @@ export function Sidebar({
   activeTab,
   onSelectTab,
   metadata,
-  savedVideosCount,
   storageUsageFormatted,
   theme,
   onToggleTheme,
   onOpenSettings,
   onResetDashboard,
+  isCollapsed = false,
+  onToggleCollapse,
   isOpenMobile,
   onCloseMobile,
 }: SidebarProps) {
   const isDark = theme === 'dark';
   const [logoutToast, setLogoutToast] = useState<string | null>(null);
 
-  // Orden estricto según la petición del usuario:
-  // 1. Buscador, 2. Shorts, 3. Canales, 4. Descargas, 5. Listas de Reproducción, 6. Favoritos, 7. Historial, 8. Repurposing con IA al final
+  // Navegación principal limpia: únicamente icono y nombre
   const navItems = [
     {
       id: 'search' as TabType,
-      label: 'Buscador de Videos',
-      shortLabel: 'Buscador',
+      label: 'Buscador de videos',
       icon: Search,
-      badge: 'Con Filtros',
-      badgeColor: 'bg-neutral-100 text-[#5B5B66] dark:bg-slate-800 dark:text-slate-300',
-    },
-    {
-      id: 'shorts' as TabType,
-      label: 'YouTube Shorts',
-      shortLabel: 'Shorts',
-      icon: Flame,
-      badge: '< 60 seg',
-      badgeColor: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300',
-    },
-    {
-      id: 'channel' as TabType,
-      label: 'Buscar por Usuario / Canal',
-      shortLabel: 'Canales',
-      icon: Users,
-      badge: '@handle',
-      badgeColor: 'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300',
     },
     {
       id: 'downloads' as TabType,
-      label: 'Centro de Descargas',
-      shortLabel: 'Descargas',
+      label: 'Centro de descargas',
       icon: Download,
-      badge: 'Hub Unificado',
-      badgeColor: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
     },
     {
       id: 'playlists' as TabType,
-      label: 'Listas de Reproducción',
-      shortLabel: 'Playlists',
+      label: 'Lista de reproducción',
       icon: ListMusic,
-      badge: 'Continuo',
-      badgeColor: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
     },
     {
       id: 'favorites' as TabType,
       label: 'Favoritos',
-      shortLabel: 'Favoritos',
       icon: Star,
-      badge: 'Canales y Videos',
-      badgeColor: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
     },
     {
       id: 'history' as TabType,
       label: 'Historial',
-      shortLabel: 'Historial',
       icon: History,
-      badge: savedVideosCount > 0 ? `${savedVideosCount}` : undefined,
-      badgeColor: 'bg-neutral-200 text-[#121111] dark:bg-slate-700 dark:text-slate-200',
-    },
-    {
-      id: 'repurpose' as TabType,
-      label: 'Repurposing con IA',
-      shortLabel: 'Repurposing IA',
-      icon: Sparkles,
-      badge: 'IA Gemini',
-      badgeColor: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
     },
     {
       id: 'outputs' as TabType,
-      label: 'Salidas Prompt',
-      shortLabel: 'Salidas IA',
+      label: 'Salidas de prompts',
       icon: Layers,
-      badge: 'Historial',
-      badgeColor: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
     },
     {
       id: 'prompts' as TabType,
-      label: 'Gestión de Prompts',
-      shortLabel: 'Prompts IA',
+      label: 'Gestión de prompts',
       icon: Terminal,
-      badge: 'Almacén',
-      badgeColor: 'bg-blue-100 text-[#2848F0] dark:bg-blue-950/50 dark:text-blue-300',
+    },
+    {
+      id: 'script-intelligence' as TabType,
+      label: 'Script Intelligence',
+      icon: BrainCircuit,
     },
   ];
 
@@ -163,28 +125,51 @@ export function Sidebar({
     setTimeout(() => setLogoutToast(null), 3500);
   };
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full bg-white dark:bg-slate-950 select-none">
-      {/* 1. Header con Branding */}
-      <div className="p-4 sm:p-5 border-b border-neutral-200/80 dark:border-slate-800/80 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2848F0] dark:bg-rose-600 text-white shadow-sm transition-colors">
+  const sidebarContent = (compact: boolean) => (
+    <div className="flex flex-col h-full bg-white dark:bg-slate-950 select-none transition-all duration-200">
+      {/* 1. Header con Branding + Botón de retraer barra */}
+      <div
+        className={`border-b border-neutral-200/80 dark:border-slate-800/80 flex items-center ${
+          compact ? 'flex-col gap-2 py-3.5 px-2 justify-center' : 'p-4 sm:p-5 justify-between gap-2'
+        }`}
+      >
+        <div className={`flex items-center ${compact ? 'justify-center' : 'gap-3 min-w-0'}`}>
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2848F0] dark:bg-rose-600 text-white shadow-sm transition-colors shrink-0">
             <Youtube className="h-5 w-5 fill-current" />
           </div>
-          <div>
-            <h1 className="text-sm sm:text-base font-bold tracking-tight text-[#121111] dark:text-white font-heading leading-tight">
-              YouTube Content
-            </h1>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="text-[11px] font-semibold text-[#2848F0] dark:text-rose-400">
-                Toolkit Suite
-              </span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-neutral-100 dark:bg-slate-800 font-mono text-[#5B5B66] dark:text-slate-400">
-                PRO
-              </span>
+          {!compact && (
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-bold tracking-tight text-[#121111] dark:text-white font-heading leading-tight truncate">
+                YouTube Content
+              </h1>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="text-[11px] font-semibold text-[#2848F0] dark:text-rose-400">
+                  Toolkit Suite
+                </span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-neutral-100 dark:bg-slate-800 font-mono text-[#5B5B66] dark:text-slate-400">
+                  PRO
+                </span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
+
+        {/* Botón para retraer / expandir la barra lateral izquierda (estilo cuadrado como en referencia) */}
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title={compact ? 'Expandir barra lateral' : 'Retraer barra lateral'}
+            aria-label={compact ? 'Expandir barra lateral' : 'Retraer barra lateral'}
+            className="hidden md:flex items-center justify-center h-8 w-8 rounded-lg border border-neutral-200/90 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-900 text-[#5B5B66] hover:text-[#121111] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+          >
+            {compact ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
+          </button>
+        )}
 
         {/* Botón de cierre para versión móvil */}
         {onCloseMobile && (
@@ -199,10 +184,12 @@ export function Sidebar({
       </div>
 
       {/* 2. Lista de Herramientas en Fila Vertical */}
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-        <div className="px-3 pb-2 text-[10px] font-bold tracking-wider text-[#5B5B66]/70 dark:text-slate-400 uppercase">
-          Navegación del Toolkit
-        </div>
+      <div className={`flex-1 overflow-y-auto py-3 space-y-1 ${compact ? 'px-2' : 'px-3'}`}>
+        {!compact && (
+          <div className="px-3 pb-2 text-[10px] font-bold tracking-wider text-[#5B5B66]/70 dark:text-slate-400 uppercase">
+            Navegación del Toolkit
+          </div>
+        )}
 
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -212,36 +199,29 @@ export function Sidebar({
             <button
               key={item.id}
               onClick={() => handleItemClick(item.id)}
-              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
+              title={item.label}
+              className={`w-full flex items-center rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                compact ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3.5 py-2.5 text-left'
+              } ${
                 isActive
                   ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800/90 dark:text-white shadow-2xs'
                   : 'text-[#5B5B66] hover:text-[#121111] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900/60'
               }`}
             >
-              <div className="flex items-center gap-2.5 truncate">
-                <Icon
-                  className={`h-4 w-4 shrink-0 transition-colors ${
-                    isActive
-                      ? 'text-[#2848F0] dark:text-rose-400'
-                      : 'text-[#5B5B66] dark:text-slate-400'
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </div>
-
-              {item.badge && (
-                <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md shrink-0 font-medium ${item.badgeColor}`}
-                >
-                  {item.badge}
-                </span>
-              )}
+              <Icon
+                className={`h-4 w-4 shrink-0 transition-colors ${
+                  isActive
+                    ? 'text-[#2848F0] dark:text-rose-400'
+                    : 'text-[#5B5B66] dark:text-slate-400'
+                }`}
+              />
+              {!compact && <span className="truncate">{item.label}</span>}
             </button>
           );
         })}
 
-        {/* 3. Tarjeta de Video en Curso (si hay video activo en memoria) */}
-        {metadata && (
+        {/* 3. Tarjeta de Video en Curso (si hay video activo en memoria y barra expandida) */}
+        {!compact && metadata && (
           <div className="pt-3 mt-3 border-t border-neutral-100 dark:border-slate-800/80">
             <div className="px-3 pb-1.5 flex items-center justify-between">
               <span className="text-[10px] font-bold tracking-wider text-[#5B5B66]/70 dark:text-slate-400 uppercase">
@@ -304,97 +284,124 @@ export function Sidebar({
       </div>
 
       {/* 4. Footer de la Barra Lateral: Base de Datos, Tema, Ajustes y Cuenta de Usuario */}
-      <div className="p-3 border-t border-neutral-200/80 dark:border-slate-800/80 space-y-2.5 bg-neutral-50/50 dark:bg-slate-900/40">
-        <div className="flex items-center justify-between text-[11px] text-[#5B5B66] dark:text-slate-400 px-1 font-mono">
-          <span className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Almacenamiento:</span>
-          </span>
-          <span className="font-semibold text-[#121111] dark:text-slate-300">
-            {storageUsageFormatted || 'IndexedDB'}
-          </span>
-        </div>
+      <div
+        className={`border-t border-neutral-200/80 dark:border-slate-800/80 bg-neutral-50/50 dark:bg-slate-900/40 ${
+          compact ? 'p-2 space-y-2 flex flex-col items-center' : 'p-3 space-y-2.5'
+        }`}
+      >
+        {!compact && (
+          <div className="flex items-center justify-between text-[11px] text-[#5B5B66] dark:text-slate-400 px-1 font-mono">
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Almacenamiento:</span>
+            </span>
+            <span className="font-semibold text-[#121111] dark:text-slate-300">
+              {storageUsageFormatted || 'IndexedDB'}
+            </span>
+          </div>
+        )}
 
         {/* Fila: Modo Claro/Oscuro y Ajustes */}
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className={compact ? 'flex flex-col gap-1.5 w-full' : 'grid grid-cols-2 gap-1.5'}>
           <button
             onClick={onToggleTheme}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white py-2 px-2 text-xs font-semibold text-[#121111] hover:bg-neutral-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white transition-all shadow-2xs cursor-pointer"
+            className={`flex items-center justify-center rounded-xl border border-neutral-200 bg-white py-2 text-xs font-semibold text-[#121111] hover:bg-neutral-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white transition-all shadow-2xs cursor-pointer ${
+              compact ? 'px-2' : 'gap-1.5 px-2'
+            }`}
             title={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
           >
             {isDark ? (
               <>
-                <Sun className="h-3.5 w-3.5 text-amber-400" />
-                <span>Claro</span>
+                <Sun className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                {!compact && <span>Claro</span>}
               </>
             ) : (
               <>
-                <Moon className="h-3.5 w-3.5 text-[#2848F0]" />
-                <span>Oscuro</span>
+                <Moon className="h-3.5 w-3.5 text-[#2848F0] shrink-0" />
+                {!compact && <span>Oscuro</span>}
               </>
             )}
           </button>
 
           <button
-            onClick={onOpenSettings}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white py-2 px-2 text-xs font-semibold text-[#121111] hover:bg-neutral-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white transition-colors shadow-2xs cursor-pointer"
-            title="Ajustes de API y preferencias"
+            onClick={() => {
+              onOpenSettings();
+              if (onCloseMobile) onCloseMobile();
+            }}
+            className={`flex items-center justify-center rounded-xl border py-2 text-xs font-semibold transition-colors shadow-2xs cursor-pointer ${
+              compact ? 'px-2' : 'gap-1.5 px-2'
+            } ${
+              activeTab === 'settings'
+                ? 'border-[#2848F0] bg-[#EEF1F8] text-[#2848F0] dark:border-rose-500 dark:bg-slate-800 dark:text-white'
+                : 'border-neutral-200 bg-white text-[#121111] hover:bg-neutral-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+            }`}
+            title="Configuración y Ajustes"
           >
-            <Settings className="h-3.5 w-3.5" />
-            <span>Ajustes</span>
+            <Settings className="h-3.5 w-3.5 shrink-0" />
+            {!compact && <span>Ajustes</span>}
           </button>
         </div>
 
-        {/* 5. Maquetita de Cuenta de Usuario (Debajo de Ajustes, lista para Firebase Auth) */}
-        <div className="pt-2 border-t border-neutral-200/60 dark:border-slate-800/60">
-          <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-neutral-200/80 dark:border-slate-800 shadow-2xs">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {/* Círculo de la foto/avatar con indicador de estado activo */}
-              <div className="relative h-8 w-8 rounded-full bg-gradient-to-tr from-[#2848F0] to-indigo-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
-                <span>IC</span>
-                <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-slate-900" />
+        {/* 5. Cuenta de Usuario */}
+        {!compact ? (
+          <div className="pt-2 border-t border-neutral-200/60 dark:border-slate-800/60">
+            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-neutral-200/80 dark:border-slate-800 shadow-2xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="relative h-8 w-8 rounded-full bg-gradient-to-tr from-[#2848F0] to-indigo-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                  <span>IC</span>
+                  <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-slate-900" />
+                </div>
+
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-[#121111] dark:text-slate-100 block truncate leading-tight">
+                    Iván Castro
+                  </span>
+                  <span className="text-[10px] text-[#5B5B66] dark:text-slate-400 truncate block">
+                    Creador · Plan Pro
+                  </span>
+                </div>
               </div>
 
-              {/* Nombre de usuario y estado */}
-              <div className="min-w-0">
-                <span className="text-xs font-bold text-[#121111] dark:text-slate-100 block truncate leading-tight">
-                  Iván Castro
-                </span>
-                <span className="text-[10px] text-[#5B5B66] dark:text-slate-400 truncate block">
-                  Creador · Plan Pro
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={handleSimulateLogout}
+                className="flex items-center justify-center h-7 w-7 rounded-lg text-[#5B5B66] hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
+                title="Cerrar sesión"
+                aria-label="Cerrar sesión"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
             </div>
 
-            {/* Botón de Cerrar Sesión */}
-            <button
-              type="button"
-              onClick={handleSimulateLogout}
-              className="flex items-center justify-center h-7 w-7 rounded-lg text-[#5B5B66] hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
-              title="Cerrar sesión"
-              aria-label="Cerrar sesión"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
+            {logoutToast && (
+              <div className="mt-1.5 p-2 rounded-lg bg-blue-50 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-[10px] text-[#2848F0] dark:text-rose-400 font-medium flex items-center gap-1.5 animate-in fade-in duration-150">
+                <Check className="h-3 w-3 shrink-0 text-emerald-600" />
+                <span>{logoutToast}</span>
+              </div>
+            )}
           </div>
-
-          {/* Feedback de acción para cerrar sesión */}
-          {logoutToast && (
-            <div className="mt-1.5 p-2 rounded-lg bg-blue-50 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-[10px] text-[#2848F0] dark:text-rose-400 font-medium flex items-center gap-1.5 animate-in fade-in duration-150">
-              <Check className="h-3 w-3 shrink-0 text-emerald-600" />
-              <span>{logoutToast}</span>
-            </div>
-          )}
-        </div>
+        ) : (
+          <div
+            title="Iván Castro · Plan Pro"
+            className="relative h-8 w-8 rounded-full bg-gradient-to-tr from-[#2848F0] to-indigo-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs"
+          >
+            <span>IC</span>
+            <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-slate-900" />
+          </div>
+        )}
       </div>
     </div>
   );
 
   return (
     <>
-      {/* Barra lateral fija en Desktop (md y superior) */}
-      <aside className="hidden md:flex flex-col w-64 lg:w-72 shrink-0 border-r border-neutral-200/80 dark:border-slate-800/80 h-screen sticky top-0 z-30 transition-colors">
-        {sidebarContent}
+      {/* Barra lateral fija en Desktop (md y superior), retraíble de derecha a izquierda */}
+      <aside
+        className={`hidden md:flex flex-col shrink-0 border-r border-neutral-200/80 dark:border-slate-800/80 h-screen sticky top-0 z-30 transition-all duration-200 overflow-hidden ${
+          isCollapsed ? 'w-[72px]' : 'w-64 lg:w-72'
+        }`}
+      >
+        {sidebarContent(isCollapsed)}
       </aside>
 
       {/* Drawer desplegable en Móvil */}
@@ -405,7 +412,7 @@ export function Sidebar({
             onClick={onCloseMobile}
           />
           <div className="relative w-72 max-w-[85vw] h-full shadow-2xl z-10 animate-in slide-in-from-left duration-200">
-            {sidebarContent}
+            {sidebarContent(false)}
           </div>
         </div>
       )}

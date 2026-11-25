@@ -39,6 +39,7 @@ export function PromptEditorModal({
   const isEditing = Boolean(prompt && prompt.id);
 
   const [title, setTitle] = useState(prompt?.title || '');
+  const [version, setVersion] = useState(prompt?.version || 'v1.0');
   const [selectedGroup, setSelectedGroup] = useState<string>(
     prompt?.group || 'Análisis PAU'
   );
@@ -82,12 +83,17 @@ export function PromptEditorModal({
     }
 
     const newOrUpdatedPrompt: StoredPrompt = {
+      ...(prompt || {}),
       id: prompt?.id || `prompt-${Date.now()}`,
       title: cleanTitle,
+      version: version.trim() || 'v1.0',
       group: cleanGroup,
       description: description.trim(),
       promptText: promptText,
       isBuiltIn: prompt?.isBuiltIn,
+      isCustomized: prompt?.scriptPromptId
+        ? Boolean(prompt.defaultText && promptText.trim() !== prompt.defaultText.trim())
+        : prompt?.isCustomized,
       createdAt: prompt?.createdAt || Date.now(),
       updatedAt: Date.now(),
       supportedVariables: currentVariables,
@@ -145,9 +151,9 @@ export function PromptEditorModal({
             </div>
           )}
 
-          {/* Fila: Nombre del Prompt y Grupo */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
+          {/* Fila: Nombre del Prompt, Versión y Grupo */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div className="sm:col-span-6 space-y-1.5">
               <label className="text-xs font-bold text-[#121111] dark:text-slate-200 flex items-center gap-1.5 font-heading">
                 <FileCode className="h-3.5 w-3.5 text-[#2848F0] dark:text-blue-400" />
                 <span>Título o Nombre del Prompt</span>
@@ -156,12 +162,26 @@ export function PromptEditorModal({
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="ej. Limpiador de Guión con Marcas de Tiempo"
+                placeholder="ej. Detector de Problemas Urgentes PAU"
                 className="w-full rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900 px-3.5 py-2.5 text-xs text-[#121111] dark:text-white placeholder-[#5B5B66]/60 focus:border-[#2848F0] focus:outline-none shadow-2xs font-medium"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
+              <label className="text-xs font-bold text-[#121111] dark:text-slate-200 flex items-center gap-1.5 font-heading">
+                <Sparkles className="h-3.5 w-3.5 text-[#2848F0] dark:text-blue-400" />
+                <span>Versión</span>
+              </label>
+              <input
+                type="text"
+                value={version}
+                onChange={(e) => setVersion(e.target.value)}
+                placeholder="v2.0"
+                className="w-full rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900 px-3 py-2.5 text-xs text-[#121111] dark:text-white placeholder-[#5B5B66]/60 focus:border-[#2848F0] focus:outline-none shadow-2xs font-mono font-bold"
+              />
+            </div>
+
+            <div className="sm:col-span-4 space-y-1.5">
               <label className="text-xs font-bold text-[#121111] dark:text-slate-200 flex items-center gap-1.5 font-heading">
                 <Tag className="h-3.5 w-3.5 text-[#2848F0] dark:text-blue-400" />
                 <span>Grupo o Categoría</span>

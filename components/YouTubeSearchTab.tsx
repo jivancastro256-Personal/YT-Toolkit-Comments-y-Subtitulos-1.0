@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Search,
   Loader2,
@@ -17,6 +17,8 @@ import {
   Play,
   Flame,
   Radio,
+  Copy,
+  MessageSquare,
 } from 'lucide-react';
 import { YouTubeSearchResultItem } from '@/lib/types';
 import { YouTubeWatchViewer } from '@/components/YouTubeWatchViewer';
@@ -25,24 +27,25 @@ interface YouTubeSearchTabProps {
   apiKey?: string;
   hasApiKey: boolean;
   onOpenSettings: () => void;
-  initialType?: 'all' | 'video' | 'short' | 'live' | 'video_and_shorts' | 'channel';
+  initialType?: 'video' | 'short' | 'live' | 'video_and_shorts' | 'channel' | 'all';
   onAnalyzeVideo?: (videoId: string) => Promise<void>;
   onDownloadAudioVideo?: (videoId: string) => void;
   onOpenChannel?: (channelQuery: string) => void;
-  resetSignal?: number; // Señal para salir inmediatamente del reproductor al hacer clic en Buscador
+  channelError?: string | null;
+  resetSignal?: number; // Señal para volver al Buscador de Videos principal (#1)
   onFavoriteChanged?: () => void;
 }
 
 export interface SearchFiltersState {
-  type: 'all' | 'video' | 'short' | 'live' | 'video_and_shorts' | 'channel' | 'playlist' | 'movie';
-  duration: 'all' | 'short' | 'medium' | 'long';
-  uploadDate: 'all' | 'today' | 'week' | 'month' | 'year';
+  type: 'video' | 'short' | 'live' | 'video_and_shorts' | 'channel' | 'playlist' | 'movie' | 'all';
+  duration: 'all' | 'short' | 'medium' | 'long' | 'over60';
+  uploadDate: 'all' | 'today' | 'week' | 'month' | '3months' | '6months' | 'year';
   features: string[]; // live, 4k, hd, subtitles, cc, 360, vr180, 3d, hdr, location, shopping
-  sortBy: 'relevance' | 'viewCount' | 'date' | 'duration_desc' | 'duration_asc';
+  sortBy: 'relevance' | 'viewCount' | 'commentCount' | 'date' | 'duration_desc' | 'duration_asc';
 }
 
 const DEFAULT_FILTERS: SearchFiltersState = {
-  type: 'all',
+  type: 'video', // POR DEFECTO #1 VIDEOS
   duration: 'all',
   uploadDate: 'all',
   features: [],
@@ -51,22 +54,13 @@ const DEFAULT_FILTERS: SearchFiltersState = {
 
 export function YouTubeSearchTab({
   apiKey,
-  hasApiKey,
-  onOpenSettings,
-  initialType,
   onOpenChannel,
+  channelError,
+  initialType,
   resetSignal,
   onFavoriteChanged,
 }: YouTubeSearchTabProps) {
-  const [query, setQuery] = useState(
-    initialType === 'short'
-      ? 'Shorts virales'
-      : initialType === 'live'
-      ? 'Noticias en vivo'
-      : initialType === 'channel'
-      ? '@MrBeast'
-      : ''
-  );
+  const [query, setQuery] = useState('');
   const [results, setResults] = useState<YouTubeSearchResultItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,39 +69,71 @@ export function YouTubeSearchTab({
   // Video seleccionado para la vista detallada estilo YouTube Watch
   const [selectedVideo, setSelectedVideo] = useState<YouTubeSearchResultItem | null>(null);
 
+  // Paginación con botón "Mostrar más"
+  const [visibleCount, setVisibleCount] = useState(12);
+  const [copiedVideoId, setCopiedVideoId] = useState<string | null>(null);
+
+  const handleCopyLink = async (videoId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(`https://www.youtube.com/watch?v=${videoId}`);
+      setCopiedVideoId(videoId);
+      setTimeout(() => setCopiedVideoId(null), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSelectVideo = (video: YouTubeSearchResultItem) => {
+    setSelectedVideo(video);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    document.documentElement.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
   // Estados de filtros y modal
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [filters, setFilters] = useState<SearchFiltersState>({
     ...DEFAULT_FILTERS,
-    type: initialType || 'all',
+    type: initialType || 'video',
   });
 
-  // Salir inmediatamente del reproductor al recibir la señal de clic en "Buscador de videos"
+  // Filtrado defensivo en frontend para garantizar separación estricta de videos y shorts
+  const displayedResults = useMemo(() => {
+    return results.filter((video) => {
+      const isShort =
+        video.badges?.some((b) => b.toLowerCase().includes('short')) ||
+        video.title.toLowerCase().includes('#shorts') ||
+        video.title.toLowerCase().includes('#short') ||
+        (video.durationText && video.durationText.length <= 4 && video.durationText.startsWith('0:') && parseInt(video.durationText.replace('0:', ''), 10) <= 60);
+
+      if (filters.type === 'video' && isShort) return false;
+      if (filters.type === 'short' && !isShort) return false;
+      return true;
+    });
+  }, [results, filters.type]);
+
+  // Salir inmediatamente del reproductor y volver al modo #1 Videos al recibir resetSignal
   const [prevResetSignal, setPrevResetSignal] = useState(resetSignal);
   if (resetSignal !== prevResetSignal) {
     setPrevResetSignal(resetSignal);
     if (selectedVideo) {
       setSelectedVideo(null);
     }
+    if (filters.type !== 'video') {
+      setFilters((prev) => ({ ...prev, type: 'video' }));
+    }
   }
 
-  // Sincronizar initialType desde la barra lateral según patrón oficial de React
+  // Sincronizar initialType desde props si cambia
   const [prevInitialType, setPrevInitialType] = useState(initialType);
   if (initialType !== prevInitialType) {
     setPrevInitialType(initialType);
-    setFilters((prev) => ({ ...prev, type: initialType || 'all' }));
-    if (initialType === 'short' && !query) {
-      setQuery('Shorts virales');
-    } else if (initialType === 'live' && !query) {
-      setQuery('Noticias en vivo');
-    } else if (initialType === 'channel' && !query) {
-      setQuery('@MrBeast');
-    }
+    setFilters((prev) => ({ ...prev, type: initialType || 'video' }));
   }
 
   // Conteo de filtros activos
   const activeFiltersCount =
-    (filters.type !== 'all' ? 1 : 0) +
+    (filters.type !== 'video' ? 1 : 0) +
     (filters.duration !== 'all' ? 1 : 0) +
     (filters.uploadDate !== 'all' ? 1 : 0) +
     filters.features.length +
@@ -125,7 +151,9 @@ export function YouTubeSearchTab({
       (filtersToUse.type === 'channel' ||
         term.trim().startsWith('@') ||
         term.includes('youtube.com/@') ||
-        term.includes('youtube.com/channel/')) &&
+        term.includes('youtube.com/channel/') ||
+        term.includes('youtube.com/c/') ||
+        term.includes('youtube.com/user/')) &&
       onOpenChannel
     ) {
       onOpenChannel(term.trim());
@@ -136,6 +164,7 @@ export function YouTubeSearchTab({
     setError(null);
     setHasSearched(true);
     setSelectedVideo(null);
+    setVisibleCount(12);
 
     try {
       const q = new URLSearchParams({
@@ -164,7 +193,7 @@ export function YouTubeSearchTab({
       // Filtro local estricto de garantía para Shorts (< 60 segundos)
       if (filtersToUse.type === 'short') {
         fetchedResults = fetchedResults.filter((v) => {
-          const isShortBadge = v.badges?.includes('Shorts') || v.title.toLowerCase().includes('#shorts');
+          const isShortBadge = v.badges?.some((b) => b.toLowerCase().includes('short')) || v.title.toLowerCase().includes('#shorts') || v.title.toLowerCase().includes('#short');
           if (v.durationText) {
             const parts = v.durationText.split(':').map((p) => parseInt(p, 10));
             if (parts.length === 2) {
@@ -172,32 +201,26 @@ export function YouTubeSearchTab({
               return sec <= 60;
             }
           }
-          return isShortBadge;
+          return Boolean(isShortBadge);
+        });
+      } else if (filtersToUse.type === 'video') {
+        // Exclusión estricta de shorts en modo "Videos"
+        fetchedResults = fetchedResults.filter((v) => {
+          const isShort =
+            v.badges?.some((b) => b.toLowerCase().includes('short')) ||
+            v.title.toLowerCase().includes('#shorts') ||
+            v.title.toLowerCase().includes('#short') ||
+            (v.durationText && v.durationText.length <= 4 && v.durationText.startsWith('0:') && parseInt(v.durationText.replace('0:', ''), 10) <= 60);
+          return !isShort;
         });
       }
 
-      // Filtro local estricto para fechas
-      if (filtersToUse.uploadDate === 'today') {
-        fetchedResults = fetchedResults.filter((v) => {
-          const pub = v.publishedAt.toLowerCase();
-          return (
-            pub.includes('hora') ||
-            pub.includes('minuto') ||
-            pub.includes('segundo') ||
-            pub.includes('hour') ||
-            pub.includes('minute') ||
-            pub.includes('hoy')
-          );
-        });
-      } else if (filtersToUse.uploadDate === 'week') {
-        fetchedResults = fetchedResults.filter((v) => {
-          const pub = v.publishedAt.toLowerCase();
-          const isMonthOrYear = pub.includes('mes') || pub.includes('año') || pub.includes('month') || pub.includes('year');
-          if (isMonthOrYear) return false;
-          if (pub.includes('semana') || pub.includes('week')) {
-            return pub.includes('1 ') || pub.includes('una ');
-          }
-          return true;
+      // Ordenamiento por comentarios de mayor a menor si fue solicitado
+      if (filtersToUse.sortBy === 'commentCount') {
+        fetchedResults.sort((a, b) => {
+          const countA = a.commentCountNumber ?? (a.commentCountText ? parseInt(a.commentCountText.replace(/[^0-9]/g, ''), 10) : 0) ?? 0;
+          const countB = b.commentCountNumber ?? (b.commentCountText ? parseInt(b.commentCountText.replace(/[^0-9]/g, ''), 10) : 0) ?? 0;
+          return countB - countA;
         });
       }
 
@@ -215,14 +238,16 @@ export function YouTubeSearchTab({
     handleSearch(query);
   };
 
-  const handleToggleFeature = (featureKey: string) => {
-    setFilters((prev) => {
-      const exists = prev.features.includes(featureKey);
-      const newFeatures = exists
-        ? prev.features.filter((f) => f !== featureKey)
-        : [...prev.features, featureKey];
-      return { ...prev, features: newFeatures };
-    });
+  const handleToggleFeature = (featureKey: string, triggerSearch = false) => {
+    const exists = filters.features.includes(featureKey);
+    const newFeatures = exists
+      ? filters.features.filter((f) => f !== featureKey)
+      : [...filters.features, featureKey];
+    const updated = { ...filters, features: newFeatures };
+    setFilters(updated);
+    if (triggerSearch && query.trim()) {
+      handleSearch(query, updated);
+    }
   };
 
   const handleResetFilters = () => {
@@ -283,30 +308,19 @@ export function YouTubeSearchTab({
             </p>
           </div>
 
-          {/* Selector de Modo Superior: Todos | Videos | Shorts | En vivo | Videos y Shorts | Canales */}
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 dark:bg-slate-800/80 rounded-xl border border-neutral-200/60 dark:border-slate-700/60 self-start sm:self-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => handleChangeType('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                filters.type === 'all'
-                  ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-900 dark:text-white'
-                  : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              Todos
-            </button>
-
+          {/* Selector Unificado (#1 Videos predominante · Shorts · Por Usuario/Canal · En vivo) */}
+          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-neutral-100 dark:bg-slate-800/80 rounded-xl border border-neutral-200/70 dark:border-slate-700/60 self-start sm:self-auto shrink-0">
             <button
               type="button"
               onClick={() => handleChangeType('video')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 filters.type === 'video'
-                  ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-900 dark:text-white'
-                  : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'bg-[#2848F0] dark:bg-rose-600 text-white shadow-sm'
+                  : 'text-[#121111] bg-white/70 hover:bg-white dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-slate-900'
               }`}
             >
-              Videos
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>1. Videos</span>
             </button>
 
             <button
@@ -322,7 +336,19 @@ export function YouTubeSearchTab({
               <span>Shorts (&lt; 60s)</span>
             </button>
 
-            {/* Opción EN VIVO integrada directamente */}
+            <button
+              type="button"
+              onClick={() => handleChangeType('channel')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                filters.type === 'channel'
+                  ? 'bg-purple-600 text-white shadow-xs'
+                  : 'text-[#5B5B66] hover:text-purple-600 dark:text-slate-400 dark:hover:text-purple-400'
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              <span>Por Usuario (@)</span>
+            </button>
+
             <button
               type="button"
               onClick={() => handleChangeType('live')}
@@ -346,19 +372,6 @@ export function YouTubeSearchTab({
               }`}
             >
               Videos y Shorts
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleChangeType('channel')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                filters.type === 'channel'
-                  ? 'bg-purple-600 text-white shadow-xs'
-                  : 'text-[#5B5B66] hover:text-purple-600 dark:text-slate-400 dark:hover:text-purple-400'
-              }`}
-            >
-              <User className="h-3.5 w-3.5" />
-              <span>Por Canal (@)</span>
             </button>
           </div>
         </div>
@@ -445,10 +458,10 @@ export function YouTubeSearchTab({
 
               {[
                 { id: 'relevance', label: 'Relevancia' },
-                { id: 'viewCount', label: 'Número de vistas' },
+                { id: 'viewCount', label: 'Número de visitas' },
+                { id: 'commentCount', label: 'Comentarios' },
                 { id: 'date', label: 'Fecha de subida' },
-                { id: 'duration_desc', label: 'Duración (Mayor a menor)' },
-                { id: 'duration_asc', label: 'Duración (Menor a mayor)' },
+                { id: 'duration_desc', label: 'Duración' },
               ].map((opt) => (
                 <button
                   key={opt.id}
@@ -477,89 +490,105 @@ export function YouTubeSearchTab({
             )}
           </div>
 
-          {/* Chips rápidos de tipo y fecha */}
+          {/* Filtros rápidos: Duración (<5m, 5-20m, >20m, >60m) + Calidad y Extras */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="text-[11px] font-medium text-[#5B5B66] dark:text-slate-400 flex items-center gap-1">
+              <Clock className="h-3 w-3" />
+              <span>Duración:</span>
+            </span>
+
+            {[
+              { id: 'all', label: 'Cualquier duración', title: 'Sin límite de duración' },
+              { id: 'short', label: 'Menos de 5 min', title: 'Videos menores a 5 minutos (< 5 min)' },
+              { id: 'medium', label: 'De 5 a 20 min', title: 'Duración media entre 5 y 20 minutos' },
+              { id: 'long', label: 'Más de 20 min', title: 'Videos largos mayores a 20 minutos' },
+              { id: 'over60', label: 'Más de 60 min', title: 'Videos extensos mayores a 60 minutos' },
+            ].map((d) => {
+              const isSelected = filters.duration === d.id;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  title={d.title}
+                  onClick={() => {
+                    const nextDur = isSelected && d.id !== 'all' ? 'all' : d.id;
+                    const updated = { ...filters, duration: nextDur as SearchFiltersState['duration'] };
+                    setFilters(updated);
+                    if (query.trim()) handleSearch(query, updated);
+                  }}
+                  className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
+                    isSelected
+                      ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-slate-100 dark:text-slate-900'
+                      : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
+                  }`}
+                >
+                  {d.label}
+                </button>
+              );
+            })}
+
+            <span className="text-neutral-300 dark:text-slate-700">|</span>
+
             <span className="text-[11px] font-medium text-[#5B5B66] dark:text-slate-400">
-              Tipo y Duración:
+              Calidad y Extras:
             </span>
 
             <button
               type="button"
-              onClick={() => handleChangeType(filters.type === 'video_and_shorts' ? 'all' : 'video_and_shorts')}
+              onClick={() => handleToggleFeature('4k', true)}
               className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
-                filters.type === 'video_and_shorts'
-                  ? 'bg-blue-600 text-white border-blue-600 dark:bg-rose-600 dark:border-rose-600'
+                filters.features.includes('4k')
+                  ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
                   : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
               }`}
             >
-              Shorts y Videos
+              4K Ultra HD
             </button>
 
             <button
               type="button"
-              onClick={() => handleChangeType(filters.type === 'short' ? 'all' : 'short')}
-              className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold flex items-center gap-1 ${
-                filters.type === 'short'
-                  ? 'bg-red-600 text-white border-red-600'
+              onClick={() => handleToggleFeature('subtitles', true)}
+              className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
+                filters.features.includes('subtitles')
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                   : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
               }`}
             >
-              <Flame className="h-3 w-3 text-red-500" />
-              <span>Solo Shorts (&lt; 60s)</span>
+              Con Subtítulos
             </button>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => handleChangeType(filters.type === 'live' ? 'all' : 'live')}
-              className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold flex items-center gap-1 ${
-                filters.type === 'live'
-                  ? 'bg-rose-600 text-white border-rose-600'
-                  : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
-              }`}
-            >
-              <Radio className="h-3 w-3 text-rose-500" />
-              <span>En vivo</span>
-            </button>
+          {/* Grupo de Fecha de subida */}
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100/80 dark:border-slate-800/60">
+            <span className="text-[11px] font-medium text-[#5B5B66] dark:text-slate-400 flex items-center gap-1">
+              <Calendar className="h-3 w-3" />
+              <span>Fecha de subida:</span>
+            </span>
 
-            <button
-              type="button"
-              onClick={() => {
-                const nextDur = filters.duration === 'long' ? 'all' : 'long';
-                const updated = { ...filters, duration: nextDur as any };
-                setFilters(updated);
-                if (query.trim()) handleSearch(query, updated);
-              }}
-              className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                filters.duration === 'long'
-                  ? 'bg-blue-600 text-white border-blue-600 dark:bg-rose-600 dark:border-rose-600'
-                  : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
-              }`}
-            >
-              Videos largos (&gt; 20 min)
-            </button>
-
-            <span className="text-neutral-300 dark:text-slate-700">|</span>
-
-            {/* Chips de Fecha */}
             {[
-              { id: 'today', label: 'Hoy' },
-              { id: 'week', label: 'Esta semana' },
-              { id: 'month', label: 'Este mes' },
+              { id: 'all', label: 'Todas', title: 'Cualquier fecha de subida' },
+              { id: 'today', label: 'Hoy', title: 'Últimas 24 horas desde ahora' },
+              { id: 'week', label: 'Esta semana', title: 'Desde hace 7 días hasta hoy' },
+              { id: 'month', label: 'Este mes', title: 'Desde hace 30 días hasta hoy' },
+              { id: '3months', label: '3 meses', title: 'Desde hace 3 meses hasta hoy' },
+              { id: '6months', label: '6 meses', title: 'Desde hace 6 meses hasta hoy' },
+              { id: 'year', label: '1 año', title: 'Desde hace 1 año hasta hoy' },
             ].map((f) => {
               const isActive = filters.uploadDate === f.id;
               return (
                 <button
                   key={f.id}
                   type="button"
+                  title={f.title}
                   onClick={() => {
-                    const nextDate = isActive ? 'all' : f.id;
-                    const updated = { ...filters, uploadDate: nextDate as any };
+                    const nextDate = isActive && f.id !== 'all' ? 'all' : f.id;
+                    const updated = { ...filters, uploadDate: nextDate as SearchFiltersState['uploadDate'] };
                     setFilters(updated);
                     if (query.trim()) handleSearch(query, updated);
                   }}
-                  className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                  className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer whitespace-nowrap font-semibold ${
                     isActive
-                      ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-slate-100 dark:text-slate-900'
+                      ? 'bg-[#2848F0] text-white border-[#2848F0] dark:bg-rose-600 dark:border-rose-600 shadow-xs'
                       : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
                   }`}
                 >
@@ -572,10 +601,10 @@ export function YouTubeSearchTab({
       </div>
 
       {/* Alerta de error si ocurre */}
-      {error && (
+      {(error || channelError) && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/20 dark:text-rose-400 flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
+          <span>{error || channelError}</span>
         </div>
       )}
 
@@ -592,29 +621,69 @@ export function YouTubeSearchTab({
         </div>
       )}
 
-      {/* Estado vacío inicial */}
-      {!isLoading && !hasSearched && (
-        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
+      {/* Estado vacío inicial (o accesos rápidos de canal en modo Por Usuario) */}
+      {!isLoading && (!hasSearched || filters.type === 'channel') && (
+        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-8 sm:p-10 text-center space-y-5">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-[#5B5B66] dark:text-slate-400 shadow-2xs border border-neutral-200 dark:border-slate-800">
-            <Search className="h-6 w-6 text-[#2848F0] dark:text-rose-400" />
+            {filters.type === 'channel' ? (
+              <User className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+            ) : filters.type === 'short' ? (
+              <Flame className="h-6 w-6 text-red-600 dark:text-red-400" />
+            ) : (
+              <Search className="h-6 w-6 text-[#2848F0] dark:text-rose-400" />
+            )}
           </div>
           <div className="space-y-1">
             <h3 className="text-sm font-bold text-[#121111] dark:text-slate-200 font-heading">
-              Buscador completo con duración y visitas garantizadas
+              {filters.type === 'channel'
+                ? 'Búsqueda por Usuario o Canal de YouTube'
+                : filters.type === 'short'
+                ? 'Buscador de YouTube Shorts (< 60 segundos)'
+                : 'Buscador completo con duración, visitas y comentarios'}
             </h3>
             <p className="text-xs text-[#5B5B66] dark:text-slate-400 max-w-md mx-auto">
-              Escribe un término o filtra por <strong>Todos</strong>, <strong>Videos</strong>, <strong>Shorts</strong> o <strong>En vivo</strong> para ver y reproducir contenido.
+              {filters.type === 'channel'
+                ? 'Ingresa un @handle (ej. @MrBeast), URL del canal o elige uno popular para ver todo su catálogo ordenable.'
+                : 'Escribe una palabra clave o selecciona 1. Videos (predeterminado), Shorts o Por Usuario (@) en la barra superior.'}
             </p>
           </div>
+
+          {filters.type === 'channel' && onOpenChannel && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl mx-auto pt-2 text-left">
+              {[
+                { handle: '@MrBeast', name: 'MrBeast', category: 'Entretenimiento' },
+                { handle: '@midudev', name: 'midudev', category: 'Desarrollo Web' },
+                { handle: '@platzi', name: 'Platzi', category: 'Educación y Tech' },
+                { handle: '@FaztCode', name: 'Fazt Code', category: 'Programación' },
+              ].map((s) => (
+                <button
+                  key={s.handle}
+                  type="button"
+                  onClick={() => onOpenChannel(s.handle)}
+                  className="flex flex-col p-3 rounded-xl border border-neutral-200/90 bg-white hover:border-purple-400 hover:shadow-xs transition-all dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-purple-700 cursor-pointer"
+                >
+                  <span className="text-xs font-bold text-[#121111] dark:text-white truncate">
+                    {s.name}
+                  </span>
+                  <span className="text-[11px] font-mono text-purple-600 dark:text-purple-400">
+                    {s.handle}
+                  </span>
+                  <span className="text-[10px] text-[#5B5B66] dark:text-slate-500 mt-0.5">
+                    {s.category}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {/* 3. RESULTADOS DE BÚSQUEDA */}
-      {!isLoading && hasSearched && results.length > 0 && (
+      {!isLoading && hasSearched && filters.type !== 'channel' && displayedResults.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs text-[#5B5B66] dark:text-slate-400 px-1">
             <span>
-              Resultados encontrados: <strong className="text-[#121111] dark:text-white font-mono">{results.length}</strong> {filters.type === 'short' ? 'Shorts' : filters.type === 'live' ? 'transmisiones en vivo' : 'videos'}
+              Resultados encontrados: <strong className="text-[#121111] dark:text-white font-mono">{displayedResults.length}</strong> {filters.type === 'short' ? 'Shorts' : filters.type === 'live' ? 'transmisiones en vivo' : 'videos'}
             </span>
             <span className="text-[11px] text-[#2848F0] dark:text-rose-400 font-medium">
               Haz clic en cualquier video para reproducirlo, ver sus etiquetas, descripción completa y comentarios
@@ -622,7 +691,7 @@ export function YouTubeSearchTab({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {results.map((video) => {
+            {displayedResults.slice(0, visibleCount).map((video) => {
               const isShort =
                 video.badges?.includes('Shorts') ||
                 video.title.toLowerCase().includes('#shorts') ||
@@ -634,8 +703,8 @@ export function YouTubeSearchTab({
               return (
                 <div
                   key={video.id}
-                  onClick={() => setSelectedVideo(video)}
-                  className="group flex flex-col rounded-2xl border border-neutral-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 cursor-pointer"
+                  onClick={() => handleSelectVideo(video)}
+                  className="group flex flex-col rounded-2xl border border-neutral-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 cursor-pointer relative"
                 >
                   {/* Miniatura con duración destacada */}
                   <div className="relative aspect-video w-full overflow-hidden bg-neutral-900">
@@ -645,6 +714,20 @@ export function YouTubeSearchTab({
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
+
+                    {/* Botón flotante Copiar Enlace en esquina superior derecha */}
+                    <button
+                      type="button"
+                      onClick={(e) => handleCopyLink(video.id, e)}
+                      title="Copiar enlace del video"
+                      className="absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-lg bg-black/75 hover:bg-black/95 text-white backdrop-blur-md transition-all shadow-md cursor-pointer hover:scale-105 active:scale-95 border border-white/10"
+                    >
+                      {copiedVideoId === video.id ? (
+                        <Check className="h-4 w-4 text-emerald-400 stroke-[2.5]" />
+                      ) : (
+                        <Copy className="h-4 w-4 text-slate-200" />
+                      )}
+                    </button>
 
                     {/* Botón de reproducción en hover */}
                     <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -702,20 +785,32 @@ export function YouTubeSearchTab({
                         )}
                       </button>
 
-                      {/* DATOS DE VISITAS Y DURACIÓN */}
+                      {/* DATOS DE VISITAS, COMENTARIOS Y DURACIÓN */}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono pt-1 text-[#5B5B66] dark:text-slate-400">
-                        <span className="flex items-center gap-1 font-semibold text-[#121111] dark:text-slate-200">
+                        <span className="flex items-center gap-1 font-semibold text-[#121111] dark:text-slate-200" title="Número de visitas">
                           <Eye className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
                           <span>{video.viewCountText || '15 K vistas'}</span>
                         </span>
 
-                        <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                        {/* CANTIDAD DE COMENTARIOS */}
+                        <span className="flex items-center gap-1 font-semibold text-indigo-700 dark:text-indigo-400" title="Cantidad de comentarios del video">
+                          <MessageSquare className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                          <span>
+                            {video.commentCountText && video.commentCountText.toLowerCase().includes('comentario')
+                              ? video.commentCountText
+                              : video.commentCountText
+                              ? `${video.commentCountText} comentarios`
+                              : '0 comentarios'}
+                          </span>
+                        </span>
+
+                        <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400" title="Duración del video">
                           <Clock className="h-3.5 w-3.5" />
                           <span>{video.durationText || (isShort ? '0:45 min' : '03:15 min')}</span>
                         </span>
 
                         {video.publishedAt && (
-                          <span className="flex items-center gap-1">
+                          <span className="flex items-center gap-1" title="Fecha de subida">
                             <Calendar className="h-3 w-3" />
                             <span>{video.publishedAt}</span>
                           </span>
@@ -738,11 +833,31 @@ export function YouTubeSearchTab({
               );
             })}
           </div>
+
+          {/* Botón Mostrar Más Videos */}
+          {displayedResults.length > visibleCount && (
+            <div className="pt-6 pb-2 flex flex-col items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 12)}
+                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-white hover:bg-neutral-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-[#121111] dark:text-white border border-neutral-300 dark:border-slate-700 text-xs sm:text-sm font-bold shadow-xs hover:shadow-md transition-all cursor-pointer group"
+              >
+                <span>Mostrar más videos</span>
+                <span className="text-xs text-[#5B5B66] dark:text-slate-400 font-normal">
+                  ({Math.min(visibleCount, displayedResults.length)} de {displayedResults.length})
+                </span>
+                <span className="group-hover:translate-y-0.5 transition-transform text-[#2848F0] dark:text-rose-400 font-bold">↓</span>
+              </button>
+              <p className="text-[11px] text-[#5B5B66] dark:text-slate-500">
+                Mostrando tandas de 12 videos para mantener una navegación rápida y fluida
+              </p>
+            </div>
+          )}
         </div>
       )}
 
       {/* Estado sin resultados */}
-      {!isLoading && hasSearched && results.length === 0 && !error && (
+      {!isLoading && hasSearched && filters.type !== 'channel' && displayedResults.length === 0 && !error && (
         <div className="py-14 text-center rounded-2xl border border-dashed border-neutral-200 dark:border-slate-800 space-y-3">
           <p className="text-sm font-semibold text-[#121111] dark:text-slate-300">
             No se encontraron {filters.type === 'short' ? 'Shorts' : filters.type === 'live' ? 'transmisiones en vivo' : 'videos'} para &quot;{query}&quot; con los filtros actuales.
@@ -792,11 +907,10 @@ export function YouTubeSearchTab({
                 </span>
                 <div className="space-y-2">
                   {[
-                    { id: 'all', label: 'Todos' },
-                    { id: 'video_and_shorts', label: 'Shorts y Videos' },
+                    { id: 'video', label: 'Videos' },
                     { id: 'short', label: 'Shorts (< 60s)' },
                     { id: 'live', label: 'En vivo' },
-                    { id: 'video', label: 'Videos' },
+                    { id: 'video_and_shorts', label: 'Videos y Shorts' },
                     { id: 'channel', label: 'Canales' },
                     { id: 'playlist', label: 'Playlists' },
                   ].map((item) => (
@@ -825,14 +939,15 @@ export function YouTubeSearchTab({
                 <div className="space-y-2">
                   {[
                     { id: 'all', label: 'Cualquiera' },
-                    { id: 'short', label: 'Inferior a 3 minutos' },
-                    { id: 'medium', label: 'De 3 a 20 minutos' },
+                    { id: 'short', label: 'Menos de 5 minutos' },
+                    { id: 'medium', label: 'De 5 a 20 minutos' },
                     { id: 'long', label: 'Más de 20 minutos' },
+                    { id: 'over60', label: 'Más de 60 minutos' },
                   ].map((item) => (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setFilters({ ...filters, duration: item.id as any })}
+                      onClick={() => setFilters({ ...filters, duration: item.id as SearchFiltersState['duration'] })}
                       className={`w-full text-left py-1 text-xs transition-colors flex items-center justify-between cursor-pointer ${
                         filters.duration === item.id
                           ? 'font-bold text-[#121111] dark:text-white'
@@ -857,7 +972,9 @@ export function YouTubeSearchTab({
                     { id: 'today', label: 'Hoy' },
                     { id: 'week', label: 'Esta semana' },
                     { id: 'month', label: 'Este mes' },
-                    { id: 'year', label: 'Este año' },
+                    { id: '3months', label: '3 meses' },
+                    { id: '6months', label: '6 meses' },
+                    { id: 'year', label: '1 año' },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -924,6 +1041,7 @@ export function YouTubeSearchTab({
                   {[
                     { id: 'relevance', label: 'Relevancia' },
                     { id: 'viewCount', label: 'Número de vistas' },
+                    { id: 'commentCount', label: 'Comentarios' },
                     { id: 'date', label: 'Fecha de subida' },
                     { id: 'duration_desc', label: 'Duración (Mayor a menor)' },
                     { id: 'duration_asc', label: 'Duración (Menor a mayor)' },

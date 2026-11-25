@@ -41,6 +41,7 @@ import { getContentRepository } from '@/lib/repository';
 import { PauDetectorModal } from './PauDetectorModal';
 import { PauContinuousView } from './PauContinuousView';
 import { AVAILABLE_GEMINI_MODELS, AvailableGeminiModelId } from '@/lib/pau-prompt';
+import { getStoredPrompts, getActivePauPromptId } from '@/lib/prompt-library';
 
 interface CommentsTabProps {
   metadata: YouTubeVideoMetadata;
@@ -60,7 +61,7 @@ export function CommentsTab({
   hasApiKey,
 }: CommentsTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<'relevance' | 'likes' | 'recent'>('relevance');
+  const [sortBy, setSortBy] = useState<'relevance' | 'recent' | 'oldest'>('relevance');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Estado de selección individual y por lotes (Set de IDs)
@@ -70,7 +71,10 @@ export function CommentsTab({
   const [expandedReplyThreads, setExpandedReplyThreads] = useState<Set<string>>(new Set());
 
   // Estados para el Detector de Problemas Urgentes PAU (IA)
-  const [pauLimit, setPauLimit] = useState<PauCommentsLimit>(100);
+  const [pauLimit, setPauLimit] = useState<PauCommentsLimit>(200);
+  const [selectedPromptId, setSelectedPromptId] = useState<string>(() => {
+    return getActivePauPromptId();
+  });
   const [selectedGeminiModel, setSelectedGeminiModel] = useState<AvailableGeminiModelId>(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('pau_preferred_model') as AvailableGeminiModelId;
@@ -78,7 +82,7 @@ export function CommentsTab({
         return stored;
       }
     }
-    return 'gemini-3.8-flash';
+    return 'gemini-4-hydrogen';
   });
   const [isAnalyzingPau, setIsAnalyzingPau] = useState(false);
   const [pauError, setPauError] = useState<string | null>(null);
@@ -189,12 +193,17 @@ export function CommentsTab({
       );
     }
 
-    if (sortBy === 'likes') {
-      result.sort((a, b) => b.likeCount - a.likeCount);
+    if (sortBy === 'relevance') {
+      result.sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0));
     } else if (sortBy === 'recent') {
       result.sort(
         (a, b) =>
           new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+      );
+    } else if (sortBy === 'oldest') {
+      result.sort(
+        (a, b) =>
+          new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
       );
     }
 
@@ -348,10 +357,16 @@ export function CommentsTab({
     setPauError(null);
 
     try {
-      let customPrompt: string | undefined = undefined;
+      const libraryPrompts = getStoredPrompts();
+      const currentPrompt =
+        libraryPrompts.find((p) => p.id === selectedPromptId) ||
+        libraryPrompts.find((p) => p.id === 'prompt-pau-v2') ||
+        libraryPrompts[0];
+
+      let customPrompt: string | undefined = currentPrompt?.promptText;
       if (typeof window !== 'undefined') {
         const storedPrompt = localStorage.getItem('pau_detector_prompt');
-        if (storedPrompt && storedPrompt.trim().length > 50) {
+        if (storedPrompt && storedPrompt.trim().length > 50 && selectedPromptId === getActivePauPromptId()) {
           customPrompt = storedPrompt;
         }
       }
@@ -390,8 +405,9 @@ export function CommentsTab({
       try {
         const record: PromptExecutionRecord = {
           id: `output-${Date.now()}`,
-          promptId: 'prompt-pau-default',
-          promptName: 'Detector de Problemas Urgentes PAU',
+          promptId: currentPrompt?.id || 'prompt-pau-v2',
+          promptName: currentPrompt?.title || 'Detector de Problemas Urgentes PAU',
+          promptVersion: currentPrompt?.version || 'v2.0',
           videoId: metadata.videoId,
           videoTitle: metadata.title,
           channelTitle: metadata.channelTitle,
@@ -453,11 +469,19 @@ export function CommentsTab({
             <h2 className="text-xl font-bold text-[#121111] dark:text-slate-100 font-heading">
               Comentarios del Video
             </h2>
-            {commentsList.length > 0 && (
-              <span className="text-xs font-mono font-medium text-[#5B5B66] dark:text-slate-400 tabular-nums">
-                ({commentsList.length} cargados)
-              </span>
-            )}
+            {commentsList.length > 0 && (() => {
+              const sumWithReplies = commentsList.reduce(
+                (sum, c) => sum + 1 + Math.max(c.replyCount || 0, c.replies?.length || 0),
+                0
+              );
+              const metaCount = parseInt(String(metadata.commentCount || '0').replace(/[^\d]/g, ''), 10) || 0;
+              const officialCount = Math.max(commentsData?.totalResults || 0, metaCount, sumWithReplies);
+              return (
+                <span className="text-xs font-mono font-medium text-[#5B5B66] dark:text-slate-400 tabular-nums">
+                  ({officialCount} totales · {commentsList.length} hilos)
+                </span>
+              );
+            })()}
           </div>
           <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-0.5">
             Selecciona con casillas los comentarios deseados, visualiza hilos de respuestas y exporta en CSV, JSON o TXT.
@@ -585,6 +609,26 @@ export function CommentsTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              {/* Selector de Prompt y Versión PAU */}
+              <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
+                <Sparkles className="h-3.5 w-3.5 text-[#2848F0] dark:text-blue-400 shrink-0" />
+                <span className="text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400">Prompt:</span>
+                <select
+                  value={selectedPromptId}
+                  onChange={(e) => setSelectedPromptId(e.target.value)}
+                  disabled={isAnalyzingPau}
+                  className="bg-transparent text-xs font-semibold text-[#121111] dark:text-white focus:outline-none cursor-pointer pr-1"
+                >
+                  {getStoredPrompts()
+                    .filter((p) => p.group === 'Análisis PAU')
+                    .map((p) => (
+                      <option key={p.id} value={p.id} className="dark:bg-slate-900 dark:text-white">
+                        {p.title} ({p.version || 'v2.0'}) {p.id === getActivePauPromptId() ? '★' : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
               {/* Desplegable de Modelos Disponibles */}
               <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
                 <Cpu className="h-3.5 w-3.5 text-[#2848F0] dark:text-blue-400 shrink-0" />
@@ -603,12 +647,12 @@ export function CommentsTab({
                 </select>
               </div>
 
-              {/* Selector de cantidad: 100, 300, 500, 1000 o Todos */}
-              <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
+              {/* Selector de cantidad: 200, 500, 1000, 3000, 5000 o Todos */}
+              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-neutral-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
                 <span className="text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400 px-2">
                   Cantidad:
                 </span>
-                {([100, 300, 500, 1000, 'all'] as const).map((qty) => (
+                {([200, 500, 1000, 3000, 5000, 'all'] as const).map((qty) => (
                   <button
                     key={qty}
                     type="button"
@@ -734,6 +778,7 @@ export function CommentsTab({
 
               <div className="flex items-center gap-1 bg-[#F5F5F5] dark:bg-slate-950 p-1 rounded-xl border border-neutral-200/60 dark:border-slate-800 self-start sm:self-auto">
                 <button
+                  type="button"
                   onClick={() => setSortBy('relevance')}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                     sortBy === 'relevance'
@@ -741,19 +786,10 @@ export function CommentsTab({
                       : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400'
                   }`}
                 >
-                  Relevancia
+                  Principales (Destacados)
                 </button>
                 <button
-                  onClick={() => setSortBy('likes')}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                    sortBy === 'likes'
-                      ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-800 dark:text-white'
-                      : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400'
-                  }`}
-                >
-                  Me Gusta
-                </button>
-                <button
+                  type="button"
                   onClick={() => setSortBy('recent')}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                     sortBy === 'recent'
@@ -761,7 +797,18 @@ export function CommentsTab({
                       : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400'
                   }`}
                 >
-                  Recientes
+                  Más recientes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSortBy('oldest')}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    sortBy === 'oldest'
+                      ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-800 dark:text-white'
+                      : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400'
+                  }`}
+                >
+                  Más antiguos
                 </button>
               </div>
             </div>
@@ -963,7 +1010,16 @@ export function CommentsTab({
                   </strong>.
                 </p>
 
-                <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/60 p-3 text-xs space-y-1">
+                <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/60 p-3 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between text-[#5B5B66] dark:text-slate-400">
+                    <span>Prompt y Versión:</span>
+                    <strong className="text-[#121111] dark:text-white font-mono text-xs">
+                      {getStoredPrompts().find((p) => p.id === selectedPromptId)?.title || 'Detector PAU'}{' '}
+                      <span className="text-[#2848F0] dark:text-blue-400 font-bold">
+                        ({getStoredPrompts().find((p) => p.id === selectedPromptId)?.version || 'v2.0'})
+                      </span>
+                    </strong>
+                  </div>
                   <div className="flex items-center justify-between text-[#5B5B66] dark:text-slate-400">
                     <span>Cantidad seleccionada:</span>
                     <strong className="text-[#121111] dark:text-white font-mono">

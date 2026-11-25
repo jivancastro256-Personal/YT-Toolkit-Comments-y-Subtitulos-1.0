@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Sparkles,
   Plus,
@@ -15,20 +15,37 @@ import {
   FileCode,
   Layers,
   Terminal,
+  Database,
+  Download,
 } from 'lucide-react';
 import {
   StoredPrompt,
   getStoredPrompts,
-  saveStoredPrompt,
-  deleteStoredPrompt,
-  restorePromptToDefault,
+  getActivePauPromptId,
+  setActivePauPromptId,
   PRECONFIGURED_PROMPT_GROUPS,
+  syncPromptLibraryWithIndexedDB,
+  persistPromptInAllStores,
+  deletePromptInAllStores,
+  restorePromptInAllStores,
+  mergeScriptIntelligencePrompts,
 } from '@/lib/prompt-library';
+import { ScriptIntelligencePublicConfig } from '@/lib/types';
+import { readApiJson } from '@/lib/safe-fetch-json';
+import {
+  buildYouTubeScriptGasMarkdownKit,
+  triggerTextFileDownload,
+} from '@/lib/youtube-script-gas-export';
 import { PromptEditorModal } from './PromptEditorModal';
 
 export function PromptManagementTab() {
   const [prompts, setPrompts] = useState<StoredPrompt[]>(() => {
     return getStoredPrompts();
+  });
+  const [scriptConfig, setScriptConfig] = useState<ScriptIntelligencePublicConfig | null>(null);
+
+  const [activePauId, setActivePauId] = useState<string>(() => {
+    return getActivePauPromptId();
   });
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -39,11 +56,46 @@ export function PromptManagementTab() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [actionToast, setActionToast] = useState<string | null>(null);
 
+  useEffect(() => {
+    let isMounted = true;
+    void (async () => {
+      let loadedConfig: ScriptIntelligencePublicConfig | null = null;
+      try {
+        const res = await fetch('/api/script-intelligence/config', { cache: 'no-store' });
+        if (res.ok) {
+          loadedConfig = await readApiJson<ScriptIntelligencePublicConfig>(
+            res,
+            'Cargar prompts de Script Intelligence'
+          );
+        }
+      } catch {
+        // Silencioso si no hay respuesta del servidor
+      }
+
+      const synced = await syncPromptLibraryWithIndexedDB(loadedConfig);
+      if (isMounted) {
+        if (loadedConfig) setScriptConfig(loadedConfig);
+        setPrompts(synced);
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const showToast = (msg: string) => {
     setActionToast(msg);
     setTimeout(() => {
       setActionToast(null);
     }, 2800);
+  };
+
+  const handleSetActivePauPrompt = (id: string) => {
+    setActivePauPromptId(id);
+    setActivePauId(id);
+    const target = prompts.find((p) => p.id === id);
+    showToast(`"${target?.title || id} (${target?.version || 'v2.0'})" seleccionado como prompt de ejecución`);
   };
 
   // Grupos únicos disponibles
@@ -81,20 +133,48 @@ export function PromptManagementTab() {
     setIsEditorOpen(true);
   };
 
-  const handleSavePrompt = (saved: StoredPrompt) => {
-    const updated = saveStoredPrompt(saved);
+  const handleSavePrompt = async (saved: StoredPrompt) => {
+    if (saved.scriptPromptId) {
+      try {
+        const res = await fetch('/api/script-intelligence/config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            promptOverride: {
+              id: saved.scriptPromptId,
+              text: saved.promptText,
+            },
+          }),
+        });
+        if (res.ok) {
+          const updatedCfg = await readApiJson<ScriptIntelligencePublicConfig>(
+            res,
+            'Sincronizar prompt de Script Intelligence'
+          );
+          setScriptConfig(updatedCfg);
+          const merged = mergeScriptIntelligencePrompts(await persistPromptInAllStores(saved), updatedCfg);
+          setPrompts([...merged]);
+          showToast(`Prompt "${saved.title}" guardado en base de datos y activo en Script Intelligence`);
+          return;
+        }
+      } catch {
+        // Continuar guardando localmente en IndexedDB si falla red
+      }
+    }
+
+    const updated = await persistPromptInAllStores(saved);
     setPrompts([...updated]);
     showToast(
       saved.id === editorPrompt?.id
-        ? `Prompt "${saved.title}" actualizado con éxito`
-        : `Nuevo prompt "${saved.title}" creado`
+        ? `Prompt "${saved.title}" guardado en base de datos`
+        : `Nuevo prompt "${saved.title}" guardado en base de datos`
     );
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!promptToDelete) return;
     const isPau = promptToDelete.id === 'prompt-pau-default';
-    const updated = deleteStoredPrompt(promptToDelete.id);
+    const updated = await deletePromptInAllStores(promptToDelete.id);
     setPrompts([...updated]);
     setPromptToDelete(null);
     showToast(
@@ -104,11 +184,51 @@ export function PromptManagementTab() {
     );
   };
 
-  const handleRestoreDefault = (id: string) => {
-    const updated = restorePromptToDefault(id);
+  const handleRestoreDefault = async (id: string) => {
+    const target = prompts.find((p) => p.id === id);
+    if (target?.scriptPromptId) {
+      try {
+        const res = await fetch('/api/script-intelligence/config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            promptOverride: {
+              id: target.scriptPromptId,
+              text: null,
+            },
+          }),
+        });
+        if (res.ok) {
+          const updatedCfg = await readApiJson<ScriptIntelligencePublicConfig>(
+            res,
+            'Restaurar prompt de Script Intelligence'
+          );
+          setScriptConfig(updatedCfg);
+          const serverItem = updatedCfg.prompts.find((p) => p.id === target.scriptPromptId);
+          const updated = await restorePromptInAllStores(id, serverItem);
+          setPrompts([...updated]);
+          showToast(`Prompt "${target.title}" restaurado al archivo original`);
+          return;
+        }
+      } catch {
+        // Fallback local si no hay conexión
+      }
+    }
+
+    const updated = await restorePromptInAllStores(id);
     setPrompts([...updated]);
     const restored = updated.find((p) => p.id === id);
     showToast(`Prompt "${restored?.title || id}" restaurado a versión de fábrica`);
+  };
+
+  const handleExportYouTubeScriptGas = () => {
+    const kit = buildYouTubeScriptGasMarkdownKit(scriptConfig);
+    triggerTextFileDownload(
+      'youtube-script-gas-kit.md',
+      kit,
+      'text/markdown;charset=utf-8'
+    );
+    showToast('Paquete YouTube Script (Prompts 00, 2, 2.1, 2.2 + GAS) descargado');
   };
 
   const handleCopyPromptText = (prompt: StoredPrompt) => {
@@ -147,18 +267,74 @@ export function PromptManagementTab() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-[#5B5B66] dark:text-slate-300 leading-relaxed">
-            Almacén centralizado de directivas para inteligencia artificial. Crea y edita prompts especializados por grupos para ejecutarlos en el análisis de comentarios PAU, limpieza de guiones o generación de miniaturas.
+            Base de datos centralizada (IndexedDB + sincronización con el motor). Administra los prompts de Análisis PAU, los 8 prompts reales de Script Intelligence, Guiones, Miniaturas y Edición.
+          </p>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+            <Database className="h-3.5 w-3.5" />
+            <span>Guardado en base de datos IndexedDB (prompt_library) · Conectado a ejecución real</span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {scriptConfig && (
+            <button
+              type="button"
+              onClick={handleExportYouTubeScriptGas}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-50 dark:hover:bg-slate-800 text-[#121111] dark:text-slate-200 px-3.5 py-2.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              title="Descargar los prompts 00, 2, 2.1 y 2.2 con plantilla para Google Apps Script (PDF)"
+            >
+              <Download className="h-3.5 w-3.5 text-[#2848F0]" />
+              <span>Exportar YouTube Script (GAS)</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleOpenNewPrompt}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] text-white px-5 py-2.5 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Crear Nuevo Prompt</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Panel de Selección: Prompt Activo para Ejecución del Detector PAU */}
+      <div className="rounded-2xl border border-blue-200/90 bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-white dark:border-blue-900/60 dark:bg-gradient-to-r dark:from-blue-950/40 dark:via-slate-900/60 dark:to-slate-950 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#2848F0] text-white">
+              <Sparkles className="h-3.5 w-3.5" />
+            </span>
+            <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+              Prompt Predeterminado para Ejecución PAU
+            </h3>
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 px-2 py-0.5 text-[10px] font-bold">
+              <Check className="h-3 w-3" /> Activo en sistema
+            </span>
+          </div>
+          <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+            Selecciona qué versión del detector evaluará los comentarios cuando pulses &quot;Analizar comentarios con IA&quot; en cualquier video.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenNewPrompt}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] text-white px-5 py-2.5 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer whitespace-nowrap self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Crear Nuevo Prompt</span>
-        </button>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <label className="text-xs font-semibold text-[#121111] dark:text-slate-300 whitespace-nowrap">
+            Ejecutar versión:
+          </label>
+          <select
+            value={activePauId}
+            onChange={(e) => handleSetActivePauPrompt(e.target.value)}
+            className="rounded-xl border border-neutral-300 bg-white dark:border-slate-700 dark:bg-slate-900 px-3.5 py-2 text-xs font-bold text-[#121111] dark:text-white focus:border-[#2848F0] focus:outline-none shadow-2xs cursor-pointer"
+          >
+            {prompts
+              .filter((p) => p.group === 'Análisis PAU')
+              .map((p) => (
+                <option key={p.id} value={p.id} className="dark:bg-slate-900">
+                  {p.title} ({p.version || 'v1.0'}) {p.id === 'prompt-pau-v2' ? '— Recomendado' : ''}
+                </option>
+              ))}
+          </select>
+        </div>
       </div>
 
       {/* Barra de herramientas: Búsqueda y Filtros de Grupo */}
@@ -235,26 +411,80 @@ export function PromptManagementTab() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredPrompts.map((p) => {
-            const isPau = p.id === 'prompt-pau-default';
+            const isPau = p.id === 'prompt-pau-default' || p.id === 'prompt-pau-v2' || p.id === 'prompt-pau-v1';
+            const isPauGroup = p.group === 'Análisis PAU';
+            const isActivePau = activePauId === p.id;
             const charCount = p.promptText.length;
             const variables = p.supportedVariables || [];
 
             return (
               <div
                 key={p.id}
-                className="group rounded-2xl border border-neutral-200 bg-white p-5 hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-slate-700 transition-all shadow-xs hover:shadow-md flex flex-col justify-between"
+                className={`group rounded-2xl border bg-white p-5 hover:border-neutral-300 dark:bg-slate-950 dark:hover:border-slate-700 transition-all shadow-xs hover:shadow-md flex flex-col justify-between ${
+                  isActivePau
+                    ? 'border-[#2848F0]/60 ring-2 ring-[#2848F0]/20 dark:border-blue-700/60'
+                    : 'border-neutral-200 dark:border-slate-800'
+                }`}
               >
                 <div className="space-y-3">
-                  {/* Fila Superior: Grupo y Estado Built-in */}
+                  {/* Fila Superior: Grupo, Versión y Caracteres */}
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[#2848F0] dark:text-blue-400 flex items-center gap-1">
-                      <Tag className="h-3 w-3" />
-                      <span>{p.group}</span>
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-semibold text-[#2848F0] dark:text-blue-400 flex items-center gap-1">
+                        <Tag className="h-3 w-3" />
+                        <span>{p.group}</span>
+                      </span>
+                      {p.version && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-50 text-[#2848F0] dark:bg-blue-950 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
+                          {p.version}
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[11px] text-[#5B5B66] dark:text-slate-500 font-mono">
                       {charCount.toLocaleString()} caracteres
                     </span>
                   </div>
+
+                  {/* Estado de Ejecución para PAU */}
+                  {isPauGroup && (
+                    <div>
+                      {isActivePau ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                          <Check className="h-3 w-3" />
+                          <span>✓ Seleccionado para ejecución</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSetActivePauPrompt(p.id)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2848F0] dark:text-blue-400 hover:text-white hover:bg-[#2848F0] dark:hover:bg-blue-600 bg-blue-50/80 dark:bg-blue-950/40 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-900 transition-colors cursor-pointer"
+                        >
+                          <span>Usar para ejecución</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Estado e identificación para Script Intelligence */}
+                  {p.scriptPromptId && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
+                        <Check className="h-3 w-3" />
+                        <span>Activo en Script Intelligence</span>
+                      </span>
+                      {p.scriptFileName && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#5B5B66] dark:text-slate-400 bg-neutral-100 dark:bg-slate-900 px-2 py-0.5 rounded-md">
+                          <FileCode className="h-3 w-3" />
+                          <span>{p.scriptFileName}</span>
+                        </span>
+                      )}
+                      {p.isCustomized && (
+                        <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800">
+                          Editado
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Título */}
                   <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading line-clamp-1">
@@ -331,14 +561,16 @@ export function PromptManagementTab() {
                       <span>Editar</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setPromptToDelete(p)}
-                      title={isPau ? 'Vaciar prompt a blanco' : 'Eliminar prompt'}
-                      className="rounded-lg p-1.5 text-[#5B5B66] hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {!p.scriptPromptId && (
+                      <button
+                        type="button"
+                        onClick={() => setPromptToDelete(p)}
+                        title={isPau ? 'Vaciar prompt a blanco' : 'Eliminar prompt'}
+                        className="rounded-lg p-1.5 text-[#5B5B66] hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

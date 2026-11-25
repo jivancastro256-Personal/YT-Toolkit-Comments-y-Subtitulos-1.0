@@ -11,6 +11,10 @@ import {
   PlaylistItem,
   YouTubeSearchResultItem,
   PromptExecutionRecord,
+  ScriptStructureRecord,
+  ScriptWorkspaceDoc,
+  StoredPromptRecord,
+  AppErrorLogRecord,
 } from './types';
 
 export class IndexedDBContentRepository implements IContentRepository {
@@ -375,6 +379,168 @@ export class IndexedDBContentRepository implements IContentRepository {
     await this.db.prompt_outputs.clear();
   }
 
+  // Script Intelligence (Biblioteca de Estructuras y Workspace)
+  async saveScriptStructure(record: ScriptStructureRecord): Promise<string> {
+    await this.db.script_structures.put(record);
+    return record.id;
+  }
+
+  async getAllScriptStructures(): Promise<ScriptStructureRecord[]> {
+    return this.db.script_structures.orderBy('updatedAt').reverse().toArray();
+  }
+
+  async getScriptStructure(id: string): Promise<ScriptStructureRecord | undefined> {
+    return this.db.script_structures.get(id);
+  }
+
+  async deleteScriptStructure(id: string): Promise<void> {
+    await this.db.script_structures.delete(id);
+  }
+
+  async saveScriptWorkspaceDoc(doc: ScriptWorkspaceDoc): Promise<string> {
+    await this.db.script_workspace_docs.put(doc);
+    return doc.id;
+  }
+
+  async getAllScriptWorkspaceDocs(phase?: 'phase2' | 'phase3'): Promise<ScriptWorkspaceDoc[]> {
+    const list = await this.db.script_workspace_docs.orderBy('updatedAt').reverse().toArray();
+    return phase ? list.filter((d) => d.phase === phase) : list;
+  }
+
+  async deleteScriptWorkspaceDoc(id: string): Promise<void> {
+    await this.db.script_workspace_docs.delete(id);
+  }
+
+  // Biblioteca de Prompts (Base de datos unificada en IndexedDB)
+  async getAllPrompts(): Promise<StoredPromptRecord[]> {
+    return this.db.prompt_library.orderBy('updatedAt').reverse().toArray();
+  }
+
+  async savePrompt(prompt: StoredPromptRecord): Promise<string> {
+    await this.db.prompt_library.put(prompt);
+    return prompt.id;
+  }
+
+  async saveAllPrompts(prompts: StoredPromptRecord[]): Promise<void> {
+    if (prompts.length === 0) return;
+    await this.db.prompt_library.bulkPut(prompts);
+  }
+
+  async deletePrompt(id: string): Promise<void> {
+    await this.db.prompt_library.delete(id);
+  }
+
+  // Registro de errores (IndexedDB)
+  async logAppError(
+    error: Omit<AppErrorLogRecord, 'id' | 'errorNumber'>
+  ): Promise<AppErrorLogRecord> {
+    const last = await this.db.error_logs.orderBy('errorNumber').last();
+    const nextNumber = (last?.errorNumber || 0) + 1;
+
+    // Mantener máximo 250 registros recientes
+    const count = await this.db.error_logs.count();
+    if (count >= 250) {
+      const oldest = await this.db.error_logs.orderBy('timestamp').first();
+      if (oldest?.id !== undefined) {
+        await this.db.error_logs.delete(oldest.id);
+      }
+    }
+
+    const record: AppErrorLogRecord = {
+      ...error,
+      errorNumber: nextNumber,
+    };
+    const id = (await this.db.error_logs.add(record)) as number;
+    return { ...record, id };
+  }
+
+  async getAllAppErrors(): Promise<AppErrorLogRecord[]> {
+    return this.db.error_logs.orderBy('timestamp').reverse().toArray();
+  }
+
+  async clearAllAppErrors(): Promise<void> {
+    await this.db.error_logs.clear();
+  }
+
+  // Respaldo completo JSON (Exportar / Importar todas las tablas de IndexedDB)
+  async exportFullBackupData(): Promise<Record<string, unknown[]>> {
+    const [
+      videos,
+      transcripts,
+      generated_content,
+      operations,
+      comments,
+      favorite_channels,
+      playlists,
+      prompt_outputs,
+      script_structures,
+      script_workspace_docs,
+      prompt_library,
+      error_logs,
+    ] = await Promise.all([
+      this.db.videos.toArray(),
+      this.db.transcripts.toArray(),
+      this.db.generated_content.toArray(),
+      this.db.operations.toArray(),
+      this.db.comments.toArray(),
+      this.db.favorite_channels.toArray(),
+      this.db.playlists.toArray(),
+      this.db.prompt_outputs.toArray(),
+      this.db.script_structures.toArray(),
+      this.db.script_workspace_docs.toArray(),
+      this.db.prompt_library.toArray(),
+      this.db.error_logs.toArray(),
+    ]);
+
+    return {
+      videos,
+      transcripts,
+      generated_content,
+      operations,
+      comments,
+      favorite_channels,
+      playlists,
+      prompt_outputs,
+      script_structures,
+      script_workspace_docs,
+      prompt_library,
+      error_logs,
+    };
+  }
+
+  async importFullBackupData(
+    tables: Record<string, unknown[]>
+  ): Promise<Record<string, number>> {
+    const counts: Record<string, number> = {};
+
+    const putArray = async <T>(
+      table: import('dexie').Table<T, any>,
+      key: string
+    ) => {
+      const rows = tables[key];
+      if (!Array.isArray(rows)) return;
+      if (rows.length > 0) {
+        await table.bulkPut(rows as T[]);
+      }
+      counts[key] = rows.length;
+    };
+
+    await putArray(this.db.videos, 'videos');
+    await putArray(this.db.transcripts, 'transcripts');
+    await putArray(this.db.generated_content, 'generated_content');
+    await putArray(this.db.operations, 'operations');
+    await putArray(this.db.comments, 'comments');
+    await putArray(this.db.favorite_channels, 'favorite_channels');
+    await putArray(this.db.playlists, 'playlists');
+    await putArray(this.db.prompt_outputs, 'prompt_outputs');
+    await putArray(this.db.script_structures, 'script_structures');
+    await putArray(this.db.script_workspace_docs, 'script_workspace_docs');
+    await putArray(this.db.prompt_library, 'prompt_library');
+    await putArray(this.db.error_logs, 'error_logs');
+
+    return counts;
+  }
+
   // Maintenance
   async clearAllData(): Promise<void> {
     await this.db.videos.clear();
@@ -385,6 +551,10 @@ export class IndexedDBContentRepository implements IContentRepository {
     await this.db.favorite_channels.clear();
     await this.db.playlists.clear();
     await this.db.prompt_outputs.clear();
+    await this.db.script_structures.clear();
+    await this.db.script_workspace_docs.clear();
+    await this.db.prompt_library.clear();
+    await this.db.error_logs.clear();
     await this.logOperation({
       operationType: 'storage_clear',
       status: 'warning',

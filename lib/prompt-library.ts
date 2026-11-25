@@ -1,27 +1,25 @@
-import { DEFAULT_PAU_DETECTOR_PROMPT } from './pau-prompt';
+import { DEFAULT_PAU_DETECTOR_PROMPT, PAU_PROMPT_V1, PAU_PROMPT_V2 } from './pau-prompt';
+import { getContentRepository } from './repository';
+import {
+  ScriptIntelligencePublicConfig,
+  ScriptPromptConfigItem,
+  StoredPromptRecord,
+} from './types';
 
 export type DefaultPromptGroup =
   | 'Análisis PAU'
+  | 'Script Intelligence'
   | 'Guiones de YouTube'
   | 'Miniaturas'
   | 'Edición';
 
 export type PromptGroup = DefaultPromptGroup | string;
 
-export interface StoredPrompt {
-  id: string;
-  title: string;
-  group: PromptGroup;
-  description: string;
-  promptText: string;
-  isBuiltIn?: boolean;
-  createdAt: number;
-  updatedAt: number;
-  supportedVariables?: string[];
-}
+export type StoredPrompt = StoredPromptRecord;
 
 export const PRECONFIGURED_PROMPT_GROUPS: DefaultPromptGroup[] = [
   'Análisis PAU',
+  'Script Intelligence',
   'Guiones de YouTube',
   'Miniaturas',
   'Edición',
@@ -37,15 +35,31 @@ export const COMMON_PROMPT_VARIABLES = [
 
 export const INITIAL_DEFAULT_PROMPTS: StoredPrompt[] = [
   {
-    id: 'prompt-pau-default',
+    id: 'prompt-pau-v2',
     title: 'Detector de Problemas Urgentes PAU',
     group: 'Análisis PAU',
+    version: 'v2.0',
+    isDefaultExecution: true,
     description:
-      'Analiza comentarios reales de clientes potenciales y detecta problemas urgentes, dolor de fondo, emoción raíz, miedos, deseos, citas textuales y oportunidades de Productos de Alta Utilidad (PAU) valorados de $5 a $47 USD.',
-    promptText: DEFAULT_PAU_DETECTOR_PROMPT,
+      'Versión 2.0 avanzada: Metodología de productos de alta utilidad 1-3 días, nivel de conciencia 3, dolor antropológico, dolor futuro a 1 mes, disposición de compra profunda ($5-$47 USD) y evaluación honesta de brecha de mercado y saturación.',
+    promptText: PAU_PROMPT_V2,
     isBuiltIn: true,
     createdAt: 1730000000000,
     updatedAt: 1730000000000,
+    supportedVariables: ['{{COMENTARIOS}}'],
+  },
+  {
+    id: 'prompt-pau-v1',
+    title: 'Detector de Problemas Urgentes PAU',
+    group: 'Análisis PAU',
+    version: 'v1.0',
+    isDefaultExecution: false,
+    description:
+      'Versión 1.0 estándar del detector PAU: Detección Voice of Customer, problema principal, termómetro de urgencia, matriz de dolores y catálogo de ideas PAU de $5 a $47 USD.',
+    promptText: PAU_PROMPT_V1,
+    isBuiltIn: true,
+    createdAt: 1729000000000,
+    updatedAt: 1729000000000,
     supportedVariables: ['{{COMENTARIOS}}'],
   },
   {
@@ -147,6 +161,58 @@ export function extractPromptVariables(text: string): string[] {
   return Array.from(new Set(matches));
 }
 
+export const ACTIVE_PAU_STORAGE_KEY = 'active_pau_prompt_id';
+
+/**
+ * Obtiene el ID del prompt PAU actualmente activo para ejecución automática
+ */
+export function getActivePauPromptId(): string {
+  if (typeof window === 'undefined') return 'prompt-pau-v2';
+  try {
+    const stored = localStorage.getItem(ACTIVE_PAU_STORAGE_KEY);
+    if (stored) {
+      // Si el id guardado era el genérico 'prompt-pau-default', migrar a 'prompt-pau-v2'
+      if (stored === 'prompt-pau-default') return 'prompt-pau-v2';
+      return stored;
+    }
+    return 'prompt-pau-v2';
+  } catch {
+    return 'prompt-pau-v2';
+  }
+}
+
+/**
+ * Establece el prompt de PAU activo para ejecución
+ */
+export function setActivePauPromptId(id: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(ACTIVE_PAU_STORAGE_KEY, id);
+    // Sincronizar también con la variable pau_detector_prompt si corresponde
+    const list = getStoredPrompts();
+    const target = list.find((p) => p.id === id);
+    if (target && target.promptText) {
+      localStorage.setItem('pau_detector_prompt', target.promptText);
+    }
+  } catch (err) {
+    console.warn('Error setting active PAU prompt:', err);
+  }
+}
+
+/**
+ * Obtiene el prompt activo completo para ejecutar el análisis PAU
+ */
+export function getActivePauPrompt(): StoredPrompt {
+  const list = getStoredPrompts();
+  const activeId = getActivePauPromptId();
+  const found = list.find((p) => p.id === activeId);
+  if (found) return found;
+  const v2 = list.find((p) => p.id === 'prompt-pau-v2');
+  if (v2) return v2;
+  const anyPau = list.find((p) => p.group === 'Análisis PAU');
+  return anyPau || INITIAL_DEFAULT_PROMPTS[0];
+}
+
 /**
  * Obtiene la biblioteca completa de prompts desde localStorage con sincronización
  */
@@ -165,15 +231,37 @@ export function getStoredPrompts(): StoredPrompt[] {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
     }
 
+    // Asegurar que prompt-pau-v2 y prompt-pau-v1 existen en la lista
+    let updated = false;
+    const hasV2 = list.some((p) => p.id === 'prompt-pau-v2');
+    const hasV1 = list.some((p) => p.id === 'prompt-pau-v1');
+
+    if (!hasV2) {
+      const v2Seed = INITIAL_DEFAULT_PROMPTS.find((p) => p.id === 'prompt-pau-v2')!;
+      list.unshift({ ...v2Seed });
+      updated = true;
+    }
+    if (!hasV1) {
+      const v1Seed = INITIAL_DEFAULT_PROMPTS.find((p) => p.id === 'prompt-pau-v1')!;
+      const v2Idx = list.findIndex((p) => p.id === 'prompt-pau-v2');
+      list.splice(v2Idx + 1, 0, { ...v1Seed });
+      updated = true;
+    }
+
     // Sincronizar el prompt PAU si el usuario lo modificó anteriormente en ajustes
     const pauInStorage = localStorage.getItem('pau_detector_prompt');
-    const pauIndex = list.findIndex((p) => p.id === 'prompt-pau-default');
+    const activeId = getActivePauPromptId();
+    const activePauIndex = list.findIndex((p) => p.id === activeId);
     if (pauInStorage && pauInStorage.trim().length > 50) {
-      if (pauIndex >= 0 && list[pauIndex].promptText !== pauInStorage) {
-        list[pauIndex].promptText = pauInStorage;
-        list[pauIndex].updatedAt = Date.now();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      if (activePauIndex >= 0 && list[activePauIndex].promptText !== pauInStorage) {
+        list[activePauIndex].promptText = pauInStorage;
+        list[activePauIndex].updatedAt = Date.now();
+        updated = true;
       }
+    }
+
+    if (updated) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
     }
 
     return list;
@@ -206,8 +294,9 @@ export function saveStoredPrompt(prompt: StoredPrompt): StoredPrompt[] {
 
   localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
 
-  // Si se editó el prompt PAU predeterminado, sincronizar con pau_detector_prompt
-  if (prompt.id === 'prompt-pau-default') {
+  // Si se editó el prompt PAU activo, sincronizar con pau_detector_prompt
+  const activePauId = getActivePauPromptId();
+  if (prompt.id === activePauId || prompt.id === 'prompt-pau-default') {
     localStorage.setItem('pau_detector_prompt', prompt.promptText);
   }
 
@@ -225,8 +314,8 @@ export function deleteStoredPrompt(id: string): StoredPrompt[] {
 
   if (!target) return list;
 
-  if (target.isBuiltIn && id === 'prompt-pau-default') {
-    // Si es el PAU incorporado, se vacía o restablece en blanco como pidió el usuario
+  if (target.isBuiltIn && (id === 'prompt-pau-v2' || id === 'prompt-pau-v1' || id === 'prompt-pau-default')) {
+    // Si es un PAU incorporado, se vacía o restablece en blanco como pidió el usuario
     list = list.map((p) =>
       p.id === id
         ? {
@@ -237,7 +326,9 @@ export function deleteStoredPrompt(id: string): StoredPrompt[] {
           }
         : p
     );
-    localStorage.setItem('pau_detector_prompt', '');
+    if (id === getActivePauPromptId()) {
+      localStorage.setItem('pau_detector_prompt', '');
+    }
   } else {
     list = list.filter((p) => p.id !== id);
   }
@@ -269,9 +360,142 @@ export function restorePromptToDefault(id: string): StoredPrompt[] {
 
   localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
 
-  if (id === 'prompt-pau-default') {
+  if (id === getActivePauPromptId()) {
     localStorage.setItem('pau_detector_prompt', defaultSeed.promptText);
   }
 
   return list;
 }
+
+export function scriptPromptItemToStoredPrompt(
+  item: ScriptPromptConfigItem,
+  existing?: StoredPrompt
+): StoredPrompt {
+  return {
+    id: `si-${item.id}`,
+    title: `${item.code} — ${item.name}`,
+    group: 'Script Intelligence',
+    description: item.description,
+    promptText: item.text,
+    defaultText: item.defaultText,
+    version: item.version.startsWith('v') ? item.version : `v${item.version}`,
+    isBuiltIn: true,
+    scriptPromptId: item.id,
+    scriptCode: item.code,
+    scriptFileName: item.fileName,
+    isCustomized: item.isCustomized,
+    createdAt: existing?.createdAt || 1731000000000,
+    updatedAt: Date.now(),
+    supportedVariables: extractPromptVariables(item.text),
+  };
+}
+
+export function mergeScriptIntelligencePrompts(
+  baseList: StoredPrompt[],
+  config: ScriptIntelligencePublicConfig
+): StoredPrompt[] {
+  const mapById = new Map<string, StoredPrompt>();
+  for (const item of baseList) {
+    mapById.set(item.id, item);
+  }
+
+  const siPrompts: StoredPrompt[] = config.prompts.map((cfgItem) => {
+    const id = `si-${cfgItem.id}`;
+    const existing = mapById.get(id);
+    mapById.delete(id);
+    return scriptPromptItemToStoredPrompt(cfgItem, existing);
+  });
+
+  const nonSiPrompts = Array.from(mapById.values()).filter((p) => !p.scriptPromptId);
+  return [...nonSiPrompts, ...siPrompts];
+}
+
+export async function syncPromptLibraryWithIndexedDB(
+  scriptConfig?: ScriptIntelligencePublicConfig | null
+): Promise<StoredPrompt[]> {
+  if (typeof window === 'undefined') return INITIAL_DEFAULT_PROMPTS;
+
+  const repo = getContentRepository();
+  const localList = getStoredPrompts();
+  let dbList: StoredPrompt[] = [];
+  try {
+    dbList = await repo.getAllPrompts();
+  } catch {
+    dbList = [];
+  }
+
+  // Combinar IndexedDB y localStorage preservando la versión más reciente
+  const combined = new Map<string, StoredPrompt>();
+  for (const item of localList) {
+    combined.set(item.id, item);
+  }
+  for (const dbItem of dbList) {
+    const existing = combined.get(dbItem.id);
+    if (!existing || dbItem.updatedAt >= existing.updatedAt) {
+      combined.set(dbItem.id, dbItem);
+    }
+  }
+
+  let merged = Array.from(combined.values());
+  if (scriptConfig?.prompts?.length) {
+    merged = mergeScriptIntelligencePrompts(merged, scriptConfig);
+  }
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+    await repo.saveAllPrompts(merged);
+  } catch (err) {
+    console.warn('Error sincronizando prompts con IndexedDB:', err);
+  }
+
+  return merged;
+}
+
+export async function persistPromptInAllStores(prompt: StoredPrompt): Promise<StoredPrompt[]> {
+  const updated = saveStoredPrompt(prompt);
+  try {
+    const saved = updated.find((p) => p.id === prompt.id) || prompt;
+    await getContentRepository().savePrompt(saved);
+  } catch (err) {
+    console.warn('Error guardando prompt en IndexedDB:', err);
+  }
+  return updated;
+}
+
+export async function deletePromptInAllStores(id: string): Promise<StoredPrompt[]> {
+  const updated = deleteStoredPrompt(id);
+  try {
+    const stillExists = updated.find((p) => p.id === id);
+    if (stillExists) {
+      await getContentRepository().savePrompt(stillExists);
+    } else {
+      await getContentRepository().deletePrompt(id);
+    }
+  } catch (err) {
+    console.warn('Error eliminando prompt en IndexedDB:', err);
+  }
+  return updated;
+}
+
+export async function restorePromptInAllStores(
+  id: string,
+  serverRestoredItem?: ScriptPromptConfigItem
+): Promise<StoredPrompt[]> {
+  if (serverRestoredItem) {
+    const existing = getStoredPrompts().find((p) => p.id === id);
+    const converted = scriptPromptItemToStoredPrompt(serverRestoredItem, existing);
+    return persistPromptInAllStores(converted);
+  }
+  const updated = restorePromptToDefault(id);
+  try {
+    const restored = updated.find((p) => p.id === id);
+    if (restored) {
+      await getContentRepository().savePrompt(restored);
+    }
+  } catch (err) {
+    console.warn('Error restaurando prompt en IndexedDB:', err);
+  }
+  return updated;
+}
+
+

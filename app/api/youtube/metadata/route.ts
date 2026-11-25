@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateThumbnailItems } from '@/lib/youtube';
 import { YouTubeVideoMetadata } from '@/lib/types';
+import { configureYoutubei, Innertube } from '@/lib/youtubei';
+import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
 function parseDurationISO(durationStr: string): number {
   const match = durationStr.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
@@ -14,7 +16,11 @@ function parseDurationISO(durationStr: string): number {
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const videoId = searchParams.get('videoId');
-  const customApiKey = searchParams.get('apiKey') || req.headers.get('x-youtube-api-key');
+  const resolvedSecrets = await getResolvedServerSecrets();
+  const customApiKey =
+    searchParams.get('apiKey') ||
+    req.headers.get('x-youtube-api-key') ||
+    resolvedSecrets.youtubeApiKey;
 
   if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
     return NextResponse.json(
@@ -146,6 +152,25 @@ export async function GET(req: NextRequest) {
       }
     } catch {
       // Fallback a los datos ya recopilados
+    }
+
+    // 4. Fallback ligero para obtener commentCount oficial de YouTube cuando no se usa API Key
+    if (commentCount === '0') {
+      try {
+        configureYoutubei();
+        const yt = await Innertube.create({ lang: 'es', location: 'ES' });
+        const feed = await Promise.race([
+          yt.getComments(videoId),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+        ]);
+        const rawCnt = feed?.header?.comments_count?.toString();
+        if (rawCnt) {
+          const digits = rawCnt.replace(/[^\d]/g, '');
+          if (digits) commentCount = digits;
+        }
+      } catch {
+        // Ignorar si los comentarios están deshabilitados o hay timeout
+      }
     }
 
     // Si aún no tenemos título, el video puede ser privado o no existir

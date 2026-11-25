@@ -1,0 +1,1764 @@
+'use client';
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  ChevronRight,
+  Cpu,
+  Download,
+  Upload,
+  Trash2,
+  Sliders,
+  AlertTriangle,
+  Database,
+  Check,
+  AlertCircle,
+  Loader2,
+  Plus,
+  Pencil,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Copy,
+  Palette,
+  PanelLeftClose,
+  Shield,
+  CheckCircle2,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import {
+  AppErrorLogRecord,
+  CustomAiProviderPublicItem,
+  ScriptAiProvider,
+  ScriptIntelligencePublicConfig,
+} from '@/lib/types';
+import { getContentRepository } from '@/lib/repository';
+import { APP_ERROR_EVENT } from '@/lib/error-logger';
+import { readApiJson } from '@/lib/safe-fetch-json';
+import { SUPABASE_SCHEMA_SQL } from '@/lib/supabase-schema';
+import { PROVIDER_MODEL_PRESETS } from '@/components/script-intelligence/ModelExecutionSelector';
+
+export type SettingsSubTab = 'providers' | 'backup' | 'preferences' | 'errors' | 'migration';
+
+interface SettingsDashboardViewProps {
+  apiKey: string;
+  onSaveApiKey: (key: string) => void;
+  theme: string;
+  onChangeTheme: (theme: string) => void;
+  autoAnalyze: boolean;
+  onToggleAutoAnalyze: (value: boolean) => void;
+  isSidebarCollapsed: boolean;
+  onToggleSidebarCollapse: () => void;
+  onClearAllData: () => Promise<void>;
+  onDataRestored: () => Promise<void>;
+  onNavigateHome: () => void;
+  initialSubTab?: SettingsSubTab;
+}
+
+// Presets por proveedor para compatibilidad rápida
+const PROVIDER_CARDS: Array<{
+  id: ScriptAiProvider;
+  name: string;
+  badge?: string;
+  description: string;
+  placeholderKey: string;
+  presets: Array<{ value: string; label: string }>;
+}> = [
+  {
+    id: 'gemini',
+    name: 'Google Gemini',
+    badge: 'Por defecto',
+    description: 'Proveedor predeterminado del sistema mediante @google/genai (servidor).',
+    placeholderKey: 'AIzaSy...',
+    presets: PROVIDER_MODEL_PRESETS.gemini,
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    description: 'Modelos DeepSeek Chat y DeepSeek Reasoner vía API oficial.',
+    placeholderKey: 'sk-...',
+    presets: PROVIDER_MODEL_PRESETS.deepseek,
+  },
+  {
+    id: 'openai',
+    name: 'OpenAI',
+    description: 'Modelos GPT-4.1, GPT-4.1 Mini y GPT-4o vía API oficial.',
+    placeholderKey: 'sk-proj-...',
+    presets: PROVIDER_MODEL_PRESETS.openai,
+  },
+];
+
+const BUILTIN_MODEL_PRESETS = PROVIDER_CARDS;
+
+const LAST_BACKUP_STORAGE_KEY = 'yt_last_backup_at';
+
+function formatBackupTimestamp(ts: number | null): string {
+  if (!ts || Number.isNaN(ts)) return 'Ninguno todavía';
+  try {
+    return new Intl.DateTimeFormat('es-ES', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(ts));
+  } catch {
+    return new Date(ts).toLocaleString();
+  }
+}
+
+function formatErrorDate(ts: number): string {
+  try {
+    return new Intl.DateTimeFormat('es-ES', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).format(new Date(ts));
+  } catch {
+    return new Date(ts).toLocaleString();
+  }
+}
+
+export function SettingsDashboardView({
+  apiKey,
+  onSaveApiKey,
+  theme,
+  onChangeTheme,
+  autoAnalyze,
+  onToggleAutoAnalyze,
+  isSidebarCollapsed,
+  onToggleSidebarCollapse,
+  onClearAllData,
+  onDataRestored,
+  onNavigateHome,
+  initialSubTab = 'providers',
+}: SettingsDashboardViewProps) {
+  const repository = getContentRepository();
+  const [subTab, setSubTab] = useState<SettingsSubTab>(initialSubTab);
+
+  // Estado de Proveedores de IA (servidor)
+  const [serverConfig, setServerConfig] = useState<ScriptIntelligencePublicConfig | null>(null);
+  const [isLoadingConfig, setIsLoadingConfig] = useState(true);
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const [providerBanner, setProviderBanner] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+
+  const [activeProvider, setActiveProvider] = useState<ScriptAiProvider>('gemini');
+  const [activeCustomProviderId, setActiveCustomProviderId] = useState<string | null>(null);
+  const [modelsByProvider, setModelsByProvider] = useState<Record<ScriptAiProvider, string>>({
+    gemini: 'gemini-4-hydrogen',
+    deepseek: 'deepseek-chat',
+    openai: 'gpt-4.1',
+  });
+
+  // Campos de claves (solo entrada nueva; las guardadas se muestran enmascaradas)
+  const [geminiKeyInput, setGeminiKeyInput] = useState('');
+  const [deepseekKeyInput, setDeepseekKeyInput] = useState('');
+  const [openaiKeyInput, setOpenaiKeyInput] = useState('');
+  const [youtubeKeyInput, setYoutubeKeyInput] = useState(apiKey || '');
+  const [showKeyField, setShowKeyField] = useState<Record<string, boolean>>({});
+
+  // Proveedor personalizado (crear / editar)
+  const [isCustomFormOpen, setIsCustomFormOpen] = useState(false);
+  const [editingCustomId, setEditingCustomId] = useState<string | null>(null);
+  const [customName, setCustomName] = useState('');
+  const [customBaseUrl, setCustomBaseUrl] = useState('');
+  const [customModel, setCustomModel] = useState('');
+  const [customApiKey, setCustomApiKey] = useState('');
+  const [customActivateNow, setCustomActivateNow] = useState(true);
+
+  // Estado de Respaldo & Limpieza
+  const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const raw = localStorage.getItem(LAST_BACKUP_STORAGE_KEY);
+    return raw ? Number(raw) : null;
+  });
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [isClearingDb, setIsClearingDb] = useState(false);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Estado de Registro de errores
+  const [errorLogs, setErrorLogs] = useState<AppErrorLogRecord[]>([]);
+  const [errorSearch, setErrorSearch] = useState('');
+  const [expandedErrorIds, setExpandedErrorIds] = useState<Record<number, boolean>>({});
+  const [copiedErrors, setCopiedErrors] = useState(false);
+
+  // Estado de Migración SQL
+  const [copiedSql, setCopiedSql] = useState(false);
+
+  const loadServerConfig = useCallback(async (showSpinner = false) => {
+    if (showSpinner) {
+      setIsLoadingConfig(true);
+    }
+    try {
+      const res = await fetch('/api/script-intelligence/config', { cache: 'no-store' });
+      const data = await readApiJson<ScriptIntelligencePublicConfig & { error?: string }>(
+        res,
+        'Configuración · Cargar proveedores'
+      );
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo cargar la configuración del servidor');
+      }
+      setServerConfig(data);
+      setActiveProvider(data.activeProvider || 'gemini');
+      setActiveCustomProviderId(data.activeCustomProviderId || null);
+      if (data.modelsByProvider) {
+        setModelsByProvider(data.modelsByProvider);
+      }
+    } catch (err: unknown) {
+      setProviderBanner({
+        type: 'err',
+        text: (err as Error).message || 'No se pudo obtener la configuración de proveedores.',
+      });
+    } finally {
+      setIsLoadingConfig(false);
+    }
+  }, []);
+
+  const loadErrorLogs = useCallback(async () => {
+    try {
+      const list = await repository.getAllAppErrors();
+      setErrorLogs(list);
+    } catch {
+      // Silencioso
+    }
+  }, [repository]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch('/api/script-intelligence/config', { cache: 'no-store' });
+        const data = await readApiJson<ScriptIntelligencePublicConfig & { error?: string }>(
+          res,
+          'Configuración · Cargar proveedores'
+        );
+        if (active && res.ok) {
+          setServerConfig(data);
+          setActiveProvider(data.activeProvider || 'gemini');
+          setActiveCustomProviderId(data.activeCustomProviderId || null);
+          if (data.modelsByProvider) {
+            setModelsByProvider(data.modelsByProvider);
+          }
+        }
+      } catch (err: unknown) {
+        if (active) {
+          setProviderBanner({
+            type: 'err',
+            text: (err as Error).message || 'No se pudo obtener la configuración de proveedores.',
+          });
+        }
+      } finally {
+        if (active) {
+          setIsLoadingConfig(false);
+        }
+      }
+    })();
+
+    void (async () => {
+      try {
+        const list = await repository.getAllAppErrors();
+        if (active) setErrorLogs(list);
+      } catch {
+        // Silencioso
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [repository]);
+
+  // Escuchar nuevos errores registrados en tiempo real
+  useEffect(() => {
+    const handler = () => {
+      void loadErrorLogs();
+    };
+    window.addEventListener(APP_ERROR_EVENT, handler);
+    return () => window.removeEventListener(APP_ERROR_EVENT, handler);
+  }, [loadErrorLogs]);
+
+  const handleSaveProvidersConfig = async (options?: {
+    overrideActiveProvider?: ScriptAiProvider;
+    overrideCustomId?: string | null;
+    clearSecret?: 'gemini' | 'deepseek' | 'openai' | 'youtube';
+  }) => {
+    setIsSavingConfig(true);
+    setProviderBanner(null);
+
+    const nextActiveProvider = options?.overrideActiveProvider ?? activeProvider;
+    const nextCustomId =
+      options?.overrideCustomId !== undefined ? options.overrideCustomId : activeCustomProviderId;
+
+    try {
+      const payload: Record<string, unknown> = {
+        activeProvider: nextActiveProvider,
+        activeCustomProviderId: nextCustomId,
+        modelsByProvider,
+      };
+
+      const secretsPayload: Record<string, string> = {};
+      if (geminiKeyInput.trim()) secretsPayload.geminiApiKey = geminiKeyInput.trim();
+      if (deepseekKeyInput.trim()) secretsPayload.deepseekApiKey = deepseekKeyInput.trim();
+      if (openaiKeyInput.trim()) secretsPayload.openaiApiKey = openaiKeyInput.trim();
+
+      const cleanYoutube = youtubeKeyInput.trim();
+      if (cleanYoutube && cleanYoutube !== apiKey) {
+        secretsPayload.youtubeApiKey = cleanYoutube;
+      } else if (cleanYoutube && !serverConfig?.secretsStatus.youtube.configured) {
+        secretsPayload.youtubeApiKey = cleanYoutube;
+      }
+
+      if (Object.keys(secretsPayload).length > 0) {
+        payload.secrets = secretsPayload;
+      }
+
+      if (options?.clearSecret) {
+        payload.clearSecrets = { [options.clearSecret]: true };
+      }
+
+      const res = await fetch('/api/script-intelligence/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const updated = await readApiJson<ScriptIntelligencePublicConfig & { error?: string }>(
+        res,
+        'Configuración · Guardar proveedores'
+      );
+      if (!res.ok) {
+        throw new Error(updated.error || 'Error guardando proveedores de IA');
+      }
+
+      // Sincronizar clave de YouTube Data API v3 con el estado local de la app
+      if (options?.clearSecret === 'youtube') {
+        setYoutubeKeyInput('');
+        onSaveApiKey('');
+      } else if (cleanYoutube) {
+        onSaveApiKey(cleanYoutube);
+      } else if (youtubeKeyInput === '' && apiKey !== '') {
+        onSaveApiKey('');
+      }
+
+      setServerConfig(updated);
+      setActiveProvider(updated.activeProvider);
+      setActiveCustomProviderId(updated.activeCustomProviderId || null);
+      setModelsByProvider(updated.modelsByProvider);
+
+      setGeminiKeyInput('');
+      setDeepseekKeyInput('');
+      setOpenaiKeyInput('');
+
+      setProviderBanner({
+        type: 'ok',
+        text: options?.clearSecret
+          ? 'Clave eliminada correctamente del servidor.'
+          : 'Proveedores de IA, modelos y claves guardados correctamente.',
+      });
+    } catch (err: unknown) {
+      setProviderBanner({
+        type: 'err',
+        text: (err as Error).message || 'No se pudieron guardar los cambios.',
+      });
+    } finally {
+      setIsSavingConfig(false);
+    }
+  };
+
+  const openCreateCustomForm = () => {
+    setEditingCustomId(null);
+    setCustomName('');
+    setCustomBaseUrl('');
+    setCustomModel('');
+    setCustomApiKey('');
+    setCustomActivateNow(true);
+    setIsCustomFormOpen(true);
+  };
+
+  const openEditCustomForm = (item: CustomAiProviderPublicItem) => {
+    setEditingCustomId(item.id);
+    setCustomName(item.name);
+    setCustomBaseUrl(item.baseUrl);
+    setCustomModel(item.model);
+    setCustomApiKey('');
+    setCustomActivateNow(activeCustomProviderId === item.id);
+    setIsCustomFormOpen(true);
+  };
+
+  const handleSaveCustomProvider = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customName.trim() || !customBaseUrl.trim() || !customModel.trim()) {
+      setProviderBanner({
+        type: 'err',
+        text: 'Completa el nombre, URL base compatible con OpenAI y modelo.',
+      });
+      return;
+    }
+
+    setIsSavingConfig(true);
+    setProviderBanner(null);
+    try {
+      const res = await fetch('/api/script-intelligence/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          upsertCustomProvider: {
+            id: editingCustomId || undefined,
+            name: customName.trim(),
+            baseUrl: customBaseUrl.trim(),
+            model: customModel.trim(),
+            apiKey: customApiKey.trim() || undefined,
+            activate: customActivateNow,
+          },
+        }),
+      });
+      const updated = await readApiJson<ScriptIntelligencePublicConfig & { error?: string }>(
+        res,
+        'Configuración · Proveedor personalizado'
+      );
+      if (!res.ok) {
+        throw new Error(updated.error || 'No se pudo guardar el proveedor personalizado');
+      }
+      setServerConfig(updated);
+      setActiveProvider(updated.activeProvider);
+      setActiveCustomProviderId(updated.activeCustomProviderId || null);
+      setIsCustomFormOpen(false);
+      setEditingCustomId(null);
+      setCustomApiKey('');
+      setProviderBanner({
+        type: 'ok',
+        text: editingCustomId
+          ? 'Proveedor personalizado actualizado correctamente.'
+          : 'Nuevo proveedor personalizado agregado.',
+      });
+    } catch (err: unknown) {
+      setProviderBanner({
+        type: 'err',
+        text: (err as Error).message || 'Error guardando proveedor personalizado.',
+      });
+    } finally {
+      setIsSavingConfig(false);
+    }
+  };
+
+  const handleDeleteCustomProvider = async (id: string) => {
+    setIsSavingConfig(true);
+    setProviderBanner(null);
+    try {
+      const res = await fetch('/api/script-intelligence/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deleteCustomProviderId: id }),
+      });
+      const updated = await readApiJson<ScriptIntelligencePublicConfig & { error?: string }>(
+        res,
+        'Configuración · Eliminar proveedor'
+      );
+      if (!res.ok) {
+        throw new Error(updated.error || 'No se pudo eliminar el proveedor');
+      }
+      setServerConfig(updated);
+      setActiveProvider(updated.activeProvider);
+      setActiveCustomProviderId(updated.activeCustomProviderId || null);
+      setProviderBanner({
+        type: 'ok',
+        text: 'Proveedor personalizado eliminado.',
+      });
+    } catch (err: unknown) {
+      setProviderBanner({
+        type: 'err',
+        text: (err as Error).message || 'Error al eliminar el proveedor.',
+      });
+    } finally {
+      setIsSavingConfig(false);
+    }
+  };
+
+  // Exportar respaldo completo JSON
+  const handleExportBackup = async () => {
+    setIsExporting(true);
+    setBackupFeedback(null);
+    try {
+      const tables = await repository.exportFullBackupData();
+      const now = Date.now();
+
+      const localSettings: Record<string, string | null> = {
+        yt_theme: localStorage.getItem('yt_theme'),
+        yt_auto_analyze: localStorage.getItem('yt_auto_analyze'),
+        yt_sidebar_collapsed: localStorage.getItem('yt_sidebar_collapsed'),
+        pau_detector_prompt: localStorage.getItem('pau_detector_prompt'),
+        active_pau_prompt_id: localStorage.getItem('active_pau_prompt_id'),
+        yt_prompts_library: localStorage.getItem('yt_prompts_library'),
+      };
+
+      const backupPayload = {
+        format: 'youtube-content-toolkit-backup',
+        version: 2,
+        exportedAt: now,
+        exportedAtIso: new Date(now).toISOString(),
+        tables,
+        localSettings,
+        serverPreferences: serverConfig
+          ? {
+              activeProvider: serverConfig.activeProvider,
+              activeCustomProviderId: serverConfig.activeCustomProviderId || null,
+              modelsByProvider: serverConfig.modelsByProvider,
+              defaults: serverConfig.defaults,
+            }
+          : null,
+      };
+
+      const totalRows = Object.values(tables).reduce(
+        (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
+        0
+      );
+
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date(now).toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `youtube-toolkit-respaldo-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      localStorage.setItem(LAST_BACKUP_STORAGE_KEY, String(now));
+      setLastBackupAt(now);
+      setBackupFeedback({
+        type: 'ok',
+        text: `Respaldo JSON exportado con éxito (${totalRows.toLocaleString()} registros de IndexedDB).`,
+      });
+    } catch (err: unknown) {
+      setBackupFeedback({
+        type: 'err',
+        text: (err as Error).message || 'No se pudo exportar el respaldo JSON.',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Importar respaldo completo JSON
+  const handleImportBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setIsImporting(true);
+    setBackupFeedback(null);
+    try {
+      const rawText = await file.text();
+      const parsed = JSON.parse(rawText) as {
+        format?: string;
+        tables?: Record<string, unknown[]>;
+        localSettings?: Record<string, string | null>;
+        serverPreferences?: {
+          activeProvider?: ScriptAiProvider;
+          activeCustomProviderId?: string | null;
+          modelsByProvider?: Record<ScriptAiProvider, string>;
+          defaults?: ScriptIntelligencePublicConfig['defaults'];
+        } | null;
+      };
+
+      const tablesToImport: Record<string, unknown[]> =
+        parsed && typeof parsed.tables === 'object' && parsed.tables !== null
+          ? parsed.tables
+          : (parsed as unknown as Record<string, unknown[]>);
+
+      if (!tablesToImport || typeof tablesToImport !== 'object') {
+        throw new Error('El archivo JSON no contiene tablas válidas de respaldo.');
+      }
+
+      const importedCounts = await repository.importFullBackupData(tablesToImport);
+      const totalImported = Object.values(importedCounts).reduce((sum, n) => sum + n, 0);
+
+      if (parsed.localSettings && typeof parsed.localSettings === 'object') {
+        for (const [k, v] of Object.entries(parsed.localSettings)) {
+          if (typeof v === 'string') {
+            localStorage.setItem(k, v);
+            if (k === 'yt_theme') onChangeTheme(v);
+            if (k === 'yt_auto_analyze') onToggleAutoAnalyze(v === 'true');
+          }
+        }
+      }
+
+      if (parsed.serverPreferences) {
+        await fetch('/api/script-intelligence/config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(parsed.serverPreferences),
+        }).catch(() => null);
+        await loadServerConfig();
+      }
+
+      await onDataRestored();
+      await loadErrorLogs();
+
+      setBackupFeedback({
+        type: 'ok',
+        text: `Respaldo importado correctamente (${totalImported.toLocaleString()} registros restaurados en IndexedDB).`,
+      });
+    } catch (err: unknown) {
+      setBackupFeedback({
+        type: 'err',
+        text: (err as Error).message || 'Archivo de respaldo inválido o dañado.',
+      });
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  // Zona de limpieza: eliminar todos los datos en IndexedDB
+  const handleConfirmClearAll = async () => {
+    setIsClearingDb(true);
+    setBackupFeedback(null);
+    try {
+      await onClearAllData();
+      setConfirmClearOpen(false);
+      await loadErrorLogs();
+      setBackupFeedback({
+        type: 'ok',
+        text: 'Se eliminaron todos los registros guardados en IndexedDB.',
+      });
+    } catch (err: unknown) {
+      setBackupFeedback({
+        type: 'err',
+        text: (err as Error).message || 'No se pudieron limpiar los datos locales.',
+      });
+    } finally {
+      setIsClearingDb(false);
+    }
+  };
+
+  const handleClearErrorLogs = async () => {
+    await repository.clearAllAppErrors();
+    setErrorLogs([]);
+  };
+
+  const handleCopyErrorReport = () => {
+    const text = errorLogs
+      .map(
+        (err) =>
+          `#${String(err.errorNumber).padStart(3, '0')} [${err.errorCode}] (${formatErrorDate(err.timestamp)}) · ${err.source}\nMensaje: ${err.message}${err.details ? `\nDetalles: ${err.details}` : ''}`
+      )
+      .join('\n\n---\n\n');
+    navigator.clipboard.writeText(text || 'Sin errores registrados.');
+    setCopiedErrors(true);
+    setTimeout(() => setCopiedErrors(false), 2000);
+  };
+
+  const handleExportErrorLogs = () => {
+    const blob = new Blob([JSON.stringify(errorLogs, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `registro-errores-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const filteredErrors = errorLogs.filter((err) => {
+    if (!errorSearch.trim()) return true;
+    const q = errorSearch.toLowerCase();
+    return (
+      String(err.errorNumber).includes(q) ||
+      err.errorCode.toLowerCase().includes(q) ||
+      err.source.toLowerCase().includes(q) ||
+      err.message.toLowerCase().includes(q)
+    );
+  });
+
+  const tabs: Array<{ id: SettingsSubTab; label: string; badge?: number }> = [
+    { id: 'providers', label: 'Proveedores de IA' },
+    { id: 'backup', label: 'Respaldo' },
+    { id: 'preferences', label: 'Preferencias' },
+    {
+      id: 'errors',
+      label: 'Registro de errores',
+      badge: errorLogs.length > 0 ? errorLogs.length : undefined,
+    },
+    { id: 'migration', label: 'Migración' },
+  ];
+
+  return (
+    <div className="space-y-6 pb-10">
+      {/* Encabezado limpio estilo Dashboard (Inicio > Configuración) */}
+      <header className="border-b border-neutral-200 dark:border-slate-800 pb-5 space-y-2">
+        <nav
+          aria-label="Ruta de navegación"
+          className="flex items-center gap-1.5 text-xs text-[#5B5B66] dark:text-slate-400"
+        >
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="hover:text-[#121111] dark:hover:text-white transition-colors cursor-pointer font-medium"
+          >
+            Inicio
+          </button>
+          <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+          <span className="font-semibold text-[#121111] dark:text-slate-200">
+            Configuración
+          </span>
+        </nav>
+
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#121111] dark:text-white font-heading">
+            Configuración
+          </h1>
+          <p className="text-xs sm:text-sm text-[#5B5B66] dark:text-slate-400 mt-1">
+            Proveedores de IA, claves de API, respaldos locales, preferencias de interfaz y registro de errores.
+          </p>
+        </div>
+      </header>
+
+      {/* Barra de pestañas segmentada estilo referencia */}
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-neutral-200/90 dark:border-slate-800 bg-neutral-100/75 dark:bg-slate-900 p-1">
+        {tabs.map((tab) => {
+          const isActive = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                isActive
+                  ? 'bg-white dark:bg-slate-800 text-[#121111] dark:text-white shadow-xs'
+                  : 'text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-slate-200'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.badge !== undefined && (
+                <span className="inline-flex items-center justify-center rounded-md bg-rose-100 dark:bg-rose-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-rose-700 dark:text-rose-300">
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ===================================================================== */}
+      {/* TAB 1: PROVEEDORES DE IA Y CLAVES                                     */}
+      {/* ===================================================================== */}
+      {subTab === 'providers' && (
+        <div className="space-y-6 max-w-5xl">
+          {providerBanner && (
+            <div
+              className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
+                providerBanner.type === 'ok'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300'
+                  : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300'
+              }`}
+            >
+              {providerBanner.type === 'ok' ? (
+                <Check className="h-4 w-4 shrink-0" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0" />
+              )}
+              <span>{providerBanner.text}</span>
+            </div>
+          )}
+
+          {/* Barra superior de acciones */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
+            <div className="space-y-0.5">
+              <h2 className="text-sm font-bold text-[#121111] dark:text-white font-heading flex items-center gap-2">
+                <Cpu className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
+                <span>Proveedores de IA principales</span>
+              </h2>
+              <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+                Gemini viene configurado por defecto. Puedes editar modelos, claves de Gemini, DeepSeek, OpenAI y YouTube Data API v3, o añadir proveedores personalizados.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleSaveProvidersConfig()}
+              disabled={isSavingConfig || isLoadingConfig}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0B66C3] hover:bg-[#0954A1] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {isSavingConfig ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              <span>Guardar configuración</span>
+            </button>
+          </div>
+
+          {isLoadingConfig ? (
+            <div className="flex items-center justify-center py-12 text-xs text-[#5B5B66] dark:text-slate-400 gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Cargando configuración de proveedores...</span>
+            </div>
+          ) : (
+            <>
+              {/* Grid de proveedores integrados: Gemini (default), DeepSeek, OpenAI */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {BUILTIN_MODEL_PRESETS.map((prov) => {
+                  const isActive = !activeCustomProviderId && activeProvider === prov.id;
+                  const keyValue =
+                    prov.id === 'gemini'
+                      ? geminiKeyInput
+                      : prov.id === 'deepseek'
+                        ? deepseekKeyInput
+                        : openaiKeyInput;
+                  const setKeyValue =
+                    prov.id === 'gemini'
+                      ? setGeminiKeyInput
+                      : prov.id === 'deepseek'
+                        ? setDeepseekKeyInput
+                        : setOpenaiKeyInput;
+                  const secretStatus = serverConfig?.secretsStatus?.[prov.id];
+                  const showKey = Boolean(showKeyField[prov.id]);
+
+                  return (
+                    <div
+                      key={prov.id}
+                      className={`rounded-2xl border bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4 transition-all ${
+                        isActive
+                          ? 'border-[#0B66C3] ring-2 ring-[#0B66C3]/15 dark:border-rose-500 dark:ring-rose-500/20'
+                          : 'border-neutral-200 dark:border-slate-800'
+                      }`}
+                    >
+                      <div className="space-y-3.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                                {prov.name}
+                              </h3>
+                              {prov.badge && (
+                                <span className="rounded-md bg-blue-50 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-[#0B66C3] dark:text-blue-300 border border-blue-200/70 dark:border-slate-700">
+                                  {prov.badge}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 mt-1 leading-relaxed">
+                              {prov.description}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveCustomProviderId(null);
+                              setActiveProvider(prov.id);
+                              void handleSaveProvidersConfig({
+                                overrideActiveProvider: prov.id,
+                                overrideCustomId: null,
+                              });
+                            }}
+                            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors shrink-0 cursor-pointer ${
+                              isActive
+                                ? 'bg-[#0B66C3] text-white dark:bg-rose-600'
+                                : 'border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-800 text-[#121111] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            {isActive ? 'Activo' : 'Activar'}
+                          </button>
+                        </div>
+
+                        {/* Campo Modelo */}
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-semibold text-[#121111] dark:text-slate-200">
+                            Modelo activo
+                          </label>
+                          <input
+                            type="text"
+                            value={modelsByProvider[prov.id] || ''}
+                            onChange={(e) =>
+                              setModelsByProvider((prev) => ({
+                                ...prev,
+                                [prov.id]: e.target.value,
+                              }))
+                            }
+                            placeholder={prov.presets[0]?.value}
+                            className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#121111] dark:text-white focus:border-[#0B66C3] focus:outline-none"
+                          />
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {prov.presets.map((preset) => (
+                              <button
+                                key={preset.value}
+                                type="button"
+                                onClick={() =>
+                                  setModelsByProvider((prev) => ({
+                                    ...prev,
+                                    [prov.id]: preset.value,
+                                  }))
+                                }
+                                className={`rounded-md px-2 py-0.5 text-[10px] font-mono border cursor-pointer transition-colors ${
+                                  modelsByProvider[prov.id] === preset.value
+                                    ? 'border-[#0B66C3]/40 bg-blue-50 text-[#0B66C3] dark:border-rose-500/40 dark:bg-rose-950/30 dark:text-rose-300'
+                                    : 'border-neutral-200 dark:border-slate-800 text-[#5B5B66] dark:text-slate-400 hover:bg-neutral-100 dark:hover:bg-slate-800'
+                                }`}
+                              >
+                                {preset.value}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Campo API Key */}
+                        <div className="space-y-1.5 pt-2 border-t border-neutral-100 dark:border-slate-800">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <label className="font-semibold text-[#121111] dark:text-slate-200">
+                              API Key de {prov.name}
+                            </label>
+                            {secretStatus?.configured ? (
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                                  {secretStatus.masked}
+                                  {secretStatus.source === 'env' ? ' (env)' : ''}
+                                </span>
+                                {secretStatus.source === 'stored' && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleSaveProvidersConfig({ clearSecret: prov.id })
+                                    }
+                                    className="text-rose-600 dark:text-rose-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                    title="Quitar clave guardada"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[#5B5B66] dark:text-slate-500">
+                                Sin clave
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="relative">
+                            <input
+                              type={showKey ? 'text' : 'password'}
+                              value={keyValue}
+                              onChange={(e) => setKeyValue(e.target.value)}
+                              placeholder={
+                                secretStatus?.configured
+                                  ? 'Nueva clave para reemplazar...'
+                                  : prov.placeholderKey
+                              }
+                              autoComplete="off"
+                              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 pl-3 pr-9 py-2 text-xs font-mono text-[#121111] dark:text-white focus:border-[#0B66C3] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowKeyField((prev) => ({
+                                  ...prev,
+                                  [prov.id]: !prev[prov.id],
+                                }))
+                              }
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                              aria-label="Mostrar u ocultar clave"
+                            >
+                              {showKey ? (
+                                <EyeOff className="h-3.5 w-3.5" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Bloque YouTube Data API v3 (Google) */}
+              <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
+                    <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                      YouTube Data API v3 (Google Cloud)
+                    </h3>
+                  </div>
+
+                  {serverConfig?.secretsStatus.youtube.configured ? (
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                        Servidor: {serverConfig.secretsStatus.youtube.masked}
+                      </span>
+                      {serverConfig.secretsStatus.youtube.source === 'stored' && (
+                        <button
+                          type="button"
+                          onClick={() => handleSaveProvidersConfig({ clearSecret: 'youtube' })}
+                          className="text-xs text-rose-600 dark:text-rose-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Quitar</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-xs text-[#5B5B66] dark:text-slate-400">
+                      {apiKey ? 'Configurada en navegador' : 'Opcional (cuotas ampliadas de YouTube)'}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+                  Coloca tu clave de Google Data API v3 para búsquedas intensivas, comentarios y estadísticas extendidas de canales. Se guarda sincronizada para servidor y navegador.
+                </p>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type={showKeyField.youtube ? 'text' : 'password'}
+                      value={youtubeKeyInput}
+                      onChange={(e) => setYoutubeKeyInput(e.target.value)}
+                      placeholder="AIzaSy..."
+                      autoComplete="off"
+                      className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 pl-3.5 pr-9 py-2.5 text-xs font-mono text-[#121111] dark:text-white focus:border-[#0B66C3] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowKeyField((prev) => ({ ...prev, youtube: !prev.youtube }))
+                      }
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                      aria-label="Mostrar u ocultar API Key de YouTube"
+                    >
+                      {showKeyField.youtube ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveProvidersConfig()}
+                    disabled={isSavingConfig}
+                    className="rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-[#121111] dark:text-white cursor-pointer whitespace-nowrap"
+                  >
+                    Aplicar clave Google
+                  </button>
+                </div>
+              </div>
+
+              {/* Bloque Otros Proveedores Personalizados (Editables) */}
+              <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                      Otros proveedores de IA (Personalizados / Compatibles con OpenAI)
+                    </h3>
+                    <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-0.5">
+                      Agrega y edita otros proveedores como OpenRouter, Groq, Anthropic proxy, Together o servidores locales.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={openCreateCustomForm}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-slate-800 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Agregar proveedor</span>
+                  </button>
+                </div>
+
+                {isCustomFormOpen && (
+                  <form
+                    onSubmit={handleSaveCustomProvider}
+                    className="rounded-xl border border-blue-200 dark:border-slate-700 bg-blue-50/40 dark:bg-slate-950/70 p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#121111] dark:text-white">
+                        {editingCustomId ? 'Editar proveedor personalizado' : 'Nuevo proveedor personalizado'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsCustomFormOpen(false)}
+                        className="text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-[#121111] dark:text-slate-200">
+                          Nombre del proveedor
+                        </label>
+                        <input
+                          type="text"
+                          value={customName}
+                          onChange={(e) => setCustomName(e.target.value)}
+                          placeholder="Ej. OpenRouter / Groq / Ollama"
+                          required
+                          className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#121111] dark:text-white focus:border-[#0B66C3] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-[#121111] dark:text-slate-200">
+                          URL Base API (OpenAI-compatible)
+                        </label>
+                        <input
+                          type="url"
+                          value={customBaseUrl}
+                          onChange={(e) => setCustomBaseUrl(e.target.value)}
+                          placeholder="https://openrouter.ai/api/v1"
+                          required
+                          className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-[#121111] dark:text-white focus:border-[#0B66C3] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-[#121111] dark:text-slate-200">
+                          ID del Modelo
+                        </label>
+                        <input
+                          type="text"
+                          value={customModel}
+                          onChange={(e) => setCustomModel(e.target.value)}
+                          placeholder="anthropic/claude-sonnet-4"
+                          required
+                          className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-[#121111] dark:text-white focus:border-[#0B66C3] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-[#121111] dark:text-slate-200">
+                          API Key {editingCustomId ? '(dejar vacío para conservar actual)' : ''}
+                        </label>
+                        <input
+                          type="password"
+                          value={customApiKey}
+                          onChange={(e) => setCustomApiKey(e.target.value)}
+                          placeholder="sk-..."
+                          autoComplete="off"
+                          className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-[#121111] dark:text-white focus:border-[#0B66C3] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <label className="inline-flex items-center gap-2 text-xs text-[#121111] dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={customActivateNow}
+                          onChange={(e) => setCustomActivateNow(e.target.checked)}
+                          className="rounded border-neutral-300 text-[#0B66C3]"
+                        />
+                        <span>Establecer como proveedor activo al guardar</span>
+                      </label>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsCustomFormOpen(false)}
+                          className="rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-[#5B5B66] dark:text-slate-300 cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSavingConfig}
+                          className="rounded-xl bg-[#0B66C3] hover:bg-[#0954A1] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                        >
+                          {editingCustomId ? 'Actualizar proveedor' : 'Guardar proveedor'}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                )}
+
+                {serverConfig?.customProviders && serverConfig.customProviders.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {serverConfig.customProviders.map((cp) => {
+                      const isCustomActive = activeCustomProviderId === cp.id;
+                      return (
+                        <div
+                          key={cp.id}
+                          className={`rounded-xl border p-4 space-y-2.5 ${
+                            isCustomActive
+                              ? 'border-[#0B66C3] bg-blue-50/30 dark:border-rose-500 dark:bg-rose-950/20'
+                              : 'border-neutral-200 dark:border-slate-800 bg-neutral-50/50 dark:bg-slate-950/50'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-[#121111] dark:text-white truncate">
+                                  {cp.name}
+                                </span>
+                                {isCustomActive && (
+                                  <span className="rounded bg-[#0B66C3] dark:bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                    Activo
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] font-mono text-[#5B5B66] dark:text-slate-400 truncate mt-0.5">
+                                {cp.model}
+                              </p>
+                              <p className="text-[10px] font-mono text-[#5B5B66]/80 dark:text-slate-500 truncate">
+                                {cp.baseUrl}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              {!isCustomActive && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSaveProvidersConfig({ overrideCustomId: cp.id })
+                                  }
+                                  className="rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-100 cursor-pointer"
+                                >
+                                  Activar
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => openEditCustomForm(cp)}
+                                className="rounded-lg p-1.5 text-[#5B5B66] hover:text-[#121111] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
+                                title="Editar proveedor"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCustomProvider(cp.id)}
+                                className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer"
+                                title="Eliminar proveedor"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="text-[11px] font-mono text-[#5B5B66] dark:text-slate-400">
+                            Clave:{' '}
+                            {cp.apiKeyStatus.configured ? (
+                              <span className="text-emerald-700 dark:text-emerald-400">
+                                {cp.apiKeyStatus.masked}
+                              </span>
+                            ) : (
+                              <span className="text-amber-600 dark:text-amber-400">Sin clave</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#5B5B66] dark:text-slate-400 italic">
+                    Aún no has agregado proveedores personalizados. Haz clic en “Agregar proveedor” para configurar uno.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 2: RESPALDO (Basado directamente en la referencia visual)         */}
+      {/* ===================================================================== */}
+      {subTab === 'backup' && (
+        <div className="space-y-5 max-w-4xl">
+          {backupFeedback && (
+            <div
+              className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
+                backupFeedback.type === 'ok'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300'
+                  : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300'
+              }`}
+            >
+              {backupFeedback.type === 'ok' ? (
+                <Check className="h-4 w-4 shrink-0" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0" />
+              )}
+              <span>{backupFeedback.text}</span>
+            </div>
+          )}
+
+          {/* Card 1: Exportar e importar respaldo */}
+          <section className="rounded-2xl border border-neutral-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+            <div className="border-b border-neutral-200/80 dark:border-slate-800 px-6 py-4">
+              <h2 className="text-base font-bold text-[#121111] dark:text-white font-heading">
+                Exportar e importar respaldo
+              </h2>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <p className="text-xs sm:text-sm text-[#5B5B66] dark:text-slate-400 leading-relaxed max-w-2xl">
+                Descarga una copia completa en JSON con todos tus videos, transcripciones, borradores IA, favoritos, listas de reproducción, prompts, estructuras de guiones y configuración guardados en IndexedDB.
+              </p>
+
+              <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+                Último respaldo registrado:{' '}
+                <strong className="text-[#121111] dark:text-slate-200 font-semibold">
+                  {formatBackupTimestamp(lastBackupAt)}
+                </strong>
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  disabled={isExporting || isImporting}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0B66C3] hover:bg-[#0954A1] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isExporting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  <span>Exportar respaldo JSON</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => importInputRef.current?.click()}
+                  disabled={isExporting || isImporting}
+                  className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-50 dark:hover:bg-slate-800 px-4 py-2.5 text-xs font-semibold text-[#121111] dark:text-slate-200 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isImporting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Upload className="h-4 w-4" />
+                  )}
+                  <span>Importar respaldo JSON</span>
+                </button>
+
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleImportBackupFile}
+                  className="hidden"
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Card 2: Zona de limpieza */}
+          <section className="rounded-2xl border border-neutral-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+            <div className="border-b border-neutral-200/80 dark:border-slate-800 px-6 py-4">
+              <h2 className="text-base font-bold text-[#C63B2F] dark:text-rose-400 font-heading">
+                Zona de limpieza
+              </h2>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <p className="text-xs sm:text-sm text-[#5B5B66] dark:text-slate-400 leading-relaxed max-w-xl">
+                  Elimina todos los componentes, videos, transcripciones, listas, prompts, estructuras, guiones y registros guardados en IndexedDB.
+                </p>
+
+                {!confirmClearOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearOpen(true)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C63B2F] hover:bg-[#AD2F24] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Borrar todo</span>
+                  </button>
+                )}
+              </div>
+
+              {confirmClearOpen && (
+                <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="h-4 w-4 text-[#C63B2F] dark:text-rose-400 shrink-0 mt-0.5" />
+                    <div className="text-xs text-rose-900 dark:text-rose-200">
+                      <p className="font-bold">¿Confirmas el borrado definitivo de IndexedDB?</p>
+                      <p className="mt-0.5 opacity-90">
+                        Esta acción eliminará toda la información local del software. Si deseas conservar una copia, exporta primero un respaldo JSON.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearOpen(false)}
+                      disabled={isClearingDb}
+                      className="rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConfirmClearAll}
+                      disabled={isClearingDb}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#C63B2F] hover:bg-[#AD2F24] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                    >
+                      {isClearingDb && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>Sí, borrar todo</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 3: PREFERENCIAS                                                   */}
+      {/* ===================================================================== */}
+      {subTab === 'preferences' && (
+        <div className="space-y-5 max-w-4xl">
+          {/* Tema visual */}
+          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Palette className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
+              <h2 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                Tema de la interfaz
+              </h2>
+            </div>
+            <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+              Elige entre el tema claro editorial o el modo oscuro para sesiones prolongadas.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                {
+                  id: 'light',
+                  title: 'Modo Claro',
+                  desc: 'Superficies blancas de alto contraste, estilo dashboard limpio.',
+                },
+                {
+                  id: 'dark',
+                  title: 'Modo Oscuro',
+                  desc: 'Paleta oscura cinematográfica con baja fatiga visual.',
+                },
+              ].map((option) => {
+                const selected = theme === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => onChangeTheme(option.id)}
+                    className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
+                      selected
+                        ? 'border-[#0B66C3] bg-blue-50/40 ring-2 ring-[#0B66C3]/15 dark:border-rose-500 dark:bg-rose-950/20 dark:ring-rose-500/20'
+                        : 'border-neutral-200 dark:border-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-800/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#121111] dark:text-white">
+                        {option.title}
+                      </span>
+                      {selected && (
+                        <CheckCircle2 className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 mt-1">
+                      {option.desc}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Barra lateral y comportamiento */}
+          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Sliders className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
+              <h2 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                Navegación y flujo de trabajo
+              </h2>
+            </div>
+
+            <div className="divide-y divide-neutral-100 dark:divide-slate-800">
+              <div className="py-3 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold text-[#121111] dark:text-slate-200 flex items-center gap-1.5">
+                    <PanelLeftClose className="h-3.5 w-3.5 text-[#5B5B66]" />
+                    <span>Barra lateral izquierda retraída</span>
+                  </p>
+                  <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 mt-0.5">
+                    Reduce la barra de navegación a solo iconos para ampliar el espacio central de lectura y edición.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleSidebarCollapse}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                    isSidebarCollapsed
+                      ? 'bg-[#0B66C3] text-white dark:bg-rose-600'
+                      : 'border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-800 text-[#121111] dark:text-slate-200'
+                  }`}
+                >
+                  {isSidebarCollapsed ? 'Retraída' : 'Expandida'}
+                </button>
+              </div>
+
+              <div className="py-3 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold text-[#121111] dark:text-slate-200 flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-[#5B5B66]" />
+                    <span>Análisis automático al cargar video</span>
+                  </p>
+                  <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 mt-0.5">
+                    Extrae metadatos, transcripción y prepara la ficha de descarga automáticamente al abrir un video.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onToggleAutoAnalyze(!autoAnalyze)}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                    autoAnalyze
+                      ? 'bg-[#0B66C3] text-white dark:bg-rose-600'
+                      : 'border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-800 text-[#121111] dark:text-slate-200'
+                  }`}
+                >
+                  {autoAnalyze ? 'Activado' : 'Desactivado'}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 4: REGISTRO DE ERRORES                                            */}
+      {/* ===================================================================== */}
+      {subTab === 'errors' && (
+        <div className="space-y-4 max-w-5xl">
+          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-[#121111] dark:text-white font-heading flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  <span>Registro de errores del software</span>
+                </h2>
+                <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-0.5">
+                  Cada fallo de API, análisis o ejecución JS se registra automáticamente en IndexedDB con su número secuencial, código y origen.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyErrorReport}
+                  disabled={errorLogs.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-50 disabled:opacity-40 cursor-pointer"
+                >
+                  {copiedErrors ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedErrors ? 'Copiado' : 'Copiar reporte'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportErrorLogs}
+                  disabled={errorLogs.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-50 disabled:opacity-40 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Exportar JSON</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleClearErrorLogs}
+                  disabled={errorLogs.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-40 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Limpiar registro</span>
+                </button>
+              </div>
+            </div>
+
+            {errorLogs.length > 0 && (
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-[#5B5B66] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={errorSearch}
+                  onChange={(e) => setErrorSearch(e.target.value)}
+                  placeholder="Buscar por # número, código (HTTP-500), módulo o mensaje..."
+                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 pl-9 pr-3.5 py-2 text-xs text-[#121111] dark:text-white focus:border-[#0B66C3] focus:outline-none"
+                />
+              </div>
+            )}
+
+            {filteredErrors.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-neutral-200 dark:border-slate-800 bg-neutral-50/50 dark:bg-slate-950/40 py-10 px-4 text-center space-y-2">
+                <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-emerald-400 mx-auto" />
+                <p className="text-xs font-semibold text-[#121111] dark:text-slate-200">
+                  {errorLogs.length === 0
+                    ? 'No hay errores registrados hasta el momento.'
+                    : 'Ningún error coincide con tu búsqueda.'}
+                </p>
+                <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                  Cualquier error futuro en APIs o ejecución aparecerá aquí con su código y detalles técnicos.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredErrors.map((item) => {
+                  const keyId = item.id ?? item.errorNumber;
+                  const isExpanded = Boolean(expandedErrorIds[keyId]);
+                  return (
+                    <div
+                      key={keyId}
+                      className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50/40 dark:bg-slate-950/60 p-3.5 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-md bg-neutral-900 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-mono font-bold text-white">
+                            #{String(item.errorNumber).padStart(3, '0')}
+                          </span>
+                          <span className="rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/50 px-2 py-0.5 text-[11px] font-mono font-semibold text-rose-800 dark:text-rose-300">
+                            {item.errorCode}
+                          </span>
+                          <span className="text-xs font-semibold text-[#121111] dark:text-slate-200">
+                            {item.source}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono text-[#5B5B66] dark:text-slate-400">
+                            {formatErrorDate(item.timestamp)}
+                          </span>
+                          {item.details && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedErrorIds((prev) => ({
+                                  ...prev,
+                                  [keyId]: !prev[keyId],
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B66C3] dark:text-blue-400 hover:underline cursor-pointer"
+                            >
+                              <span>{isExpanded ? 'Ocultar' : 'Detalles'}</span>
+                              {isExpanded ? (
+                                <ChevronUp className="h-3 w-3" />
+                              ) : (
+                                <ChevronDown className="h-3 w-3" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-[#121111] dark:text-slate-200 leading-relaxed break-words">
+                        {item.message}
+                      </p>
+
+                      {isExpanded && item.details && (
+                        <pre className="rounded-lg border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-[11px] font-mono text-[#5B5B66] dark:text-slate-300 overflow-x-auto whitespace-pre-wrap break-all">
+                          {item.details}
+                        </pre>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 5: MIGRACIÓN SUPABASE (Esquema SQL actualizado)                   */}
+      {/* ===================================================================== */}
+      {subTab === 'migration' && (
+        <div className="space-y-4 max-w-5xl">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-2 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 font-heading">
+              <Shield className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span>Esquema SQL actualizado para Supabase (11 tablas + RLS)</span>
+            </div>
+            <p className="text-xs text-emerald-900/80 dark:text-slate-300 leading-relaxed">
+              Incluye todas las tablas del sistema actualizadas: <code className="font-mono font-semibold">videos</code>, <code className="font-mono font-semibold">transcripts</code>, <code className="font-mono font-semibold">generated_content</code>, <code className="font-mono font-semibold">favorite_channels</code>, <code className="font-mono font-semibold">playlists</code>, <code className="font-mono font-semibold">prompt_library</code>, <code className="font-mono font-semibold">prompt_outputs</code>, <code className="font-mono font-semibold">script_structures</code>, <code className="font-mono font-semibold">script_workspace_docs</code> y <code className="font-mono font-semibold">error_logs</code> con políticas de seguridad RLS.
+            </p>
+          </div>
+
+          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#5B5B66] dark:text-slate-400">
+                <Database className="h-4 w-4 text-[#0B66C3] dark:text-emerald-400" />
+                <span>supabase_schema.sql</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(SUPABASE_SCHEMA_SQL);
+                    setCopiedSql(true);
+                    setTimeout(() => setCopiedSql(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-50 cursor-pointer"
+                >
+                  {copiedSql ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedSql ? 'Copiado al portapapeles' : 'Copiar SQL DDL'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const blob = new Blob([SUPABASE_SCHEMA_SQL], {
+                      type: 'application/sql;charset=utf-8',
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'supabase_schema.sql';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B66C3] hover:bg-[#0954A1] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Descargar .sql</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-[#FAFAFA] dark:bg-slate-950 p-4 max-h-[480px] overflow-y-auto">
+              <pre className="font-mono text-[11px] text-[#121111] dark:text-slate-300 leading-relaxed">
+                {SUPABASE_SCHEMA_SQL}
+              </pre>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

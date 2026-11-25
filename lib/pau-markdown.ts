@@ -6,7 +6,13 @@ import { PauAnalysisResult } from './types';
  */
 export function generatePauMarkdown(
   result: PauAnalysisResult,
-  options?: { videoTitle?: string; videoId?: string; modelUsed?: string }
+  options?: {
+    videoTitle?: string;
+    videoId?: string;
+    modelUsed?: string;
+    promptName?: string;
+    promptVersion?: string;
+  }
 ): string {
   const {
     meta,
@@ -19,6 +25,9 @@ export function generatePauMarkdown(
     deseos = [],
     que_ha_intentado = [],
     voz_del_cliente = [],
+    dolor_futuro,
+    disposicion_compra,
+    brecha_mercado,
     ideas_pau = [],
     recomendacion_final,
   } = result;
@@ -44,6 +53,11 @@ export function generatePauMarkdown(
     lines.push(`> **Enlace de YouTube:** [Ver Video en YouTube](https://www.youtube.com/watch?v=${vid}) (ID: \`${vid}\`)`);
   }
   lines.push(`> **Fecha de Análisis:** ${dateStr}`);
+  if (options?.promptName || options?.promptVersion) {
+    lines.push(
+      `> **Prompt Ejecutado:** ${options.promptName || 'Detector de Problemas Urgentes PAU'} (Versión: \`${options.promptVersion || 'v2.0'}\`)`
+    );
+  }
   lines.push(
     `> **Comentarios Analizados:** ${meta?.comentarios_analizados || 0} (${meta?.comentarios_descartados || 0} descartados por spam, enlaces o brevedad)`
   );
@@ -158,6 +172,17 @@ export function generatePauMarkdown(
     que_ha_intentado.forEach((q) => lines.push(`- ${formatBilingualMd(q)}`));
   }
   lines.push('');
+
+  if (dolor_futuro?.descripcion) {
+    lines.push('### ⏳ Dolor Futuro a 1 Mes (Si no resuelve hoy)');
+    lines.push(`**Visión dentro de 30 días:** ${formatBilingualMd(dolor_futuro.descripcion)}`);
+    if (dolor_futuro.evidencia && dolor_futuro.evidencia.length > 0) {
+      lines.push('');
+      lines.push('**Evidencia Textual en Comentarios:**');
+      dolor_futuro.evidencia.forEach((ev) => lines.push(`- ${formatBilingualMd(ev)}`));
+    }
+    lines.push('');
+  }
   lines.push('---');
   lines.push('');
 
@@ -196,6 +221,34 @@ export function generatePauMarkdown(
     lines.push(`- **Motivo de Selección:** ${recomendacion_final.motivo}`);
     lines.push(`- **¿Por qué ahora?:** ${recomendacion_final.por_que_ahora}`);
     lines.push(`- **Siguiente Paso Táctico:** ${recomendacion_final.siguiente_paso}`);
+    lines.push('');
+  }
+
+  // Métricas avanzadas v2: Disposición de Compra y Brecha de Mercado
+  if (disposicion_compra) {
+    lines.push('### 💳 Disposición de Compra Real');
+    lines.push(`- **Nivel Estimado:** ${disposicion_compra.nivel?.toUpperCase()} (${disposicion_compra.nivel_numerico || 8}/10)`);
+    lines.push(`- **Justificación basada en señales:** ${formatBilingualMd(disposicion_compra.motivo)}`);
+    if (disposicion_compra.senales && disposicion_compra.senales.length > 0) {
+      lines.push(`- **Señales de Intención:** ${disposicion_compra.senales.map(formatBilingualMd).join(', ')}`);
+    }
+    lines.push('');
+  }
+
+  if (brecha_mercado) {
+    lines.push('### 🔍 Brecha de Mercado & Nivel de Saturación Real');
+    lines.push(`- **Nivel de Saturación:** ${brecha_mercado.saturacion}`);
+    if (brecha_mercado.recomendacion) {
+      lines.push(`- **Dictamen de Viabilidad Comercial:** ${brecha_mercado.recomendacion?.toUpperCase()}`);
+    }
+    lines.push(`- **Ángulo de Diferenciación:** ${formatBilingualMd(brecha_mercado.oportunidad)}`);
+    if (brecha_mercado.evidencia && brecha_mercado.evidencia.length > 0) {
+      lines.push('**Evidencia en Comentarios:**');
+      brecha_mercado.evidencia.forEach((ev) => lines.push(`- ${formatBilingualMd(ev)}`));
+    }
+    if (brecha_mercado.limitaciones) {
+      lines.push(`- **Limitaciones Observadas:** ${brecha_mercado.limitaciones}`);
+    }
     lines.push('');
   }
 
