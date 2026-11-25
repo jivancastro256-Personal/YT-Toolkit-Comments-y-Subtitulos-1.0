@@ -61,6 +61,8 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
   const [isAddingVideo, setIsAddingVideo] = useState(false);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const repository = getContentRepository();
 
@@ -68,8 +70,9 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
     try {
       const list = await repository.getAllPlaylists();
       setPlaylists(list);
-    } catch {
-      // Manejo silencioso
+      setErrorMessage(null);
+    } catch (err: unknown) {
+      setErrorMessage((err as Error).message || 'Error al cargar las listas de reproducción.');
     }
   }, [repository]);
 
@@ -78,9 +81,16 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
     void (async () => {
       try {
         const list = await repository.getAllPlaylists();
-        if (isMounted) setPlaylists(list);
-      } catch {
-        // Manejo silencioso
+        if (isMounted) {
+          setPlaylists(list);
+          setErrorMessage(null);
+          setIsLoading(false);
+        }
+      } catch (err: unknown) {
+        if (isMounted) {
+          setErrorMessage((err as Error).message || 'Error al cargar las listas de reproducción.');
+          setIsLoading(false);
+        }
       }
     })();
     return () => {
@@ -108,8 +118,8 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
       setIsCreateModalOpen(false);
       await loadPlaylists();
       showToast(`¡Lista "${pl.name}" creada con éxito!`);
-    } catch {
-      // Manejo silencioso
+    } catch (err: unknown) {
+      setErrorMessage((err as Error).message || 'Error al crear la lista en Supabase.');
     }
   };
 
@@ -121,11 +131,16 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
   const confirmDeletePlaylist = async () => {
     if (!playlistToDelete) return;
     const { id, name } = playlistToDelete;
-    await repository.deletePlaylist(id);
-    if (activePlaylistId === id) setActivePlaylistId(null);
-    await loadPlaylists();
-    setPlaylistToDelete(null);
-    showToast(`Lista "${name}" eliminada`);
+    try {
+      await repository.deletePlaylist(id);
+      if (activePlaylistId === id) setActivePlaylistId(null);
+      await loadPlaylists();
+      setPlaylistToDelete(null);
+      showToast(`Lista "${name}" eliminada`);
+    } catch (err: unknown) {
+      setErrorMessage((err as Error).message || 'Error al eliminar la lista.');
+      setPlaylistToDelete(null);
+    }
   };
 
   const handleAddVideoToActive = async (e: React.FormEvent) => {
@@ -142,16 +157,24 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
       }
 
       // Obtener metadatos básicos
-      const res = await fetch(`/api/youtube/metadata?videoId=${id}`);
-      const data = await res.json();
+      let metaData: Record<string, any> = {};
+      try {
+        const res = await fetch(`/api/youtube/metadata?videoId=${id}`);
+        if (res.ok) {
+          metaData = await res.json();
+        }
+      } catch {
+        // Usar valores por defecto si falla metadata
+      }
 
       const item: PlaylistItem = {
         id,
-        title: data.title || `Video (${id})`,
-        channelTitle: data.channelTitle || 'YouTube',
-        thumbnailUrl: data.thumbnails?.hq?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-        durationText: data.duration || '04:00',
-        durationSeconds: data.durationSeconds || 240,
+        title: metaData.title || `Video (${id})`,
+        channelTitle: metaData.channelTitle || 'YouTube',
+        thumbnailUrl:
+          metaData.thumbnails?.hq?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        durationText: metaData.duration || '04:00',
+        durationSeconds: metaData.durationSeconds || 240,
         addedAt: Date.now(),
       };
 
@@ -169,9 +192,15 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
 
   const handleRemoveItem = async (playlistId: string, videoId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    await repository.removeVideoFromPlaylist(playlistId, videoId);
-    await loadPlaylists();
-    showToast('Video retirado de la lista');
+    try {
+      const currentLen = activePlaylist?.items.length || 0;
+      await repository.removeVideoFromPlaylist(playlistId, videoId);
+      setCurrentPlayingIndex((prev) => Math.max(0, Math.min(prev, Math.max(0, currentLen - 2))));
+      await loadPlaylists();
+      showToast('Video retirado de la lista');
+    } catch (err: unknown) {
+      setErrorMessage((err as Error).message || 'Error al retirar el video de la lista.');
+    }
   };
 
   const activePlaylist = playlists.find((p) => p.id === activePlaylistId) || null;
@@ -211,6 +240,18 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
         <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in duration-200 shadow-xs">
           <Check className="h-4 w-4 shrink-0" />
           <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </span>
+          <button type="button" onClick={() => setErrorMessage(null)} className="cursor-pointer">
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
@@ -421,7 +462,10 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
                         {/* Miniatura */}
                         <div className="relative h-12 w-20 rounded-lg overflow-hidden bg-neutral-900 shrink-0">
                           <img
-                            src={item.thumbnailUrl}
+                            src={
+                              item.thumbnailUrl ||
+                              `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`
+                            }
                             alt={item.title}
                             referrerPolicy="no-referrer"
                             className="h-full w-full object-cover"
@@ -497,6 +541,36 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
           </div>
 
           {/* Cuadrícula de Playlists */}
+          {isLoading ? (
+            <div className="rounded-3xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-14 text-center space-y-3">
+              <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#2848F0] dark:text-rose-500" />
+              <p className="text-xs font-medium text-[#5B5B66] dark:text-slate-400">
+                Cargando listas de reproducción desde Supabase...
+              </p>
+            </div>
+          ) : playlists.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#2848F0] dark:bg-slate-800 dark:text-rose-400">
+                <ListMusic className="h-6 w-6" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-[#121111] dark:text-slate-200 font-heading">
+                  No tienes listas de reproducción todavía
+                </h3>
+                <p className="text-xs text-[#5B5B66] dark:text-slate-400 max-w-md mx-auto">
+                  Crea tu primera lista para organizar tus videos y reproducirlos de forma continua.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-5 py-2.5 text-xs font-bold shadow-xs cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Crear Primera Lista</span>
+              </button>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {playlists.map((playlist) => {
               const videoCount = playlist.items.length;
@@ -570,6 +644,7 @@ export function PlaylistsTab({ onOpenVideoWatch, onNavigateToSearch }: Playlists
               );
             })}
           </div>
+          )}
         </div>
       )}
 

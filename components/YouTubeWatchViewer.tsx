@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -249,6 +249,7 @@ export function YouTubeWatchViewer({
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [isCreatingNewPlaylist, setIsCreatingNewPlaylist] = useState(false);
   const [playlistToast, setPlaylistToast] = useState<string | null>(null);
+  const recordedWatchVideoIdRef = useRef<string | null>(null);
 
   // Estados para el Detector de Problemas Urgentes PAU (IA)
   const [pauLimit, setPauLimit] = useState<PauCommentsLimit>(200);
@@ -474,8 +475,9 @@ export function YouTubeWatchViewer({
       setFavoriteToast(msg);
       if (onFavoriteChanged) onFavoriteChanged();
       setTimeout(() => setFavoriteToast(null), 3500);
-    } catch {
-      // Manejo silencioso
+    } catch (err: unknown) {
+      setFavoriteToast((err as Error).message || 'No se pudo actualizar Favoritos en Supabase');
+      setTimeout(() => setFavoriteToast(null), 4000);
     } finally {
       setIsSavingFavorite(false);
     }
@@ -491,29 +493,41 @@ export function YouTubeWatchViewer({
         setSelectedPlaylistId(list[0].id);
       }
       setIsPlaylistModalOpen(true);
-    } catch {
-      // Manejo silencioso
+    } catch (err: unknown) {
+      setPlaylistToast((err as Error).message || 'Error al cargar listas desde Supabase');
+      setTimeout(() => setPlaylistToast(null), 4000);
     }
   };
 
-  const handleAddToPlaylist = async (playlistId: string) => {
+  const handleAddToPlaylist = async (playlistId: string, playlistName?: string) => {
     try {
       const repo = getContentRepository();
       const item: PlaylistItem = {
         id: video.id,
         title: fullMetadata?.title || video.title,
         channelTitle: fullMetadata?.channelTitle || video.channelTitle,
-        thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`,
+        thumbnailUrl:
+          video.thumbnailUrl ||
+          fullMetadata?.thumbnails?.hq?.url ||
+          `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`,
         durationText: video.durationText || fullMetadata?.duration,
         durationSeconds: fullMetadata?.durationSeconds,
       };
       await repo.addVideoToPlaylist(playlistId, item);
+      setUserPlaylists((prev) =>
+        prev.map((pl) =>
+          pl.id === playlistId && !pl.items.some((i) => i.id === item.id)
+            ? { ...pl, items: [...pl.items, item] }
+            : pl
+        )
+      );
       const targetPl = userPlaylists.find((p) => p.id === playlistId);
-      setPlaylistToast(`¡Añadido a "${targetPl?.name || 'la lista'}"!`);
+      setPlaylistToast(`¡Añadido a "${playlistName || targetPl?.name || 'la lista'}"!`);
       setIsPlaylistModalOpen(false);
       setTimeout(() => setPlaylistToast(null), 3500);
-    } catch {
-      // error
+    } catch (err: unknown) {
+      setPlaylistToast((err as Error).message || 'Error al añadir video a la lista');
+      setTimeout(() => setPlaylistToast(null), 4000);
     }
   };
 
@@ -523,19 +537,22 @@ export function YouTubeWatchViewer({
     try {
       const repo = getContentRepository();
       const created = await repo.createPlaylist(newPlaylistName.trim(), 'Lista personalizada');
-      await handleAddToPlaylist(created.id);
+      setUserPlaylists((prev) => [created, ...prev]);
+      await handleAddToPlaylist(created.id, created.name);
       setNewPlaylistName('');
       setIsCreatingNewPlaylist(false);
-    } catch {
-      // error
+    } catch (err: unknown) {
+      setPlaylistToast((err as Error).message || 'Error al crear la lista en Supabase');
+      setTimeout(() => setPlaylistToast(null), 4000);
     }
   };
 
-  // 1. Cargar metadatos completos y descripción real de YouTube
+  // 1. Cargar metadatos completos y registrar automáticamente en Historial (tabla videos en Supabase)
   useEffect(() => {
     let isMounted = true;
 
-    const loadFullMetadata = async () => {
+    const loadFullMetadataAndRecordHistory = async () => {
+      let resolvedMetadata: YouTubeVideoMetadata | null = null;
       try {
         const q = new URLSearchParams({ videoId: video.id });
         if (apiKey) q.set('apiKey', apiKey);
@@ -544,6 +561,7 @@ export function YouTubeWatchViewer({
         if (res.ok) {
           const data: YouTubeVideoMetadata = await res.json();
           if (isMounted && data) {
+            resolvedMetadata = data;
             setFullMetadata(data);
           }
         }
@@ -552,14 +570,73 @@ export function YouTubeWatchViewer({
       } finally {
         if (isMounted) setIsLoadingMetadata(false);
       }
+
+      if (!isMounted) return;
+      if (recordedWatchVideoIdRef.current === video.id) return;
+      recordedWatchVideoIdRef.current = video.id;
+
+      try {
+        const fallbackThumb =
+          video.thumbnailUrl || `https://img.youtube.com/vi/${video.id}/hqdefault.jpg`;
+        const videoToRecord: YouTubeVideoMetadata = resolvedMetadata
+          ? {
+              ...resolvedMetadata,
+              videoId: resolvedMetadata.videoId || video.id,
+              isFavorite: undefined,
+              createdAt: Date.now(),
+            }
+          : {
+              videoId: video.id,
+              url: `https://www.youtube.com/watch?v=${video.id}`,
+              title: video.title || `Video (${video.id})`,
+              description: video.description || '',
+              channelTitle: video.channelTitle || 'Canal de YouTube',
+              channelId: video.channelId,
+              channelUrl: video.channelUrl,
+              publishedAt: video.publishedAt || 'Reciente',
+              duration: video.durationText,
+              viewCount: video.viewCountText,
+              thumbnails: {
+                hq: {
+                  quality: 'hq',
+                  label: 'Alta calidad',
+                  url: fallbackThumb,
+                  width: 480,
+                  height: 360,
+                },
+                mq: {
+                  quality: 'mq',
+                  label: 'Media',
+                  url: fallbackThumb,
+                  width: 320,
+                  height: 180,
+                },
+                default: {
+                  quality: 'default',
+                  label: 'Estándar',
+                  url: fallbackThumb,
+                  width: 120,
+                  height: 90,
+                },
+              },
+              createdAt: Date.now(),
+            };
+
+        await getContentRepository().saveVideo(videoToRecord);
+        if (isMounted && onFavoriteChanged) {
+          onFavoriteChanged();
+        }
+      } catch {
+        // No bloquear el reproductor si falla el registro en historial
+      }
     };
 
-    void loadFullMetadata();
+    void loadFullMetadataAndRecordHistory();
 
     return () => {
       isMounted = false;
     };
-  }, [video.id, apiKey]);
+  }, [video, apiKey, onFavoriteChanged]);
 
   // Reseteo instantáneo durante el render al cambiar de video (patrón oficial de React)
   const [prevVideoIdForComments, setPrevVideoIdForComments] = useState(video.id);

@@ -5,11 +5,11 @@ import {
   Search,
   Star,
   Trash2,
-  Download,
   Sparkles,
   Play,
   HardDrive,
   AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import {
   YouTubeVideoMetadata,
@@ -28,7 +28,7 @@ interface LibraryTabProps {
   onDeleteVideo: (videoId: string) => Promise<void>;
   onDeleteDraft: (id: number) => Promise<void>;
   onToggleFavorite: (videoId: string) => Promise<void>;
-  onClearAllData: () => Promise<void>;
+  onClearHistory: () => Promise<void>;
 }
 
 export function LibraryTab({
@@ -40,11 +40,12 @@ export function LibraryTab({
   onDeleteVideo,
   onDeleteDraft,
   onToggleFavorite,
-  onClearAllData,
+  onClearHistory,
 }: LibraryTabProps) {
   const [filterType, setFilterType] = useState<'all' | 'favorites' | 'videos' | 'ai'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [isClearingHistory, setIsClearingHistory] = useState(false);
 
   const filteredVideos = useMemo(() => {
     let result = videos;
@@ -80,22 +81,6 @@ export function LibraryTab({
     return result;
   }, [aiDrafts, filterType, searchQuery]);
 
-  const handleExportJson = () => {
-    const backupData = {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      videos,
-      aiDrafts,
-    };
-    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `youtube-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
   const handleOpenWatch = (video: YouTubeVideoMetadata) => {
     if (onOpenVideoWatch) {
       onOpenVideoWatch({
@@ -124,27 +109,19 @@ export function LibraryTab({
         <div>
           <h2 className="text-xl font-bold text-[#121111] dark:text-slate-100 font-heading">Historial de Actividad y Análisis</h2>
           <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-0.5">
-            Registro de tus videos analizados y borradores de contenido sincronizados en Supabase.
+            Registro de todos los videos que has abierto, visto o analizado y borradores de contenido sincronizados en Supabase.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
-            onClick={handleExportJson}
-            disabled={videos.length === 0 && aiDrafts.length === 0}
-            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-[#FAFAFA] dark:hover:bg-slate-800 transition-colors shadow-2xs"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Exportar Backup (JSON)</span>
-          </button>
-
-          <button
+            type="button"
             onClick={() => setShowClearConfirm(true)}
-            disabled={videos.length === 0 && aiDrafts.length === 0}
-            className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/60 dark:border-rose-900/50 dark:bg-rose-950/30 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100/80 dark:hover:bg-rose-900/40 transition-colors shadow-2xs"
+            disabled={videos.length === 0}
+            className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/60 dark:border-rose-900/50 dark:bg-rose-950/30 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100/80 dark:hover:bg-rose-900/40 transition-colors shadow-2xs disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span>Vaciar datos</span>
+            <span>Eliminar historial</span>
           </button>
         </div>
       </div>
@@ -233,7 +210,7 @@ export function LibraryTab({
       {(filterType === 'all' || filterType === 'favorites' || filterType === 'videos') && (
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs font-bold text-[#121111] dark:text-slate-300 font-heading">
-            <span>Videos Analizados ({filteredVideos.length})</span>
+            <span>Videos en Historial ({filteredVideos.length})</span>
           </div>
 
           {filteredVideos.length > 0 ? (
@@ -377,34 +354,50 @@ export function LibraryTab({
         </div>
       )}
 
-      {/* Diálogo de confirmación para vaciar datos */}
+      {/* Diálogo de confirmación para eliminar únicamente el historial */}
       {showClearConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950">
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-              <AlertTriangle className="h-6 w-6" />
+              <AlertTriangle className="h-6 w-6 shrink-0" />
               <h3 className="text-base font-bold text-[#121111] dark:text-white font-heading">
-                ¿Vaciar todos los datos en Supabase?
+                ¿Eliminar todo el historial de videos?
               </h3>
             </div>
             <p className="text-xs text-[#5B5B66] dark:text-slate-300 leading-relaxed">
-              Esta acción eliminará todos los videos, transcripciones y borradores de IA almacenados en Supabase. Esta acción es irreversible.
+              Esta acción borrará únicamente los videos registrados en tu historial. Tus videos y canales en <strong>Favoritos</strong>, tus <strong>Listas de Reproducción</strong>, borradores de IA y configuraciones permanecerán intactos.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
+                type="button"
+                disabled={isClearingHistory}
                 onClick={() => setShowClearConfirm(false)}
-                className="rounded-xl border border-neutral-200 bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#121111] hover:bg-neutral-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 transition-colors"
+                className="rounded-xl border border-neutral-200 bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#121111] hover:bg-neutral-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50"
               >
                 Cancelar
               </button>
               <button
+                type="button"
+                disabled={isClearingHistory}
                 onClick={async () => {
-                  await onClearAllData();
-                  setShowClearConfirm(false);
+                  setIsClearingHistory(true);
+                  try {
+                    await onClearHistory();
+                    setShowClearConfirm(false);
+                  } finally {
+                    setIsClearingHistory(false);
+                  }
                 }}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 transition-colors shadow-2xs"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
               >
-                Sí, vaciar Supabase
+                {isClearingHistory ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Eliminando...</span>
+                  </>
+                ) : (
+                  <span>Sí, eliminar historial</span>
+                )}
               </button>
             </div>
           </div>

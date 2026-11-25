@@ -123,7 +123,7 @@ export default function HomePage() {
   const refreshLibraryData = useCallback(async () => {
     try {
       const [videos, drafts, storage] = await Promise.all([
-        repository.getAllVideos(),
+        repository.getHistoryVideos(),
         repository.getAllGeneratedContent(),
         repository.getStorageEstimate(),
       ]);
@@ -142,7 +142,7 @@ export default function HomePage() {
     void (async () => {
       try {
         const [videos, drafts, storage] = await Promise.all([
-          repository.getAllVideos(),
+          repository.getHistoryVideos(),
           repository.getAllGeneratedContent(),
           repository.getStorageEstimate(),
         ]);
@@ -348,6 +348,12 @@ export default function HomePage() {
     await refreshLibraryData();
   };
 
+  const handleClearHistory = async () => {
+    await repository.clearVideoHistory();
+    setSavedVideos([]);
+    await refreshLibraryData();
+  };
+
   const handleClearAllData = async () => {
     await repository.clearAllData();
     handleResetDashboard();
@@ -508,6 +514,7 @@ export default function HomePage() {
                 setResetSearchSignal((prev) => prev + 1);
                 setActiveTab('search');
               }}
+              onFavoriteChanged={refreshLibraryData}
             />
           )}
 
@@ -525,7 +532,7 @@ export default function HomePage() {
                 await repository.toggleFavorite(vid);
                 await refreshLibraryData();
               }}
-              onClearAllData={handleClearAllData}
+              onClearHistory={handleClearHistory}
             />
           )}
 

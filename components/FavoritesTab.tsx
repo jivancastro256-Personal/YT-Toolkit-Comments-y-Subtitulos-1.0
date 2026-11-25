@@ -17,6 +17,8 @@ import {
   Clock,
   ArrowRight,
   Flame,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { FavoriteChannel, YouTubeVideoMetadata, YouTubeSearchResultItem } from '@/lib/types';
 import { getContentRepository } from '@/lib/repository';
@@ -27,6 +29,7 @@ interface FavoritesTabProps {
   onInspectVideo?: (videoId: string) => void;
   onDownloadAudioVideo: (videoId: string) => void;
   onNavigateToSearch: () => void;
+  onFavoriteChanged?: () => void;
 }
 
 export function FavoritesTab({
@@ -35,11 +38,13 @@ export function FavoritesTab({
   onInspectVideo: _onInspectVideo,
   onDownloadAudioVideo,
   onNavigateToSearch,
+  onFavoriteChanged,
 }: FavoritesTabProps) {
-  const [subTab, setSubTab] = useState<'channels' | 'videos'>('channels');
+  const [subTab, setSubTab] = useState<'videos' | 'channels'>('videos');
   const [channels, setChannels] = useState<FavoriteChannel[]>([]);
   const [favoriteVideos, setFavoriteVideos] = useState<YouTubeVideoMetadata[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const repository = getContentRepository();
 
@@ -47,17 +52,28 @@ export function FavoritesTab({
     let isMounted = true;
     void (async () => {
       try {
-        const [favChannels, allVideos] = await Promise.all([
+        const [favChannels, favVideos] = await Promise.all([
           repository.getFavoriteChannels(),
-          repository.getAllVideos(),
+          repository.getFavoriteVideos(),
         ]);
         if (isMounted) {
           setChannels(favChannels);
-          setFavoriteVideos(allVideos.filter((v) => v.isFavorite));
+          setFavoriteVideos(favVideos);
+          if (favVideos.length === 0 && favChannels.length > 0) {
+            setSubTab('channels');
+          } else if (favVideos.length > 0) {
+            setSubTab('videos');
+          }
+          setErrorMessage(null);
           setIsLoading(false);
         }
-      } catch {
-        if (isMounted) setIsLoading(false);
+      } catch (err: unknown) {
+        if (isMounted) {
+          setErrorMessage(
+            (err as Error).message || 'No se pudieron cargar los favoritos desde Supabase.'
+          );
+          setIsLoading(false);
+        }
       }
     })();
     return () => {
@@ -67,14 +83,24 @@ export function FavoritesTab({
 
   const handleRemoveChannel = async (channelId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    await repository.removeFavoriteChannel(channelId);
-    setChannels((prev) => prev.filter((c) => c.channelId !== channelId));
+    try {
+      await repository.removeFavoriteChannel(channelId);
+      setChannels((prev) => prev.filter((c) => c.channelId !== channelId));
+      onFavoriteChanged?.();
+    } catch (err: unknown) {
+      setErrorMessage((err as Error).message || 'Error al quitar canal de favoritos.');
+    }
   };
 
   const handleRemoveVideoFavorite = async (videoId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    await repository.toggleFavorite(videoId);
-    setFavoriteVideos((prev) => prev.filter((v) => v.videoId !== videoId));
+    try {
+      await repository.toggleFavorite(videoId);
+      setFavoriteVideos((prev) => prev.filter((v) => v.videoId !== videoId));
+      onFavoriteChanged?.();
+    } catch (err: unknown) {
+      setErrorMessage((err as Error).message || 'Error al quitar video de favoritos.');
+    }
   };
 
   const handleOpenWatch = (vid: YouTubeVideoMetadata) => {
@@ -109,24 +135,12 @@ export function FavoritesTab({
               </h2>
             </div>
             <p className="text-xs text-[#5B5B66] dark:text-slate-400">
-              Accede rápidamente a tus creadores de contenido y videos destacados guardados localmente.
+              Accede rápidamente a tus videos destacados y creadores de contenido guardados en Supabase.
             </p>
           </div>
 
-          {/* Selector de Sub-Pestaña: Canales vs Videos */}
+          {/* Selector de Sub-Pestaña: Videos vs Canales */}
           <div className="flex items-center gap-1.5 p-1 bg-neutral-100 dark:bg-slate-800 rounded-xl border border-neutral-200/60 dark:border-slate-700/60 self-start sm:self-auto">
-            <button
-              onClick={() => setSubTab('channels')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                subTab === 'channels'
-                  ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-900 dark:text-white'
-                  : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              <span>Canales Favoritos ({channels.length})</span>
-            </button>
-
             <button
               onClick={() => setSubTab('videos')}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
@@ -138,31 +152,65 @@ export function FavoritesTab({
               <Video className="h-3.5 w-3.5" />
               <span>Videos Favoritos ({favoriteVideos.length})</span>
             </button>
+
+            <button
+              onClick={() => setSubTab('channels')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                subTab === 'channels'
+                  ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-900 dark:text-white'
+                  : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span>Canales Favoritos ({channels.length})</span>
+            </button>
           </div>
         </div>
       </div>
 
-      {/* 2. SUBTAB: CANALES FAVORITOS */}
-      {subTab === 'channels' && (
-        <div className="space-y-4">
-          {channels.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {channels.map((ch) => (
-                <div
-                  key={ch.channelId}
-                  onClick={() => onOpenChannel(ch.channelId || ch.handle || ch.title)}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 cursor-pointer overflow-hidden"
-                >
-                  <div className="space-y-4">
-                    {/* Fila Avatar y Botón Eliminar */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={ch.avatarUrl}
-                          alt={ch.title}
-                          referrerPolicy="no-referrer"
-                          className="h-14 w-14 rounded-full object-cover border border-neutral-200 dark:border-slate-700 shrink-0"
-                        />
+      {errorMessage && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-14 text-center space-y-3">
+          <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#2848F0] dark:text-rose-500" />
+          <p className="text-xs font-medium text-[#5B5B66] dark:text-slate-400">
+            Cargando tus favoritos desde Supabase...
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* 2. SUBTAB: CANALES FAVORITOS */}
+          {subTab === 'channels' && (
+            <div className="space-y-4">
+              {channels.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {channels.map((ch) => (
+                    <div
+                      key={ch.channelId}
+                      onClick={() => onOpenChannel(ch.channelId || ch.handle || ch.title)}
+                      className="group relative flex flex-col justify-between rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 cursor-pointer overflow-hidden"
+                    >
+                      <div className="space-y-4">
+                        {/* Fila Avatar y Botón Eliminar */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            {ch.avatarUrl ? (
+                              <img
+                                src={ch.avatarUrl}
+                                alt={ch.title}
+                                referrerPolicy="no-referrer"
+                                className="h-14 w-14 rounded-full object-cover border border-neutral-200 dark:border-slate-700 shrink-0"
+                              />
+                            ) : (
+                              <div className="h-14 w-14 rounded-full border border-neutral-200 dark:border-slate-700 bg-neutral-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+                                <Users className="h-6 w-6 text-neutral-400" />
+                              </div>
+                            )}
                         <div className="min-w-0">
                           <h3 className="text-sm font-bold text-[#121111] dark:text-slate-100 font-heading truncate group-hover:text-[#2848F0] dark:group-hover:text-rose-400 transition-colors">
                             {ch.title}
@@ -241,7 +289,12 @@ export function FavoritesTab({
                       className="relative aspect-video w-full overflow-hidden bg-neutral-900 cursor-pointer"
                     >
                       <img
-                        src={vid.thumbnails.hq.url}
+                        src={
+                          vid.thumbnails?.hq?.url ||
+                          vid.thumbnails?.mq?.url ||
+                          vid.thumbnails?.default?.url ||
+                          `https://img.youtube.com/vi/${vid.videoId}/hqdefault.jpg`
+                        }
                         alt={vid.title}
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -324,6 +377,8 @@ export function FavoritesTab({
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

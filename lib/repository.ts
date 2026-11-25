@@ -327,6 +327,8 @@ function mapPauStateFromRow(row: Record<string, any>): PauVideoStateRecord {
 // =====================================================================
 
 export class SupabaseContentRepository implements IContentRepository {
+  private playlistInitPromise: Promise<UserPlaylist[]> | null = null;
+
   private get supabase() {
     return getSupabaseClient();
   }
@@ -428,6 +430,91 @@ export class SupabaseContentRepository implements IContentRepository {
     return data.map(mapVideoFromRow);
   }
 
+  async getHistoryVideos(): Promise<YouTubeVideoMetadata[]> {
+    const [videosRes, clearedAtRaw] = await Promise.all([
+      this.supabase
+        .from('videos')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      this.getSetting<number>('history_cleared_at'),
+    ]);
+
+    if (videosRes.error || !videosRes.data) return [];
+    const cutoff = Math.max(Number(clearedAtRaw) || 0, 86400000);
+    const mapped = videosRes.data.map(mapVideoFromRow);
+    return mapped.filter((v) => v.createdAt > cutoff);
+  }
+
+  async getFavoriteVideos(): Promise<YouTubeVideoMetadata[]> {
+    const { data, error } = await this.supabase
+      .from('videos')
+      .select('*')
+      .eq('is_favorite', true)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Error al cargar videos favoritos desde Supabase: ${error.message}`);
+    }
+    return (data || []).map(mapVideoFromRow);
+  }
+
+  async clearVideoHistory(): Promise<void> {
+    // Proteger videos que tienen borradores de IA (generated_content tiene FK ON DELETE CASCADE)
+    const { data: draftRows } = await this.supabase
+      .from('generated_content')
+      .select('video_id');
+
+    const protectedDraftIds = new Set(
+      (draftRows || [])
+        .map((r: { video_id?: string }) => r.video_id)
+        .filter((id): id is string => Boolean(id))
+    );
+
+    if (protectedDraftIds.size === 0) {
+      const { error } = await this.supabase
+        .from('videos')
+        .delete()
+        .or('is_favorite.eq.false,is_favorite.is.null');
+      if (error) {
+        throw new Error(`Error al eliminar historial de videos en Supabase: ${error.message}`);
+      }
+    } else {
+      const { data: nonFavRows, error: fetchErr } = await this.supabase
+        .from('videos')
+        .select('video_id')
+        .or('is_favorite.eq.false,is_favorite.is.null');
+
+      if (fetchErr) {
+        throw new Error(`Error al consultar historial en Supabase: ${fetchErr.message}`);
+      }
+
+      const idsToDelete = (nonFavRows || [])
+        .map((r: { video_id?: string }) => r.video_id)
+        .filter((id): id is string => Boolean(id))
+        .filter((id) => !protectedDraftIds.has(id));
+
+      if (idsToDelete.length > 0) {
+        const { error: delErr } = await this.supabase
+          .from('videos')
+          .delete()
+          .in('video_id', idsToDelete);
+        if (delErr) {
+          throw new Error(`Error al eliminar historial de videos en Supabase: ${delErr.message}`);
+        }
+      }
+    }
+
+    // Marcar instante de limpieza para ocultar del historial los videos favoritos conservados
+    await this.setSetting('history_cleared_at', Date.now());
+
+    await this.logOperation({
+      operationType: 'storage_clear',
+      status: 'success',
+      message: 'Historial de videos eliminado (favoritos y listas conservados intactos)',
+      timestamp: Date.now(),
+    });
+  }
+
   async toggleFavorite(videoId: string): Promise<boolean> {
     const video = await this.getVideo(videoId);
     if (!video) return false;
@@ -446,7 +533,10 @@ export class SupabaseContentRepository implements IContentRepository {
   }
 
   async saveFavoriteVideo(v: YouTubeSearchResultItem | YouTubeVideoMetadata): Promise<boolean> {
-    const videoId = 'videoId' in v ? v.videoId : v.id;
+    const videoId =
+      'videoId' in v && typeof v.videoId === 'string' && v.videoId
+        ? v.videoId
+        : (v as YouTubeSearchResultItem).id;
     const existing = await this.getVideo(videoId);
 
     if (!existing) {
@@ -517,7 +607,22 @@ export class SupabaseContentRepository implements IContentRepository {
   }
 
   async deleteVideo(videoId: string): Promise<void> {
-    // ON DELETE CASCADE elimina transcripts, comments y generated_content asociados
+    const [existing, draftsRes] = await Promise.all([
+      this.getVideo(videoId),
+      this.supabase.from('generated_content').select('id').eq('video_id', videoId).limit(1),
+    ]);
+
+    const hasDrafts = Boolean(draftsRes.data && draftsRes.data.length > 0);
+    if (existing?.isFavorite || hasDrafts) {
+      // Conservar el video en Favoritos / Borradores IA y solo ocultarlo del historial
+      const { error } = await this.supabase
+        .from('videos')
+        .update({ created_at: new Date(0).toISOString() })
+        .eq('video_id', videoId);
+      if (error) throw new Error(error.message);
+      return;
+    }
+
     const { error } = await this.supabase.from('videos').delete().eq('video_id', videoId);
     if (error) throw new Error(error.message);
   }
@@ -817,13 +922,19 @@ export class SupabaseContentRepository implements IContentRepository {
   }
 
   async getAllPlaylists(): Promise<UserPlaylist[]> {
-    try {
+    if (this.playlistInitPromise) {
+      return this.playlistInitPromise;
+    }
+
+    const runner = (async (): Promise<UserPlaylist[]> => {
       const { data, error } = await this.supabase
         .from('playlists')
         .select('*')
         .order('updated_at', { ascending: false });
 
-      if (error) return [];
+      if (error) {
+        throw new Error(`Error al cargar listas desde Supabase: ${error.message}`);
+      }
       const list = (data || []).map(mapPlaylistFromRow);
 
       if (list.length === 0) {
@@ -845,8 +956,13 @@ export class SupabaseContentRepository implements IContentRepository {
       }
 
       return list;
-    } catch {
-      return [];
+    })();
+
+    this.playlistInitPromise = runner;
+    try {
+      return await runner;
+    } finally {
+      this.playlistInitPromise = null;
     }
   }
 

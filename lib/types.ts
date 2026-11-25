@@ -238,6 +238,9 @@ export interface IContentRepository {
   saveVideo(video: YouTubeVideoMetadata): Promise<string>;
   getVideo(videoId: string): Promise<YouTubeVideoMetadata | undefined>;
   getAllVideos(): Promise<YouTubeVideoMetadata[]>;
+  getHistoryVideos(): Promise<YouTubeVideoMetadata[]>;
+  getFavoriteVideos(): Promise<YouTubeVideoMetadata[]>;
+  clearVideoHistory(): Promise<void>;
   toggleFavorite(videoId: string): Promise<boolean>;
   deleteVideo(videoId: string): Promise<void>;
   isFavoriteVideo(videoId: string): Promise<boolean>;
