@@ -124,7 +124,7 @@ export function LibraryTab({
         <div>
           <h2 className="text-xl font-bold text-[#121111] dark:text-slate-100 font-heading">Historial de Actividad y Análisis</h2>
           <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-0.5">
-            Registro de tus videos analizados y borradores de contenido generados localmente en tu navegador.
+            Registro de tus videos analizados y borradores de contenido sincronizados en Supabase.
           </p>
         </div>
 
@@ -154,7 +154,7 @@ export function LibraryTab({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-[#121111] dark:text-slate-300 font-semibold font-heading">
             <HardDrive className="h-4 w-4 text-[#2848F0] dark:text-slate-400" />
-            <span>Cuota de Almacenamiento Local del Navegador</span>
+            <span>Uso de Datos en Supabase</span>
           </div>
           <div className="font-mono text-[#5B5B66] dark:text-slate-400 tabular-nums">
             Uso: <span className="text-[#121111] dark:text-slate-200 font-bold">{storageInfo.usageFormatted}</span> / {storageInfo.quotaFormatted} ({storageInfo.percentageUsed}%)
@@ -384,11 +384,11 @@ export function LibraryTab({
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
               <AlertTriangle className="h-6 w-6" />
               <h3 className="text-base font-bold text-[#121111] dark:text-white font-heading">
-                ¿Vaciar toda la base de datos local?
+                ¿Vaciar todos los datos en Supabase?
               </h3>
             </div>
             <p className="text-xs text-[#5B5B66] dark:text-slate-300 leading-relaxed">
-              Esta acción eliminará todos los videos, transcripciones y borradores de IA almacenados en IndexedDB en este navegador. Esta acción es irreversible.
+              Esta acción eliminará todos los videos, transcripciones y borradores de IA almacenados en Supabase. Esta acción es irreversible.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
@@ -404,7 +404,7 @@ export function LibraryTab({
                 }}
                 className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 transition-colors shadow-2xs"
               >
-                Sí, vaciar IndexedDB
+                Sí, vaciar Supabase
               </button>
             </div>
           </div>

@@ -27,6 +27,7 @@ import {
   Lightbulb,
 } from 'lucide-react';
 import { PauAnalysisResult, PauIdeaPau } from '@/lib/types';
+import { getContentRepository } from '@/lib/repository';
 
 interface PauDetectorModalProps {
   isOpen: boolean;
@@ -52,36 +53,28 @@ export function PauDetectorModal({
   const [copiedJson, setCopiedJson] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
 
-  // Selección persistente de ideas PAU para desarrollar
-  const [selectedIdeas, setSelectedIdeas] = useState<Set<string>>(() => {
-    if (videoId && typeof window !== 'undefined') {
-      const stored = localStorage.getItem(`pau_selected_ideas_${videoId}`);
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          return new Set(parsed.selected || []);
-        } catch {
-          // ignore
-        }
-      }
-    }
-    return new Set();
-  });
+  // Selección persistente de ideas PAU en Supabase (pau_video_states)
+  const [selectedIdeas, setSelectedIdeas] = useState<Set<string>>(new Set());
+  const [developedIdea, setDevelopedIdea] = useState<string | null>(null);
 
-  const [developedIdea, setDevelopedIdea] = useState<string | null>(() => {
-    if (videoId && typeof window !== 'undefined') {
-      const stored = localStorage.getItem(`pau_selected_ideas_${videoId}`);
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          return parsed.developed || null;
-        } catch {
-          // ignore
+  useEffect(() => {
+    if (!isOpen || !videoId) return;
+    let mounted = true;
+    void (async () => {
+      try {
+        const state = await getContentRepository().getPauVideoState(videoId);
+        if (mounted && state) {
+          setSelectedIdeas(new Set(state.selectedIdeas || []));
+          setDevelopedIdea(state.developedIdea || null);
         }
+      } catch {
+        // Silencioso
       }
-    }
-    return null;
-  });
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen, videoId]);
 
   if (!isOpen || !result) return null;
 
@@ -93,11 +86,11 @@ export function PauDetectorModal({
       } else {
         next.add(ideaName);
       }
-      if (videoId && typeof window !== 'undefined') {
-        localStorage.setItem(
-          `pau_selected_ideas_${videoId}`,
-          JSON.stringify({ selected: Array.from(next), developed: developedIdea })
-        );
+      if (videoId) {
+        void getContentRepository().savePauVideoState(videoId, {
+          selectedIdeas: Array.from(next),
+          developedIdea,
+        });
       }
       return next;
     });
@@ -108,11 +101,11 @@ export function PauDetectorModal({
     setSelectedIdeas((prev) => {
       const next = new Set(prev);
       next.add(idea.nombre);
-      if (videoId && typeof window !== 'undefined') {
-        localStorage.setItem(
-          `pau_selected_ideas_${videoId}`,
-          JSON.stringify({ selected: Array.from(next), developed: idea.nombre })
-        );
+      if (videoId) {
+        void getContentRepository().savePauVideoState(videoId, {
+          selectedIdeas: Array.from(next),
+          developedIdea: idea.nombre,
+        });
       }
       return next;
     });

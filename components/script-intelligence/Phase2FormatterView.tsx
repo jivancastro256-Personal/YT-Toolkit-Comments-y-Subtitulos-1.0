@@ -305,7 +305,7 @@ export function Phase2FormatterView({
     }
   };
 
-  const persistResultToIndexedDb = async (nextRes: Phase2ResultState) => {
+  const persistResultToSupabase = async (nextRes: Phase2ResultState) => {
     const doc: ScriptWorkspaceDoc = {
       id: nextRes.id,
       phase: 'phase2',
@@ -335,7 +335,7 @@ export function Phase2FormatterView({
     await onSaveDoc(doc);
   };
 
-  const persistStandalonePersuaderToIndexedDb = async (params: {
+  const persistStandalonePersuaderToSupabase = async (params: {
     docId: string;
     title: string;
     latest: ScriptPersuaderRunItem;
@@ -482,11 +482,11 @@ export function Phase2FormatterView({
       setActiveDocTab(nextRes.refineApplied ? 'refined' : 'formatted');
       setIsEditingManually(false);
       setShowInputPanel(false);
-      await persistResultToIndexedDb(nextRes);
+      await persistResultToSupabase(nextRes);
       setFeedbackMsg(
         nextRes.refineApplied
-          ? 'Pipeline completado: Prompt 2 (Formateo) → Prompt 2.1 (Refinamiento) ejecutados y guardados.'
-          : 'Formateo completado con Prompt 2 y guardado en tu historial local.'
+          ? 'Pipeline completado: Prompt 2 (Formateo) → Prompt 2.1 (Refinamiento) ejecutados y guardados en Supabase.'
+          : 'Formateo completado con Prompt 2 y guardado en Supabase.'
       );
     } catch (err: unknown) {
       setErrorMsg((err as Error).message || 'Error al formatear el guion');
@@ -543,7 +543,7 @@ export function Phase2FormatterView({
       setResult(updated);
       setActiveDocTab('refined');
       setIsEditingManually(false);
-      await persistResultToIndexedDb(updated);
+      await persistResultToSupabase(updated);
       setFeedbackMsg('Refinamiento con Prompt 2.1 aplicado sobre el documento formateado.');
     } catch (err: unknown) {
       setErrorMsg((err as Error).message || 'Error al refinar con Prompt 2.1');
@@ -752,7 +752,7 @@ export function Phase2FormatterView({
           updatedAt: now,
         };
         setResult(updatedResult);
-        await persistResultToIndexedDb(updatedResult);
+        await persistResultToSupabase(updatedResult);
       } else {
         const docId =
           standalonePersuaderDocId ||
@@ -764,7 +764,7 @@ export function Phase2FormatterView({
         setPersuaderTitle(resolvedTitle);
         setStandalonePersuaderRun(newRun);
         setStandalonePersuaderHistory(nextHistory);
-        await persistStandalonePersuaderToIndexedDb({
+        await persistStandalonePersuaderToSupabase({
           docId,
           title: resolvedTitle,
           latest: newRun,
@@ -775,7 +775,7 @@ export function Phase2FormatterView({
       setPersuaderFeedbackMsg(
         data.truncated
           ? 'Se recibió una respuesta parcial cortada por límite de tokens. Revisa el aviso superior.'
-          : 'Versión persuasiva generada con Prompt 2.2 y guardada en IndexedDB.'
+          : 'Versión persuasiva generada con Prompt 2.2 y guardada en Supabase.'
       );
       return true;
     } catch (err: unknown) {
@@ -873,11 +873,11 @@ export function Phase2FormatterView({
         updatedAt: now,
       };
       setResult(updatedResult);
-      await persistResultToIndexedDb(updatedResult);
+      await persistResultToSupabase(updatedResult);
       setAvatarFeedbackMsg(
         data.truncated
           ? 'Se recibió un análisis parcial por límite de tokens. Revisa el aviso superior.'
-          : 'Avatar y cliente ideal extraídos con Prompt 2.3 y guardados en IndexedDB.'
+          : 'Avatar y cliente ideal extraídos con Prompt 2.3 y guardados en Supabase.'
       );
     } catch (err: unknown) {
       const error = err as Error;
@@ -978,7 +978,7 @@ export function Phase2FormatterView({
         <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400">
-              Historial de transcripciones formateadas (IndexedDB)
+              Historial de transcripciones formateadas (Supabase)
             </h3>
             <button
               type="button"
@@ -1117,16 +1117,16 @@ export function Phase2FormatterView({
           }}
           onSaveManualEdit={async () => {
             if (result && result.persuaderLatest) {
-              await persistResultToIndexedDb(result);
-              setPersuaderFeedbackMsg('Edición manual guardada en IndexedDB.');
+              await persistResultToSupabase(result);
+              setPersuaderFeedbackMsg('Edición manual guardada en Supabase.');
             } else if (standalonePersuaderRun && standalonePersuaderDocId) {
-              await persistStandalonePersuaderToIndexedDb({
+              await persistStandalonePersuaderToSupabase({
                 docId: standalonePersuaderDocId,
                 title: persuaderTitle || 'Guion Persuasivo',
                 latest: standalonePersuaderRun,
                 history: standalonePersuaderHistory,
               });
-              setPersuaderFeedbackMsg('Edición manual guardada en IndexedDB.');
+              setPersuaderFeedbackMsg('Edición manual guardada en Supabase.');
             }
           }}
           onSelectHistoryRun={(run) => {
@@ -1678,8 +1678,8 @@ export function Phase2FormatterView({
                     <button
                       type="button"
                       onClick={async () => {
-                        await persistResultToIndexedDb(result);
-                        setFeedbackMsg('Edición manual guardada en IndexedDB.');
+                        await persistResultToSupabase(result);
+                        setFeedbackMsg('Edición manual guardada en Supabase.');
                       }}
                       className="px-3.5 py-1.5 rounded-xl bg-neutral-900 dark:bg-slate-800 text-xs font-bold text-white cursor-pointer"
                     >
@@ -1781,8 +1781,8 @@ export function Phase2FormatterView({
             }}
             onSaveManualEdit={async () => {
               if (result && result.avatarLatest) {
-                await persistResultToIndexedDb(result);
-                setAvatarFeedbackMsg('Edición manual del Avatar guardada en IndexedDB.');
+                await persistResultToSupabase(result);
+                setAvatarFeedbackMsg('Edición manual del Avatar guardada en Supabase.');
               }
             }}
             onSelectHistoryRun={(run) => {

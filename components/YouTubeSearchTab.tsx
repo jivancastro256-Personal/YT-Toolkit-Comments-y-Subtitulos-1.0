@@ -33,6 +33,7 @@ interface YouTubeSearchTabProps {
   onOpenChannel?: (channelQuery: string) => void;
   channelError?: string | null;
   resetSignal?: number; // Señal para volver al Buscador de Videos principal (#1)
+  homeResetSignal?: number; // Señal para restablecer por completo la página principal desde el logo
   onFavoriteChanged?: () => void;
 }
 
@@ -58,6 +59,7 @@ export function YouTubeSearchTab({
   channelError,
   initialType,
   resetSignal,
+  homeResetSignal,
   onFavoriteChanged,
 }: YouTubeSearchTabProps) {
   const [query, setQuery] = useState('');
@@ -124,6 +126,20 @@ export function YouTubeSearchTab({
     }
   }
 
+  // Restablecer vista inicial limpia al hacer clic en el logo principal
+  const [prevHomeResetSignal, setPrevHomeResetSignal] = useState(homeResetSignal);
+  if (homeResetSignal !== prevHomeResetSignal) {
+    setPrevHomeResetSignal(homeResetSignal);
+    setSelectedVideo(null);
+    setHasSearched(false);
+    setResults([]);
+    setQuery('');
+    setError(null);
+    setVisibleCount(12);
+    setIsFilterModalOpen(false);
+    setFilters({ ...DEFAULT_FILTERS, type: initialType || 'video' });
+  }
+
   // Sincronizar initialType desde props si cambia
   const [prevInitialType, setPrevInitialType] = useState(initialType);
   if (initialType !== prevInitialType) {
@@ -146,17 +162,21 @@ export function YouTubeSearchTab({
 
     const filtersToUse = customFilters || filters;
 
-    // Si es búsqueda de canal por @handle, URL de canal o modo 'channel'
+    // Si es búsqueda de canal por @handle, ID UC..., URL de canal o modo 'channel'
+    const cleanTerm = term.trim();
+    const isDirectChannelUrl =
+      /youtube\.com\/(?:@|channel\/|c\/|user\/)/i.test(cleanTerm) ||
+      (/^https?:\/\/(?:www\.|m\.)?youtube\.com\/[^/?#\s]+/i.test(cleanTerm) &&
+        !/youtube\.com\/(?:watch|shorts\/|playlist|results|live|clip)/i.test(cleanTerm));
+
     if (
       (filtersToUse.type === 'channel' ||
-        term.trim().startsWith('@') ||
-        term.includes('youtube.com/@') ||
-        term.includes('youtube.com/channel/') ||
-        term.includes('youtube.com/c/') ||
-        term.includes('youtube.com/user/')) &&
+        cleanTerm.startsWith('@') ||
+        /^UC[a-zA-Z0-9_-]{22}$/.test(cleanTerm) ||
+        isDirectChannelUrl) &&
       onOpenChannel
     ) {
-      onOpenChannel(term.trim());
+      onOpenChannel(cleanTerm);
       return;
     }
 
@@ -752,7 +772,7 @@ export function YouTubeSearchTab({
                     {/* DURACIÓN VISIBLE SIEMPRE */}
                     <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
                       <span className="rounded-md bg-black/85 px-2 py-0.5 text-[11px] font-mono font-bold text-white backdrop-blur-xs shadow-xs">
-                        {video.durationText || (isShort ? '0:45' : '03:15')}
+                        {video.durationText || '0:00'}
                       </span>
                     </div>
                   </div>
@@ -771,7 +791,9 @@ export function YouTubeSearchTab({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (onOpenChannel) onOpenChannel(video.channelTitle);
+                          if (onOpenChannel) {
+                            onOpenChannel(video.channelId || video.channelUrl || video.channelTitle);
+                          }
                         }}
                         className="flex items-center gap-1.5 text-xs text-[#5B5B66] hover:text-[#2848F0] dark:text-slate-400 dark:hover:text-rose-400 font-semibold group/ch transition-colors cursor-pointer text-left"
                         title={onOpenChannel ? `Ver canal y todos los videos de ${video.channelTitle}` : undefined}
@@ -789,24 +811,24 @@ export function YouTubeSearchTab({
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono pt-1 text-[#5B5B66] dark:text-slate-400">
                         <span className="flex items-center gap-1 font-semibold text-[#121111] dark:text-slate-200" title="Número de visitas">
                           <Eye className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
-                          <span>{video.viewCountText || '15 K vistas'}</span>
+                          <span>{video.viewCountText || '0 vistas'}</span>
                         </span>
 
-                        {/* CANTIDAD DE COMENTARIOS */}
-                        <span className="flex items-center gap-1 font-semibold text-indigo-700 dark:text-indigo-400" title="Cantidad de comentarios del video">
-                          <MessageSquare className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                          <span>
-                            {video.commentCountText && video.commentCountText.toLowerCase().includes('comentario')
-                              ? video.commentCountText
-                              : video.commentCountText
-                              ? `${video.commentCountText} comentarios`
-                              : '0 comentarios'}
+                        {/* CANTIDAD REAL DE COMENTARIOS (solo cuando está disponible) */}
+                        {video.commentCountText && (
+                          <span className="flex items-center gap-1 font-semibold text-indigo-700 dark:text-indigo-400" title="Cantidad real de comentarios del video">
+                            <MessageSquare className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                            <span>
+                              {video.commentCountText.toLowerCase().includes('comentario')
+                                ? video.commentCountText
+                                : `${video.commentCountText} comentarios`}
+                            </span>
                           </span>
-                        </span>
+                        )}
 
                         <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400" title="Duración del video">
                           <Clock className="h-3.5 w-3.5" />
-                          <span>{video.durationText || (isShort ? '0:45 min' : '03:15 min')}</span>
+                          <span>{video.durationText || '0:00'}</span>
                         </span>
 
                         {video.publishedAt && (

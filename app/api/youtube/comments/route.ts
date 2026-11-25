@@ -3,6 +3,8 @@ import { YouTubeCommentItem, VideoCommentsData, YouTubeCommentReply } from '@/li
 import { configureYoutubei, Innertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
+export const dynamic = 'force-dynamic';
+
 function parseCompactCount(raw: string | number | undefined | null): number {
   if (typeof raw === 'number') return isNaN(raw) ? 0 : Math.max(0, Math.round(raw));
   if (!raw) return 0;
@@ -37,7 +39,6 @@ export async function GET(req: NextRequest) {
     req.headers.get('x-youtube-api-key') ||
     resolvedSecrets.youtubeApiKey;
 
-  // Parámetro para limitar o permitir paginación continua total
   const rawMax = searchParams.get('max');
   const maxCommentsParam = rawMax === 'all' ? 10000 : parseInt(rawMax || '1500', 10);
   const targetMax = isNaN(maxCommentsParam) ? 1500 : Math.min(Math.max(maxCommentsParam, 100), 10000);
@@ -49,7 +50,8 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // 1. Si hay clave de YouTube Data API v3 (oficial) con paginación automática continua
+  // 1. Intentar YouTube Data API v3 oficial (si hay clave configurada)
+  // Si falla por credenciales/cuota/API key no soportada, continúa automáticamente al paso 2 (Innertube).
   if (apiKey) {
     try {
       let nextPageToken: string | undefined = undefined;
@@ -58,12 +60,11 @@ export async function GET(req: NextRequest) {
       let pageCount = 0;
       const MAX_PAGES = Math.ceil(targetMax / 100);
 
-      // Consultar conteo oficial total de comentarios del video (incluye hilos principales + todas las respuestas)
       const statsPromise = fetch(
         `https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${videoId}&key=${encodeURIComponent(
           apiKey
         )}`,
-        { cache: 'no-store', signal: AbortSignal.timeout(8000) }
+        { cache: 'no-store', signal: AbortSignal.timeout(7000) }
       )
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -82,23 +83,22 @@ export async function GET(req: NextRequest) {
 
         const apiRes = await fetch(apiUrl, {
           cache: 'no-store',
-          signal: AbortSignal.timeout(12000),
+          signal: AbortSignal.timeout(10000),
         });
         const data = await apiRes.json();
 
         if (!apiRes.ok) {
-          const errorMsg = data?.error?.message || 'Error en la API de YouTube';
-          if (data?.error?.errors?.[0]?.reason === 'commentsDisabled') {
-            return NextResponse.json(
-              {
-                error: 'Los comentarios están deshabilitados por el creador en este video.',
-                commentsDisabled: true,
-                comments: [],
-                totalResults: 0,
-              },
-              { status: 403 }
-            );
+          const reason = data?.error?.errors?.[0]?.reason;
+          if (reason === 'commentsDisabled') {
+            return NextResponse.json({
+              videoId,
+              totalResults: 0,
+              comments: [],
+              commentsDisabled: true,
+              fetchedAt: Date.now(),
+            });
           }
+          const errorMsg = data?.error?.message || `HTTP ${apiRes.status}`;
           if (pageCount === 0) {
             throw new Error(errorMsg);
           }
@@ -108,8 +108,6 @@ export async function GET(req: NextRequest) {
         const items = data.items || [];
         for (const item of items) {
           const top = item.snippet?.topLevelComment?.snippet || {};
-
-          // Extraer respuestas anidadas del hilo
           const rawReplies = item.replies?.comments || [];
           const replies: YouTubeCommentReply[] = rawReplies.map((r: any) => {
             const rSnippet = r.snippet || {};
@@ -159,19 +157,16 @@ export async function GET(req: NextRequest) {
         fetchedAt: Date.now(),
       };
 
-      return NextResponse.json(commentsData);
+      return NextResponse.json(commentsData, { headers: { 'Cache-Control': 'no-store' } });
     } catch (err: unknown) {
-      const errorObj = err as Error;
-      return NextResponse.json(
-        {
-          error: `Error al obtener comentarios con YouTube Data API: ${errorObj.message}`,
-        },
-        { status: 502 }
+      console.warn(
+        'YouTube Data API comentarios falló, recurriendo a Innertube:',
+        (err as Error).message
       );
     }
   }
 
-  // 2. Extracción completa vía youtubei.js (Innertube) con paginación y conteo oficial exacto (Sin API Key)
+  // 2. Extracción completa real vía youtubei.js (Innertube)
   try {
     configureYoutubei();
     const yt = await Innertube.create({ lang: 'es', location: 'ES' });
@@ -200,7 +195,6 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Cargar respuestas anidadas de los primeros hilos con respuestas en paralelo acotado (máx ~2.5s)
     const threadsWithReplies = rawThreads
       .filter((t) => t.has_replies || parseCompactCount(t.comment?.reply_count?.toString()) > 0)
       .slice(0, 25);
@@ -274,16 +268,36 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    if (mappedComments.length > 0 || officialHeaderCount > 0) {
-      const totalWithReplies = computeTotalWithReplies(mappedComments);
-      return NextResponse.json({
+    // Si yt.getComments respondió correctamente (con header válido), aunque el video tenga 0 comentarios reales,
+    // devolvemos 0 comentarios reales en lugar de caer a error/API Key requerida.
+    const totalWithReplies = computeTotalWithReplies(mappedComments);
+    return NextResponse.json(
+      {
         videoId,
-        totalResults: Math.max(officialHeaderCount, totalWithReplies, mappedComments.length),
+        totalResults:
+          mappedComments.length === 0 && officialHeaderCount === 0
+            ? 0
+            : Math.max(officialHeaderCount, totalWithReplies, mappedComments.length),
         comments: mappedComments,
+        commentsDisabled: !commentsFeed.header && mappedComments.length === 0,
         fetchedAt: Date.now(),
-      });
-    }
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (err: unknown) {
+    const errMsg = ((err as Error).message || '').toLowerCase();
+    if (errMsg.includes('disabled') || errMsg.includes('turned off')) {
+      return NextResponse.json(
+        {
+          videoId,
+          totalResults: 0,
+          comments: [],
+          commentsDisabled: true,
+          fetchedAt: Date.now(),
+        },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
     console.warn('youtubei.js comentarios falló, intentando fallback HTML/Invidious:', (err as Error).message);
   }
 
@@ -308,15 +322,26 @@ export async function GET(req: NextRequest) {
         const initialData = JSON.parse(dataMatch[1]);
         const results = initialData.contents?.twoColumnWatchNextResults?.results?.results?.contents || [];
         let continuation: string | null = null;
+        let hasCommentsSection = false;
 
         for (const c of results) {
           if (c.itemSectionRenderer?.targetId === 'comments-section') {
+            hasCommentsSection = true;
             for (const item of c.itemSectionRenderer.contents || []) {
               if (item.continuationItemRenderer) {
                 continuation = item.continuationItemRenderer.continuationEndpoint?.continuationCommand?.token;
               }
             }
           }
+        }
+
+        if (hasCommentsSection && !continuation) {
+          return NextResponse.json({
+            videoId,
+            totalResults: 0,
+            comments: [],
+            fetchedAt: Date.now(),
+          });
         }
 
         if (continuation) {
@@ -368,14 +393,12 @@ export async function GET(req: NextRequest) {
               }
             }
 
-            if (directComments.length > 0) {
-              return NextResponse.json({
-                videoId,
-                totalResults: computeTotalWithReplies(directComments),
-                comments: directComments,
-                fetchedAt: Date.now(),
-              });
-            }
+            return NextResponse.json({
+              videoId,
+              totalResults: computeTotalWithReplies(directComments),
+              comments: directComments,
+              fetchedAt: Date.now(),
+            });
           }
         }
       }
@@ -402,54 +425,52 @@ export async function GET(req: NextRequest) {
         const invData = await invRes.json();
         const rawComments = invData.comments || [];
 
-        if (rawComments.length > 0) {
-          const comments: YouTubeCommentItem[] = rawComments.map((c: any) => {
-            const rawReplies = c.replies?.comments || [];
-            const replies: YouTubeCommentReply[] = rawReplies.map((r: any) => ({
-              id: r.commentId || Math.random().toString(36).substring(2),
-              authorName: r.author || 'Usuario de YouTube',
-              authorProfileImageUrl: r.authorThumbnails?.[0]?.url || '',
-              authorChannelUrl: r.authorUrl ? `https://youtube.com${r.authorUrl}` : '',
-              text: r.content || '',
-              likeCount: r.likeCount || 0,
-              publishedAt: r.publishedText || 'Reciente',
-            }));
+        const comments: YouTubeCommentItem[] = rawComments.map((c: any) => {
+          const rawReplies = c.replies?.comments || [];
+          const replies: YouTubeCommentReply[] = rawReplies.map((r: any) => ({
+            id: r.commentId || Math.random().toString(36).substring(2),
+            authorName: r.author || 'Usuario de YouTube',
+            authorProfileImageUrl: r.authorThumbnails?.[0]?.url || '',
+            authorChannelUrl: r.authorUrl ? `https://youtube.com${r.authorUrl}` : '',
+            text: r.content || '',
+            likeCount: r.likeCount || 0,
+            publishedAt: r.publishedText || 'Reciente',
+          }));
 
-            return {
-              id: c.commentId || Math.random().toString(36).substring(2),
-              authorName: c.author || 'Usuario de YouTube',
-              authorProfileImageUrl: c.authorThumbnails?.[0]?.url || '',
-              authorChannelUrl: c.authorUrl ? `https://youtube.com${c.authorUrl}` : '',
-              text: c.content || '',
-              likeCount: c.likeCount || 0,
-              publishedAt: c.publishedText || 'Reciente',
-              replyCount: c.replyCount || replies.length || 0,
-              replies,
-            };
-          });
+          return {
+            id: c.commentId || Math.random().toString(36).substring(2),
+            authorName: c.author || 'Usuario de YouTube',
+            authorProfileImageUrl: c.authorThumbnails?.[0]?.url || '',
+            authorChannelUrl: c.authorUrl ? `https://youtube.com${c.authorUrl}` : '',
+            text: c.content || '',
+            likeCount: c.likeCount || 0,
+            publishedAt: c.publishedText || 'Reciente',
+            replyCount: c.replyCount || replies.length || 0,
+            replies,
+          };
+        });
 
-          return NextResponse.json({
-            videoId,
-            totalResults: Math.max(invData.commentCount || 0, computeTotalWithReplies(comments)),
-            comments,
-            fetchedAt: Date.now(),
-          });
-        }
+        return NextResponse.json({
+          videoId,
+          totalResults: Math.max(invData.commentCount || 0, computeTotalWithReplies(comments)),
+          comments,
+          fetchedAt: Date.now(),
+        });
       }
     } catch {
       // Intentar siguiente instancia
     }
   }
 
-  // 5. Fallback amigable
+  // 5. Fallback de error cuando ningún extractor respondió
   return NextResponse.json(
     {
       error:
-        'Para descargar la lista completa de comentarios (más de 100, 200 o miles) y todas sus respuestas oficiales, ingresa tu clave gratuita de YouTube Data API v3 en Configuración.',
+        'No se pudieron consultar los comentarios reales en este momento. Intenta de nuevo en unos segundos o configura tu clave de YouTube Data API v3 en Configuración.',
       requiresApiKey: true,
       comments: [],
       totalResults: 0,
     },
-    { status: 401 }
+    { status: 502 }
   );
 }

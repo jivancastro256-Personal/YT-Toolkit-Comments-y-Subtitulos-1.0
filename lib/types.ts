@@ -12,6 +12,7 @@ export interface YouTubeVideoMetadata {
   title: string;
   description: string;
   channelTitle: string;
+  channelId?: string;
   channelUrl?: string;
   publishedAt?: string;
   duration?: string;
@@ -158,6 +159,7 @@ export interface VideoCommentsData {
   videoId: string;
   totalResults: number;
   comments: YouTubeCommentItem[];
+  commentsDisabled?: boolean;
   fetchedAt: number;
 }
 
@@ -200,6 +202,7 @@ export interface YouTubeSearchResultItem {
   description: string;
   channelTitle: string;
   channelId?: string;
+  channelUrl?: string;
   publishedAt: string;
   thumbnailUrl: string;
   itemType?: 'video' | 'channel' | 'playlist' | 'movie';
@@ -294,20 +297,42 @@ export interface IContentRepository {
   getAllScriptWorkspaceDocs(phase?: 'phase2' | 'phase3'): Promise<ScriptWorkspaceDoc[]>;
   deleteScriptWorkspaceDoc(id: string): Promise<void>;
 
-  // Biblioteca de Prompts (Base de datos unificada en IndexedDB)
+  // Biblioteca de Prompts (Base de datos en Supabase)
   getAllPrompts(): Promise<StoredPromptRecord[]>;
   savePrompt(prompt: StoredPromptRecord): Promise<string>;
   saveAllPrompts(prompts: StoredPromptRecord[]): Promise<void>;
   deletePrompt(id: string): Promise<void>;
 
-  // Registro de errores (IndexedDB)
+  // Registro de errores (Supabase)
   logAppError(error: Omit<AppErrorLogRecord, 'id' | 'errorNumber'>): Promise<AppErrorLogRecord>;
   getAllAppErrors(): Promise<AppErrorLogRecord[]>;
   clearAllAppErrors(): Promise<void>;
 
-  // Respaldo completo JSON (Exportar / Importar IndexedDB)
+  // Configuración y preferencias persistentes (app_settings)
+  getSetting<T = unknown>(key: string): Promise<T | null>;
+  getAllSettings(): Promise<Record<string, unknown>>;
+  setSetting(key: string, value: unknown): Promise<void>;
+  setSettingsBulk(entries: Record<string, unknown>): Promise<void>;
+  deleteSetting(key: string): Promise<void>;
+
+  // Estado y análisis PAU por video (pau_video_states)
+  getPauVideoState(videoId: string): Promise<PauVideoStateRecord | null>;
+  savePauVideoState(
+    videoId: string,
+    patch: Partial<Omit<PauVideoStateRecord, 'videoId' | 'updatedAt'>>
+  ): Promise<PauVideoStateRecord>;
+
+  // Respaldo completo JSON (Exportar / Importar todas las tablas de Supabase)
   exportFullBackupData(): Promise<Record<string, unknown[]>>;
   importFullBackupData(tables: Record<string, unknown[]>): Promise<Record<string, number>>;
+}
+
+export interface PauVideoStateRecord {
+  videoId: string;
+  latestAnalysis?: PauAnalysisResult | null;
+  selectedIdeas: string[];
+  developedIdea?: string | null;
+  updatedAt: number;
 }
 
 export interface AppErrorLogRecord {

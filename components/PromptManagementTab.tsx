@@ -19,12 +19,12 @@ import {
   Download,
 } from 'lucide-react';
 import {
+  INITIAL_DEFAULT_PROMPTS,
   StoredPrompt,
-  getStoredPrompts,
-  getActivePauPromptId,
+  fetchActivePauPromptIdFromSupabase,
   setActivePauPromptId,
   PRECONFIGURED_PROMPT_GROUPS,
-  syncPromptLibraryWithIndexedDB,
+  syncPromptLibraryWithSupabase,
   persistPromptInAllStores,
   deletePromptInAllStores,
   restorePromptInAllStores,
@@ -39,14 +39,10 @@ import {
 import { PromptEditorModal } from './PromptEditorModal';
 
 export function PromptManagementTab() {
-  const [prompts, setPrompts] = useState<StoredPrompt[]>(() => {
-    return getStoredPrompts();
-  });
+  const [prompts, setPrompts] = useState<StoredPrompt[]>(() => [...INITIAL_DEFAULT_PROMPTS]);
   const [scriptConfig, setScriptConfig] = useState<ScriptIntelligencePublicConfig | null>(null);
-
-  const [activePauId, setActivePauId] = useState<string>(() => {
-    return getActivePauPromptId();
-  });
+  const [activePauId, setActivePauId] = useState<string>('prompt-pau-v2');
+  const [isLoadingPrompts, setIsLoadingPrompts] = useState<boolean>(true);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
@@ -72,10 +68,15 @@ export function PromptManagementTab() {
         // Silencioso si no hay respuesta del servidor
       }
 
-      const synced = await syncPromptLibraryWithIndexedDB(loadedConfig);
+      const [synced, activeId] = await Promise.all([
+        syncPromptLibraryWithSupabase(loadedConfig),
+        fetchActivePauPromptIdFromSupabase(),
+      ]);
       if (isMounted) {
         if (loadedConfig) setScriptConfig(loadedConfig);
         setPrompts(synced);
+        setActivePauId(activeId);
+        setIsLoadingPrompts(false);
       }
     })();
 
@@ -91,8 +92,8 @@ export function PromptManagementTab() {
     }, 2800);
   };
 
-  const handleSetActivePauPrompt = (id: string) => {
-    setActivePauPromptId(id);
+  const handleSetActivePauPrompt = async (id: string) => {
+    await setActivePauPromptId(id);
     setActivePauId(id);
     const target = prompts.find((p) => p.id === id);
     showToast(`"${target?.title || id} (${target?.version || 'v2.0'})" seleccionado como prompt de ejecución`);
@@ -158,7 +159,7 @@ export function PromptManagementTab() {
           return;
         }
       } catch {
-        // Continuar guardando localmente en IndexedDB si falla red
+        // Continuar guardando en Supabase si falla la sincronización con API del servidor
       }
     }
 
@@ -267,11 +268,15 @@ export function PromptManagementTab() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-[#5B5B66] dark:text-slate-300 leading-relaxed">
-            Base de datos centralizada (IndexedDB + sincronización con el motor). Administra los prompts de Análisis PAU, los 8 prompts reales de Script Intelligence, Guiones, Miniaturas y Edición.
+            Base de datos centralizada (Supabase + sincronización con el motor). Administra los prompts de Análisis PAU, los 8 prompts reales de Script Intelligence, Guiones, Miniaturas y Edición.
           </p>
           <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
             <Database className="h-3.5 w-3.5" />
-            <span>Guardado en base de datos IndexedDB (prompt_library) · Conectado a ejecución real</span>
+            <span>
+              {isLoadingPrompts
+                ? 'Sincronizando prompts desde Supabase (prompt_library)...'
+                : 'Guardado en base de datos Supabase (prompt_library) · Conectado a ejecución real'}
+            </span>
           </div>
         </div>
 

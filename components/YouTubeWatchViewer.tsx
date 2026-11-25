@@ -50,7 +50,12 @@ import { PauDetectorModal } from './PauDetectorModal';
 import { PauContinuousView } from './PauContinuousView';
 import { LiveChatDownloader } from './LiveChatDownloader';
 import { AVAILABLE_GEMINI_MODELS, AvailableGeminiModelId } from '@/lib/pau-prompt';
-import { getStoredPrompts, getActivePauPromptId } from '@/lib/prompt-library';
+import {
+  INITIAL_DEFAULT_PROMPTS,
+  StoredPrompt,
+  fetchActivePauPromptIdFromSupabase,
+  syncPromptLibraryWithSupabase,
+} from '@/lib/prompt-library';
 
 interface YouTubeWatchViewerProps {
   video: YouTubeSearchResultItem;
@@ -167,6 +172,9 @@ export function YouTubeWatchViewer({
   const [comments, setComments] = useState<YouTubeCommentItem[]>([]);
   const [totalCommentsCount, setTotalCommentsCount] = useState<number>(0);
   const [isLoadingComments, setIsLoadingComments] = useState(true);
+  const [commentsDisabled, setCommentsDisabled] = useState(false);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
+  const [commentsReloadTick, setCommentsReloadTick] = useState(0);
   const [selectedCommentIds, setSelectedCommentIds] = useState<Set<string>>(new Set());
   const [commentsViewMode, setCommentsViewMode] = useState<'normal' | 'live'>('normal');
 
@@ -244,18 +252,13 @@ export function YouTubeWatchViewer({
 
   // Estados para el Detector de Problemas Urgentes PAU (IA)
   const [pauLimit, setPauLimit] = useState<PauCommentsLimit>(200);
-  const [selectedPromptId, setSelectedPromptId] = useState<string>(() => {
-    return getActivePauPromptId();
-  });
-  const [selectedGeminiModel, setSelectedGeminiModel] = useState<AvailableGeminiModelId>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('pau_preferred_model') as AvailableGeminiModelId;
-      if (stored && AVAILABLE_GEMINI_MODELS.some((m) => m.id === stored)) {
-        return stored;
-      }
-    }
-    return 'gemini-4-hydrogen';
-  });
+  const [pauPrompts, setPauPrompts] = useState<StoredPrompt[]>(() =>
+    INITIAL_DEFAULT_PROMPTS.filter((p) => p.group === 'Análisis PAU')
+  );
+  const [activePauPromptId, setActivePauPromptId] = useState<string>('prompt-pau-v2');
+  const [selectedPromptId, setSelectedPromptId] = useState<string>('prompt-pau-v2');
+  const [isLoadingPauPrompts, setIsLoadingPauPrompts] = useState<boolean>(true);
+  const [selectedGeminiModel, setSelectedGeminiModel] = useState<AvailableGeminiModelId>('gemini-4-hydrogen');
   const [isAnalyzingPau, setIsAnalyzingPau] = useState(false);
   const [pauError, setPauError] = useState<string | null>(null);
 
@@ -273,41 +276,47 @@ export function YouTubeWatchViewer({
 
   const handleSelectModel = (modelId: AvailableGeminiModelId) => {
     setSelectedGeminiModel(modelId);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('pau_preferred_model', modelId);
-    }
+    void getContentRepository().setSetting('pau_preferred_model', modelId);
   };
-  const [pauResult, setPauResult] = useState<PauAnalysisResult | null>(() => {
-    if (video.id && typeof window !== 'undefined') {
-      const stored = localStorage.getItem(`pau_analysis_${video.id}`);
-      if (stored) {
-        try {
-          return JSON.parse(stored);
-        } catch {
-          // ignore
-        }
-      }
-    }
-    return null;
-  });
+  const [pauResult, setPauResult] = useState<PauAnalysisResult | null>(null);
   const [isPauModalOpen, setIsPauModalOpen] = useState(false);
 
-  // Sincronizar análisis si cambia el video actual
-  const [prevVideoIdForPau, setPrevVideoIdForPau] = useState(video.id);
-  if (video.id !== prevVideoIdForPau) {
-    setPrevVideoIdForPau(video.id);
-    let loaded: PauAnalysisResult | null = null;
-    if (video.id && typeof window !== 'undefined') {
-      const stored = localStorage.getItem(`pau_analysis_${video.id}`);
-      if (stored) {
-        try {
-          loaded = JSON.parse(stored);
-        } catch {}
+  // Sincronizar modelo preferido, prompt activo y análisis PAU desde Supabase
+  useEffect(() => {
+    let mounted = true;
+    const repo = getContentRepository();
+    void (async () => {
+      try {
+        const [storedModel, pauState, syncedPrompts, activeId] = await Promise.all([
+          repo.getSetting<AvailableGeminiModelId>('pau_preferred_model'),
+          video.id ? repo.getPauVideoState(video.id) : Promise.resolve(null),
+          syncPromptLibraryWithSupabase(),
+          fetchActivePauPromptIdFromSupabase(),
+        ]);
+        if (!mounted) return;
+        const filteredPau = syncedPrompts.filter((p) => p.group === 'Análisis PAU');
+        setPauPrompts(
+          filteredPau.length > 0
+            ? filteredPau
+            : INITIAL_DEFAULT_PROMPTS.filter((p) => p.group === 'Análisis PAU')
+        );
+        setActivePauPromptId(activeId);
+        setSelectedPromptId(activeId);
+        if (storedModel && AVAILABLE_GEMINI_MODELS.some((m) => m.id === storedModel)) {
+          setSelectedGeminiModel(storedModel);
+        }
+        setPauResult(pauState?.latestAnalysis ?? null);
+        setIsViewingPauResults(false);
+      } catch {
+        // Silencioso
+      } finally {
+        if (mounted) setIsLoadingPauPrompts(false);
       }
-    }
-    setPauResult(loaded);
-    setIsViewingPauResults(false);
-  }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [video.id]);
 
   // Comprobar análisis previo y abrir modal de confirmación
   const handleRequestPauAnalysis = async () => {
@@ -365,18 +374,20 @@ export function YouTubeWatchViewer({
         }
       }
 
-      const libraryPrompts = getStoredPrompts();
+      const repo = getContentRepository();
+      const [libraryPrompts, storedPrompt, activeId] = await Promise.all([
+        syncPromptLibraryWithSupabase(),
+        repo.getSetting<string>('pau_detector_prompt'),
+        fetchActivePauPromptIdFromSupabase(),
+      ]);
       const currentPrompt =
         libraryPrompts.find((p) => p.id === selectedPromptId) ||
         libraryPrompts.find((p) => p.id === 'prompt-pau-v2') ||
         libraryPrompts[0];
 
       let customPrompt: string | undefined = currentPrompt?.promptText;
-      if (typeof window !== 'undefined') {
-        const storedPrompt = localStorage.getItem('pau_detector_prompt');
-        if (storedPrompt && storedPrompt.trim().length > 50 && selectedPromptId === getActivePauPromptId()) {
-          customPrompt = storedPrompt;
-        }
+      if (storedPrompt && storedPrompt.trim().length > 50 && selectedPromptId === activeId) {
+        customPrompt = storedPrompt;
       }
 
       const payload = {
@@ -405,11 +416,11 @@ export function YouTubeWatchViewer({
       }
 
       setPauResult(data.data);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(`pau_analysis_${video.id}`, JSON.stringify(data.data));
+      if (video.id) {
+        await repo.savePauVideoState(video.id, { latestAnalysis: data.data });
       }
 
-      // Guardar el registro en IndexedDB (Salidas prompt)
+      // Guardar el registro en Supabase (Salidas prompt)
       try {
         const record: PromptExecutionRecord = {
           id: `output-${Date.now()}`,
@@ -426,7 +437,7 @@ export function YouTubeWatchViewer({
           result: data.data,
           createdAt: Date.now(),
         };
-        await getContentRepository().savePromptOutput(record);
+        await repo.savePromptOutput(record);
       } catch (saveErr) {
         console.warn('Error al guardar en historial de Salidas prompt:', saveErr);
       }
@@ -554,51 +565,56 @@ export function YouTubeWatchViewer({
   const [prevVideoIdForComments, setPrevVideoIdForComments] = useState(video.id);
   if (video.id !== prevVideoIdForComments) {
     setPrevVideoIdForComments(video.id);
+    setFullMetadata(null);
+    setIsLoadingMetadata(true);
     setComments([]);
     setTotalCommentsCount(0);
+    setCommentsDisabled(false);
+    setCommentsError(null);
     setSelectedCommentIds(new Set());
     setIsLoadingComments(true);
   }
 
-  // 2. Cargar comentarios del video garantizando aislamiento por video.id
+  // 2. Cargar comentarios reales del video garantizando aislamiento por video.id (NUNCA inventar comentarios falsos)
   useEffect(() => {
     let isMounted = true;
 
     const loadComments = async () => {
+      setIsLoadingComments(true);
+      setCommentsError(null);
       try {
         const q = new URLSearchParams({ videoId: video.id });
         if (apiKey) q.set('apiKey', apiKey);
 
-        const res = await fetch(`/api/youtube/comments?${q.toString()}`);
-        const data: VideoCommentsData = await res.json();
+        const res = await fetch(`/api/youtube/comments?${q.toString()}`, { cache: 'no-store' });
+        const data: VideoCommentsData & { error?: string } = await res.json();
 
         if (!isMounted) return;
 
-        if (res.ok && data.comments && data.comments.length > 0) {
-          setComments(data.comments);
-          const computedWithReplies = data.comments.reduce(
+        if (res.ok) {
+          const fetchedComments = Array.isArray(data.comments) ? data.comments : [];
+          setComments(fetchedComments);
+          setCommentsDisabled(Boolean(data.commentsDisabled));
+          const computedWithReplies = fetchedComments.reduce(
             (sum, c) => sum + 1 + Math.max(c.replyCount || 0, c.replies?.length || 0),
             0
           );
-          setTotalCommentsCount(Math.max(data.totalResults || 0, computedWithReplies));
-          setSelectedCommentIds(new Set(data.comments.map((c) => c.id)));
+          setTotalCommentsCount(Math.max(data.totalResults || 0, computedWithReplies, fetchedComments.length));
+          setSelectedCommentIds(new Set(fetchedComments.map((c) => c.id)));
         } else {
-          // Si no hubo comentarios o falló la red, generar comentarios contextualizados para este video
-          const sampleComments: YouTubeCommentItem[] = generateFallbackCommentsWithReplies(video);
-          setComments(sampleComments);
-          setTotalCommentsCount(
-            sampleComments.reduce((sum, c) => sum + 1 + Math.max(c.replyCount || 0, c.replies?.length || 0), 0)
-          );
-          setSelectedCommentIds(new Set(sampleComments.map((c) => c.id)));
+          setComments([]);
+          setTotalCommentsCount(0);
+          setCommentsDisabled(Boolean(data.commentsDisabled));
+          setCommentsError(data.error || 'No se pudieron cargar los comentarios de este video.');
+          setSelectedCommentIds(new Set());
         }
       } catch {
         if (!isMounted) return;
-        const sampleComments = generateFallbackCommentsWithReplies(video);
-        setComments(sampleComments);
-        setTotalCommentsCount(
-          sampleComments.reduce((sum, c) => sum + 1 + Math.max(c.replyCount || 0, c.replies?.length || 0), 0)
-        );
-        setSelectedCommentIds(new Set(sampleComments.map((c) => c.id)));
+        setComments([]);
+        setTotalCommentsCount(0);
+        setCommentsDisabled(false);
+        setCommentsError('Error de conexión al consultar los comentarios reales de YouTube.');
+        setSelectedCommentIds(new Set());
       } finally {
         if (isMounted) setIsLoadingComments(false);
       }
@@ -609,7 +625,7 @@ export function YouTubeWatchViewer({
     return () => {
       isMounted = false;
     };
-  }, [video, apiKey]);
+  }, [video.id, apiKey, commentsReloadTick]);
 
   // Selección individual de comentario
   const handleToggleSelectComment = (id: string, e?: React.MouseEvent) => {
@@ -658,10 +674,11 @@ export function YouTubeWatchViewer({
   };
 
   // Descripción real completa: preferir la original extraída directamente del video de YouTube
-  const descriptionText =
-    fullMetadata?.description?.trim() ||
-    video.description?.trim() ||
-    'Sin descripción detallada para este video.';
+  const descriptionText = fullMetadata
+    ? fullMetadata.description?.trim() || 'Este video no tiene descripción.'
+    : isLoadingMetadata
+    ? video.description?.trim() || 'Cargando descripción real del video...'
+    : video.description?.trim() || 'Este video no tiene descripción.';
 
   // Descargas en formatos: TXT, CSV, JSON (INCLUYENDO RESPUESTAS)
   const handleDownload = (format: 'txt' | 'csv' | 'json') => {
@@ -849,9 +866,19 @@ export function YouTubeWatchViewer({
         {/* Fila del canal y estadísticas */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-neutral-200/80 dark:border-slate-800/80">
           <div
-            onClick={() => onOpenChannel && onOpenChannel(fullMetadata?.channelTitle || video.channelTitle)}
+            onClick={() => {
+              if (!onOpenChannel) return;
+              const target =
+                fullMetadata?.channelUrl ||
+                fullMetadata?.channelId ||
+                video.channelUrl ||
+                video.channelId ||
+                fullMetadata?.channelTitle ||
+                video.channelTitle;
+              onOpenChannel(target);
+            }}
             className={`flex items-center gap-3 ${onOpenChannel ? 'cursor-pointer group' : ''}`}
-            title={onOpenChannel ? `Ver canal y todos los videos de ${video.channelTitle}` : undefined}
+            title={onOpenChannel ? `Ver canal y todos los videos de ${fullMetadata?.channelTitle || video.channelTitle}` : undefined}
           >
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#2848F0]/10 text-[#2848F0] dark:bg-rose-500/20 dark:text-rose-400 font-bold text-sm group-hover:scale-105 transition-transform">
               <User className="h-5 w-5" />
@@ -868,26 +895,39 @@ export function YouTubeWatchViewer({
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-[#5B5B66] dark:text-slate-400">
-            {(fullMetadata?.viewCount || video.viewCountText) && (
+            {(fullMetadata?.viewCount || (video.viewCountText && video.viewCountText !== 'Vistas no disponibles')) && (
               <span className="flex items-center gap-1.5 font-medium text-[#121111] dark:text-slate-200">
                 <Eye className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
                 <span>
-                  {video.viewCountText || `${fullMetadata?.viewCount} visitas`}
+                  {fullMetadata?.viewCount && /^\d+$/.test(fullMetadata.viewCount)
+                    ? `${Number(fullMetadata.viewCount).toLocaleString('es-ES')} vistas`
+                    : video.viewCountText || fullMetadata?.viewCount}
                 </span>
               </span>
             )}
 
-            {(video.durationText || fullMetadata?.duration) && (
-              <span className="flex items-center gap-1.5 font-medium text-[#121111] dark:text-slate-200">
-                <Clock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>{video.durationText || fullMetadata?.duration}</span>
+            {fullMetadata?.likeCount && Number(fullMetadata.likeCount) > 0 && (
+              <span className="flex items-center gap-1.5 font-medium text-[#121111] dark:text-slate-200" title="Me gusta">
+                <ThumbsUp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>{Number(fullMetadata.likeCount).toLocaleString('es-ES')} likes</span>
               </span>
             )}
 
-            {(fullMetadata?.publishedAt || video.publishedAt) && (
+            {(video.durationText && video.durationText !== '0:00' ? video.durationText : fullMetadata?.duration) && (
+              <span className="flex items-center gap-1.5 font-medium text-[#121111] dark:text-slate-200">
+                <Clock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>
+                  {video.durationText && video.durationText !== '0:00'
+                    ? video.durationText
+                    : fullMetadata?.duration}
+                </span>
+              </span>
+            )}
+
+            {(fullMetadata?.publishedAt || (video.publishedAt && video.publishedAt !== 'Reciente')) && (
               <span className="flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5" />
-                <span>{video.publishedAt || fullMetadata?.publishedAt}</span>
+                <span>{fullMetadata?.publishedAt || video.publishedAt}</span>
               </span>
             )}
 
@@ -1020,16 +1060,14 @@ export function YouTubeWatchViewer({
               <select
                 value={selectedPromptId}
                 onChange={(e) => setSelectedPromptId(e.target.value)}
-                disabled={isAnalyzingPau}
+                disabled={isAnalyzingPau || isLoadingPauPrompts}
                 className="bg-transparent text-xs font-semibold text-[#121111] dark:text-white focus:outline-none cursor-pointer pr-1"
               >
-                {getStoredPrompts()
-                  .filter((p) => p.group === 'Análisis PAU')
-                  .map((p) => (
-                    <option key={p.id} value={p.id} className="dark:bg-slate-900 dark:text-white">
-                      {p.title} ({p.version || 'v2.0'}) {p.id === getActivePauPromptId() ? '★' : ''}
-                    </option>
-                  ))}
+                {pauPrompts.map((p) => (
+                  <option key={p.id} value={p.id} className="dark:bg-slate-900 dark:text-white">
+                    {p.title} ({p.version || 'v2.0'}) {p.id === activePauPromptId ? '★' : ''}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -1440,8 +1478,27 @@ export function YouTubeWatchViewer({
           )}
 
           {!isLoadingComments && comments.length === 0 && (
-            <div className="py-8 text-center text-xs text-[#5B5B66] dark:text-slate-400">
-              No hay comentarios disponibles para este video.
+            <div className="py-8 text-center space-y-2.5">
+              {commentsError ? (
+                <>
+                  <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+                    {commentsError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setCommentsReloadTick((t) => t + 1)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer"
+                  >
+                    Reintentar carga de comentarios
+                  </button>
+                </>
+              ) : (
+                <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+                  {commentsDisabled
+                    ? 'Los comentarios están deshabilitados por el creador en este video.'
+                    : 'Este video aún no tiene comentarios.'}
+                </p>
+              )}
             </div>
           )}
             </>
@@ -1606,9 +1663,9 @@ export function YouTubeWatchViewer({
                   <div className="flex items-center justify-between text-[#5B5B66] dark:text-slate-400">
                     <span>Prompt y Versión:</span>
                     <strong className="text-[#121111] dark:text-white font-mono text-xs">
-                      {getStoredPrompts().find((p) => p.id === selectedPromptId)?.title || 'Detector PAU'}{' '}
+                      {pauPrompts.find((p) => p.id === selectedPromptId)?.title || 'Detector PAU'}{' '}
                       <span className="text-[#2848F0] dark:text-blue-400 font-bold">
-                        ({getStoredPrompts().find((p) => p.id === selectedPromptId)?.version || 'v2.0'})
+                        ({pauPrompts.find((p) => p.id === selectedPromptId)?.version || 'v2.0'})
                       </span>
                     </strong>
                   </div>
@@ -1711,106 +1768,4 @@ export function YouTubeWatchViewer({
       />
     </div>
   );
-}
-
-// Generador de comentarios enriquecidos con respuestas anidadas reales (fallback)
-function generateFallbackCommentsWithReplies(video: YouTubeSearchResultItem): YouTubeCommentItem[] {
-  return [
-    {
-      id: `c-1-${video.id}`,
-      authorName: 'Carlos M. Desarrollador',
-      text: `Excelente explicación sobre "${video.title}". Me aclaró todas las dudas que tenía sobre este tema.`,
-      likeCount: 54,
-      publishedAt: 'hace 2 días',
-      replyCount: 3,
-      replies: [
-        {
-          id: `r-1-1-${video.id}`,
-          authorName: 'Rodrigo Tech',
-          text: 'Totalmente de acuerdo Carlos, en el minuto 02:15 lo explica genial.',
-          likeCount: 14,
-          publishedAt: 'hace 1 día',
-        },
-        {
-          id: `r-1-2-${video.id}`,
-          authorName: video.channelTitle,
-          text: '¡Muchas gracias Carlos y Rodrigo! Me alegra mucho que les haya servido.',
-          likeCount: 28,
-          publishedAt: 'hace 1 día',
-        },
-        {
-          id: `r-1-3-${video.id}`,
-          authorName: 'Marcos V.',
-          text: '¿Alguien tiene el enlace al repositorio o recursos mencionados?',
-          likeCount: 5,
-          publishedAt: 'hace 18 horas',
-        },
-      ],
-    },
-    {
-      id: `c-2-${video.id}`,
-      authorName: 'Ana Lucía Digital',
-      text: '¿Este método sigue funcionando actualizado para este año? Saludos desde Bogotá.',
-      likeCount: 22,
-      publishedAt: 'hace 4 días',
-      replyCount: 2,
-      replies: [
-        {
-          id: `r-2-1-${video.id}`,
-          authorName: 'Esteban M.',
-          text: 'Sí Ana, lo probé ayer y funciona perfecto sin ningún problema.',
-          likeCount: 9,
-          publishedAt: 'hace 3 días',
-        },
-        {
-          id: `r-2-2-${video.id}`,
-          authorName: 'Ana Lucía Digital',
-          text: '¡Genial Esteban, gracias por confirmar! Lo voy a implementar hoy mismo.',
-          likeCount: 4,
-          publishedAt: 'hace 2 días',
-        },
-      ],
-    },
-    {
-      id: `c-3-${video.id}`,
-      authorName: 'Emprendedor Pro 360',
-      text: 'Muy buen formato directo al grano sin rellenos innecesarios. Se agradece el valor.',
-      likeCount: 31,
-      publishedAt: 'hace 1 semana',
-      replyCount: 1,
-      replies: [
-        {
-          id: `r-3-1-${video.id}`,
-          authorName: 'Lucas Creator',
-          text: 'Así deberían ser todos los videos en YouTube, directos y con ejemplos reales.',
-          likeCount: 7,
-          publishedAt: 'hace 5 días',
-        },
-      ],
-    },
-    {
-      id: `c-4-${video.id}`,
-      authorName: 'Sara Morales',
-      text: '¿Van a sacar una segunda parte profundizando en los casos prácticos avanzados?',
-      likeCount: 15,
-      publishedAt: 'hace 2 semanas',
-      replyCount: 2,
-      replies: [
-        {
-          id: `r-4-1-${video.id}`,
-          authorName: video.channelTitle,
-          text: '¡Hola Sara! Sí, la segunda parte está en grabación y sale este fin de semana.',
-          likeCount: 18,
-          publishedAt: 'hace 1 semana',
-        },
-        {
-          id: `r-4-2-${video.id}`,
-          authorName: 'Sara Morales',
-          text: '¡Qué buena noticia! Ya activé la campanita para no perdérmela.',
-          likeCount: 6,
-          publishedAt: 'hace 6 días',
-        },
-      ],
-    },
-  ];
 }

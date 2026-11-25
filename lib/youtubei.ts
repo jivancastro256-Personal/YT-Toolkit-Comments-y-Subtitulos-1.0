@@ -1,4 +1,4 @@
-import { Innertube, ClientType, Log, Parser } from 'youtubei.js';
+import { Innertube, ClientType, Log, Parser, YTNodes } from 'youtubei.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -10,7 +10,7 @@ export function configureYoutubei(): void {
   configured = true;
   Log.setLevel(Log.Level.NONE);
   Parser.setParserErrorHandler(() => {
-    // Ignorar nodos YTNode desconocidos (p. ej. PlayerErrorCommand) para evitar ruido en stderr
+    // Ignorar nodos YTNode desconocidos (p. ej. PlayerErrorCommand, CommentFilterContextView) para evitar ruido en stderr
   });
 }
 
@@ -92,4 +92,4 @@ export async function deletePendingDeviceFlow(flowId: string): Promise<void> {
   });
 }
 
-export { Innertube, ClientType };
+export { Innertube, ClientType, YTNodes };

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ChannelDetails, YouTubeSearchResultItem } from '@/lib/types';
-import { Innertube } from '@/lib/youtubei';
+import { configureYoutubei, Innertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
 export const dynamic = 'force-dynamic';
@@ -11,23 +11,29 @@ type ChannelVideoItem = YouTubeSearchResultItem & {
   durationSeconds: number;
 };
 
-// Ayudante para limpiar y extraer handles o channelId de URLs de YouTube
-function extractChannelIdentifier(input: string): {
-  type: 'handle' | 'id' | 'query';
+interface ChannelIdentifier {
+  type: 'handle' | 'id' | 'customUrl' | 'query';
   value: string;
-} {
+  pathHint?: 'c' | 'user';
+}
+
+function extractChannelIdentifier(input: string): ChannelIdentifier {
   const trimmed = input.trim();
 
-  // Caso 1: Handle directo ej. @jose.andonaire o @MrBeast
+  // Caso 1: Channel ID directo UC... (24 caracteres)
+  if (/^UC[a-zA-Z0-9_-]{22}$/.test(trimmed)) {
+    return { type: 'id', value: trimmed };
+  }
+
+  // Caso 2: Handle directo ej. @jose.andonaire o @DIGITALSHOP-z4n
   if (trimmed.startsWith('@')) {
-    const cleanHandle = trimmed.replace(/^@+/, '').split(/[/?#\s]/)[0];
+    const cleanHandle = decodeURIComponent(trimmed.replace(/^@+/, '').split(/[/?#\s]/)[0]);
     return { type: 'handle', value: cleanHandle };
   }
 
-  // Caso 2: URL completa o parcial de YouTube
+  // Caso 3: URL completa o parcial de YouTube
   if (
-    trimmed.includes('youtube.com/') ||
-    trimmed.includes('youtu.be/') ||
+    /youtube\.com\//i.test(trimmed) ||
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://')
   ) {
@@ -35,8 +41,8 @@ function extractChannelIdentifier(input: string): {
       const url = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
       const pathname = decodeURIComponent(url.pathname);
 
-      // youtube.com/@username (incluye puntos, guiones, guiones bajos y subrutas /videos, /shorts)
-      const handleMatch = pathname.match(/\/@([a-zA-Z0-9_.-]+)/);
+      // youtube.com/@username (incluye puntos, guiones, guiones bajos y subrutas /videos, /shorts, /streams)
+      const handleMatch = pathname.match(/\/@([^/?#]+)/);
       if (handleMatch) {
         return { type: 'handle', value: handleMatch[1] };
       }
@@ -47,32 +53,38 @@ function extractChannelIdentifier(input: string): {
         return { type: 'id', value: channelMatch[1] };
       }
 
-      // youtube.com/c/nombre o /user/nombre
-      const customMatch = pathname.match(/\/(?:c|user)\/([a-zA-Z0-9_.-]+)/);
+      // youtube.com/c/nombre o youtube.com/user/nombre
+      const customMatch = pathname.match(/\/(c|user)\/([^/?#]+)/i);
       if (customMatch) {
-        return { type: 'handle', value: customMatch[1] };
+        return {
+          type: 'customUrl',
+          value: customMatch[2],
+          pathHint: customMatch[1].toLowerCase() as 'c' | 'user',
+        };
+      }
+
+      // youtube.com/NombrePersonalizado (legacy sin /c/)
+      const segs = pathname.split('/').filter(Boolean);
+      const reservedPaths = new Set(['watch', 'shorts', 'playlist', 'results', 'feed', 'live', 'clip']);
+      if (segs.length >= 1 && !reservedPaths.has(segs[0].toLowerCase())) {
+        return { type: 'handle', value: segs[0] };
       }
     } catch {
-      // Fallback por regex si URL no es válida
-      const rawHandle = trimmed.match(/youtube\.com\/@([a-zA-Z0-9_.-]+)/i);
-      if (rawHandle) return { type: 'handle', value: rawHandle[1] };
+      const rawHandle = trimmed.match(/youtube\.com\/@([^/?#\s]+)/i);
+      if (rawHandle) return { type: 'handle', value: decodeURIComponent(rawHandle[1]) };
+      const rawChannel = trimmed.match(/\/channel\/(UC[a-zA-Z0-9_-]{22})/i);
+      if (rawChannel) return { type: 'id', value: rawChannel[1] };
     }
   }
 
-  // Caso 3: Channel ID directo UC...
-  if (/^UC[a-zA-Z0-9_-]{22}$/.test(trimmed)) {
-    return { type: 'id', value: trimmed };
-  }
-
-  // Caso 4: Handle sin @ (ej. jose.andonaire)
-  if (/^[a-zA-Z0-9_.-]{3,50}$/.test(trimmed) && !trimmed.includes(' ')) {
+  // Caso 4: Handle sin @ (ej. jose.andonaire, DIGITALSHOP-z4n)
+  if (/^[a-zA-Z0-9_.-]{3,60}$/.test(trimmed) && !trimmed.includes(' ')) {
     return { type: 'handle', value: trimmed };
   }
 
   return { type: 'query', value: trimmed };
 }
 
-// Convierte duración ISO a texto y segundos
 function parseIsoDuration(isoDuration?: string): { seconds: number; text: string } {
   if (!isoDuration) return { seconds: 0, text: '0:00' };
   const match = isoDuration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
@@ -92,13 +104,13 @@ function parseIsoDuration(isoDuration?: string): { seconds: number; text: string
 
 function formatViewsCompact(viewsCount?: string | number): string {
   if (viewsCount === undefined || viewsCount === null || viewsCount === '') {
-    return 'Vistas no disponibles';
+    return '0 vistas';
   }
   const n =
     typeof viewsCount === 'string'
       ? parseInt(viewsCount.replace(/[^0-9]/g, ''), 10)
       : viewsCount;
-  if (isNaN(n)) return 'Vistas no disponibles';
+  if (isNaN(n)) return '0 vistas';
   if (n === 0) return '0 vistas';
 
   if (n >= 1000000) {
@@ -143,7 +155,8 @@ function parseViewsToNumber(viewsStr: string): number {
   if (!numMatch) return 0;
 
   const rawNum = numMatch[1];
-  const hasMultiplier = /\bm\b|\bmill|\bmillion/i.test(lower) || /\bk\b|\bmil\b/i.test(lower);
+  const hasMultiplier =
+    /\bm\b|\bmill|\bmillion/i.test(lower) || /\bk\b|\bmil\b/i.test(lower);
 
   let val = 0;
   if (hasMultiplier) {
@@ -201,18 +214,73 @@ function sortVideos(videos: ChannelVideoItem[], sortBy: string) {
   }
 }
 
+function normalizeTextForMatch(str: string): string {
+  return str
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/^@+/, '')
+    .trim();
+}
+
 function normalizeInnertubeChannelVideo(
   node: any,
   channelTitle: string,
   channelId: string,
-  nowMs: number
+  nowMs: number,
+  forceShort = false
 ): ChannelVideoItem | null {
   if (!node) return null;
 
-  // Desenvolver RichItem si viene envuelto
   const item = node.type === 'RichItem' && node.content ? node.content : node;
 
-  // Caso A: Nuevo formato moderno de YouTube (LockupView)
+  // Caso A: ShortsLockupView / ReelItem
+  if (item.type === 'ShortsLockupView' || item.type === 'ReelItem') {
+    const vId =
+      item.on_tap_endpoint?.payload?.videoId ||
+      item.video_id ||
+      (typeof item.entity_id === 'string'
+        ? item.entity_id.replace(/^shorts-shelf-item-/, '')
+        : '') ||
+      item.id;
+    if (!vId || typeof vId !== 'string' || !/^[a-zA-Z0-9_-]{11}$/.test(vId)) return null;
+
+    const vTitle =
+      item.overlay_metadata?.primary_text?.text ||
+      item.title?.text ||
+      item.title?.toString?.() ||
+      item.accessibility_text?.split(',')[0]?.trim() ||
+      'Short';
+    const rawViews =
+      item.overlay_metadata?.secondary_text?.text ||
+      item.views?.text ||
+      '';
+    const viewsNum = parseViewsToNumber(rawViews);
+    const thumbUrl =
+      item.thumbnail_view_model?.image?.[0]?.url ||
+      item.thumbnail?.[0]?.url ||
+      item.thumbnails?.[0]?.url ||
+      `https://i.ytimg.com/vi/${vId}/hqdefault.jpg`;
+
+    return {
+      id: vId,
+      title: vTitle,
+      description: '',
+      channelTitle,
+      channelId,
+      publishedAt: 'Short',
+      publishedTimestamp: nowMs,
+      thumbnailUrl: thumbUrl.startsWith('//') ? `https:${thumbUrl}` : thumbUrl,
+      itemType: 'video',
+      durationText: 'Short',
+      durationSeconds: 45,
+      viewCountText: rawViews ? formatViewsCompact(viewsNum || rawViews) : '0 vistas',
+      viewsNumber: viewsNum,
+      badges: ['Shorts'],
+    };
+  }
+
+  // Caso B: Formato moderno LockupView
   if (item.type === 'LockupView' || item.content_id) {
     const vId = item.content_id;
     if (!vId || typeof vId !== 'string') return null;
@@ -250,7 +318,6 @@ function normalizeInnertubeChannelVideo(
         : formatViewsCompact(viewsNum)
       : '0 vistas';
 
-    // Duración desde overlays de la miniatura
     let durationText = '';
     const overlays = item.content_image?.overlays || [];
     for (const ov of overlays) {
@@ -271,7 +338,7 @@ function normalizeInnertubeChannelVideo(
     const thumbs = item.content_image?.image || [];
     const thumbUrl = thumbs[0]?.url || `https://i.ytimg.com/vi/${vId}/hqdefault.jpg`;
     const isShort =
-      (durSec > 0 && durSec <= 60) || vTitle.toLowerCase().includes('#shorts');
+      forceShort || (durSec > 0 && durSec <= 60) || vTitle.toLowerCase().includes('#shorts');
 
     return {
       id: vId,
@@ -291,7 +358,7 @@ function normalizeInnertubeChannelVideo(
     };
   }
 
-  // Caso B: Formato clásico Video / GridVideo / CompactVideo
+  // Caso C: Formato clásico Video / GridVideo / CompactVideo
   const vId = item.video_id || item.id;
   if (!vId || typeof vId !== 'string') return null;
 
@@ -306,7 +373,7 @@ function normalizeInnertubeChannelVideo(
   const viewsNum = parseViewsToNumber(rawViews);
   const thumbs = item.thumbnails || [];
   const thumbUrl = thumbs[0]?.url || `https://i.ytimg.com/vi/${vId}/hqdefault.jpg`;
-  const isShort = (durSec > 0 && durSec <= 60) || vTitle.toLowerCase().includes('#shorts');
+  const isShort = forceShort || (durSec > 0 && durSec <= 60) || vTitle.toLowerCase().includes('#shorts');
 
   return {
     id: vId,
@@ -324,6 +391,29 @@ function normalizeInnertubeChannelVideo(
     viewsNumber: viewsNum,
     badges: isShort ? ['Shorts'] : [],
   };
+}
+
+async function resolveChannelIdFromHtmlPage(urlPath: string): Promise<string> {
+  try {
+    const res = await fetch(`https://www.youtube.com/${urlPath.replace(/^\/+/, '')}`, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+      },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return '';
+    const html = await res.text();
+    const externalMatch =
+      html.match(/"externalId"\s*:\s*"(UC[a-zA-Z0-9_-]{22})"/) ||
+      html.match(/"channelId"\s*:\s*"(UC[a-zA-Z0-9_-]{22})"/) ||
+      html.match(/<link\s+rel="canonical"\s+href="https:\/\/www\.youtube\.com\/channel\/(UC[a-zA-Z0-9_-]{22})"/i);
+    return externalMatch?.[1] || '';
+  } catch {
+    return '';
+  }
 }
 
 export async function GET(req: NextRequest) {
@@ -351,7 +441,7 @@ export async function GET(req: NextRequest) {
 
   const identifier = extractChannelIdentifier(input);
 
-  // 1. Con YouTube Data API v3 oficial (si hay clave configurada)
+  // 1. Con YouTube Data API v3 oficial (si hay clave configurada y válida)
   if (apiKey) {
     try {
       let channelItem: any = null;
@@ -362,7 +452,7 @@ export async function GET(req: NextRequest) {
         )}&key=${encodeURIComponent(apiKey)}`;
         const handleRes = await fetch(handleUrl, {
           cache: 'no-store',
-          signal: AbortSignal.timeout(7000),
+          signal: AbortSignal.timeout(6000),
         });
         if (handleRes.ok) {
           const handleData = await handleRes.json();
@@ -378,7 +468,7 @@ export async function GET(req: NextRequest) {
         )}&key=${encodeURIComponent(apiKey)}`;
         const idRes = await fetch(idUrl, {
           cache: 'no-store',
-          signal: AbortSignal.timeout(7000),
+          signal: AbortSignal.timeout(6000),
         });
         if (idRes.ok) {
           const idData = await idRes.json();
@@ -388,13 +478,13 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      if (!channelItem) {
+      if (!channelItem && identifier.type === 'query') {
         const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(
           identifier.value
         )}&maxResults=1&key=${encodeURIComponent(apiKey)}`;
         const searchRes = await fetch(searchUrl, {
           cache: 'no-store',
-          signal: AbortSignal.timeout(7000),
+          signal: AbortSignal.timeout(6000),
         });
         if (searchRes.ok) {
           const searchData = await searchRes.json();
@@ -408,7 +498,7 @@ export async function GET(req: NextRequest) {
             )}`;
             const idRes = await fetch(idUrl, {
               cache: 'no-store',
-              signal: AbortSignal.timeout(7000),
+              signal: AbortSignal.timeout(6000),
             });
             if (idRes.ok) {
               const idData = await idRes.json();
@@ -451,16 +541,27 @@ export async function GET(req: NextRequest) {
         let videos: ChannelVideoItem[] = [];
 
         if (uploadsPlaylistId) {
-          const playlistUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsPlaylistId}&maxResults=45&key=${encodeURIComponent(
-            apiKey
-          )}`;
-          const pRes = await fetch(playlistUrl, {
-            cache: 'no-store',
-            signal: AbortSignal.timeout(7000),
-          });
-          const pData = await pRes.json();
+          const allItems: any[] = [];
+          let nextToken: string | undefined;
+          let page = 0;
 
-          const videoIds = (pData.items || [])
+          do {
+            let playlistUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsPlaylistId}&maxResults=50&key=${encodeURIComponent(
+              apiKey
+            )}`;
+            if (nextToken) playlistUrl += `&pageToken=${encodeURIComponent(nextToken)}`;
+            const pRes = await fetch(playlistUrl, {
+              cache: 'no-store',
+              signal: AbortSignal.timeout(7000),
+            });
+            if (!pRes.ok) break;
+            const pData = await pRes.json();
+            allItems.push(...(pData.items || []));
+            nextToken = pData.nextPageToken;
+            page++;
+          } while (nextToken && page < 3);
+
+          const videoIds = allItems
             .map((item: any) => item.snippet?.resourceId?.videoId)
             .filter(Boolean);
 
@@ -469,9 +570,10 @@ export async function GET(req: NextRequest) {
             { durationText: string; durationSec: number; viewCountText: string; viewsNum: number }
           >();
 
-          if (videoIds.length > 0) {
+          for (let i = 0; i < videoIds.length; i += 50) {
+            const chunk = videoIds.slice(i, i + 50);
             try {
-              const vUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${videoIds.join(
+              const vUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics&id=${chunk.join(
                 ','
               )}&key=${encodeURIComponent(apiKey)}`;
               const vRes = await fetch(vUrl, {
@@ -496,7 +598,7 @@ export async function GET(req: NextRequest) {
             }
           }
 
-          videos = (pData.items || [])
+          videos = allItems
             .map((item: any) => {
               const vSnippet = item.snippet || {};
               const vId = vSnippet.resourceId?.videoId || '';
@@ -568,35 +670,79 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // 2. Extracción Pública Real mediante Innertube (youtubei.js)
+  // 2. Extracción Pública Real Universal mediante Innertube (youtubei.js)
   try {
+    configureYoutubei();
     const yt = await Innertube.create({ lang: 'es', location: 'ES' });
     let resolvedBrowseId = identifier.type === 'id' ? identifier.value : '';
 
-    if (!resolvedBrowseId && identifier.type === 'handle') {
-      try {
-        const cleanHandle = identifier.value.replace(/^@+/, '');
-        const resolved = await yt.resolveURL(`https://www.youtube.com/@${cleanHandle}`);
-        if (resolved?.payload?.browseId) {
-          resolvedBrowseId = resolved.payload.browseId;
+    // 2A. Resolver por @handle o URL personalizada (/c/, /user/)
+    if (!resolvedBrowseId && (identifier.type === 'handle' || identifier.type === 'customUrl')) {
+      const cleanVal = identifier.value.replace(/^@+/, '');
+      const candidateUrls =
+        identifier.type === 'customUrl' && identifier.pathHint
+          ? [`https://www.youtube.com/${identifier.pathHint}/${cleanVal}`, `https://www.youtube.com/@${cleanVal}`]
+          : [`https://www.youtube.com/@${cleanVal}`];
+
+      for (const targetUrl of candidateUrls) {
+        try {
+          const resolved = await yt.resolveURL(targetUrl);
+          if (resolved?.payload?.browseId && String(resolved.payload.browseId).startsWith('UC')) {
+            resolvedBrowseId = resolved.payload.browseId;
+            break;
+          }
+        } catch {
+          // Intentar siguiente formato o HTML canonical
         }
-      } catch {
-        // Intentar vía búsqueda de canal más abajo
+      }
+
+      if (!resolvedBrowseId) {
+        const htmlPath =
+          identifier.type === 'customUrl' && identifier.pathHint
+            ? `${identifier.pathHint}/${cleanVal}`
+            : `@${cleanVal}`;
+        resolvedBrowseId = await resolveChannelIdFromHtmlPage(htmlPath);
       }
     }
 
+    // 2B. Búsqueda por nombre de canal (o fallback si el handle no se pudo resolver directamente)
     if (!resolvedBrowseId) {
-      const searchRes: any = await yt.search(input.trim(), { type: 'channel' });
+      const cleanQuery =
+        identifier.type === 'handle'
+          ? `@${identifier.value.replace(/^@+/, '')}`
+          : identifier.value;
+      const searchRes: any = await yt.search(cleanQuery, { type: 'channel' });
       const candidates = [
         ...(searchRes?.channels || []),
         ...(searchRes?.results || []),
       ];
+
+      const normTarget = normalizeTextForMatch(identifier.value);
+      let bestId = '';
+      let bestScore = -1;
+
       for (const c of candidates) {
         const cid = c?.id || c?.author?.id || c?.endpoint?.payload?.browseId;
-        if (cid && typeof cid === 'string' && cid.startsWith('UC')) {
-          resolvedBrowseId = cid;
-          break;
+        if (!cid || typeof cid !== 'string' || !cid.startsWith('UC')) continue;
+
+        const cName = normalizeTextForMatch(c?.author?.name || c?.title?.text || '');
+        const cUrl = normalizeTextForMatch(c?.author?.url || c?.endpoint?.metadata?.url || '');
+        const cHandle = cUrl.includes('@') ? cUrl.split('@')[1].split(/[/?#]/)[0] : '';
+
+        let score = 1;
+        if (cHandle && cHandle === normTarget) score = 100;
+        else if (cName && cName === normTarget) score = 90;
+        else if (cHandle && cHandle.includes(normTarget)) score = 50;
+        else if (cName && cName.includes(normTarget)) score = 30;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestId = cid;
         }
+      }
+
+      if (bestId) {
+        resolvedBrowseId = bestId;
       }
     }
 
@@ -620,7 +766,6 @@ export async function GET(req: NextRequest) {
         handle = `@${meta.vanity_channel_url.split('@')[1].split(/[/?#]/)[0]}`;
       }
 
-      // Extraer handle, suscriptores y conteo de videos de PageHeaderView o C4TabbedHeader
       let subscriberText = '';
       let videoCountText = '';
 
@@ -665,44 +810,63 @@ export async function GET(req: NextRequest) {
         header?.banner?.[0]?.url ||
         '';
 
-      // Obtener videos reales de la pestaña Videos (con 1 página adicional si existe)
       const nowMs = Date.now();
       const videoMap = new Map<string, ChannelVideoItem>();
+      const startedAt = Date.now();
 
+      const ingestFeed = (feed: any, forceShort = false) => {
+        const list = feed?.videos || feed?.contents || [];
+        for (const node of list) {
+          const norm = normalizeInnertubeChannelVideo(node, title, channelId, nowMs, forceShort);
+          if (norm && !videoMap.has(norm.id)) {
+            videoMap.set(norm.id, norm);
+          }
+        }
+      };
+
+      // 2C. Cargar múltiples páginas de Videos reales del canal (hasta ~150 videos o 6s)
       try {
         let vidsFeed: any = await ch.getVideos();
-        const ingestBatch = (feed: any) => {
-          const list = feed?.videos || [];
-          for (const node of list) {
-            const norm = normalizeInnertubeChannelVideo(node, title, channelId, nowMs);
-            if (norm && !videoMap.has(norm.id)) {
-              videoMap.set(norm.id, norm);
-            }
-          }
-        };
+        ingestFeed(vidsFeed, false);
 
-        ingestBatch(vidsFeed);
-
-        if (vidsFeed?.has_continuation && videoMap.size < 45) {
+        let page = 1;
+        while (
+          vidsFeed?.has_continuation &&
+          videoMap.size < 150 &&
+          page < 5 &&
+          Date.now() - startedAt < 5500
+        ) {
           try {
             vidsFeed = await vidsFeed.getContinuation();
-            ingestBatch(vidsFeed);
+            const before = videoMap.size;
+            ingestFeed(vidsFeed, false);
+            if (videoMap.size === before) break;
+            page++;
           } catch {
-            // Continuar con la primera tanda
+            break;
           }
         }
       } catch {
-        // Si el canal no tiene pestaña Videos, intentar Shorts
+        // El canal puede no tener pestaña Videos (p. ej. solo Shorts o Directos)
+      }
+
+      // 2D. Complementar con Shorts si tiene pocos videos largos o ninguno
+      if (videoMap.size < 30 && Date.now() - startedAt < 6500) {
         try {
           const shortsFeed: any = await ch.getShorts();
-          for (const node of shortsFeed?.videos || []) {
-            const norm = normalizeInnertubeChannelVideo(node, title, channelId, nowMs);
-            if (norm && !videoMap.has(norm.id)) {
-              videoMap.set(norm.id, norm);
-            }
-          }
+          ingestFeed(shortsFeed, true);
         } catch {
-          // Canal sin videos o inaccesible
+          // Canal sin pestaña Shorts
+        }
+      }
+
+      // 2E. Complementar con Directos si aún no hay videos encontrados
+      if (videoMap.size === 0 && Date.now() - startedAt < 7000) {
+        try {
+          const streamsFeed: any = await ch.getLiveStreams();
+          ingestFeed(streamsFeed, false);
+        } catch {
+          // Canal sin pestaña En Vivo
         }
       }
 
@@ -719,7 +883,7 @@ export async function GET(req: NextRequest) {
         bannerUrl,
         subscriberCount: subscriberText || 'Suscriptores no disponibles',
         subscriberCountNumber: parseViewsToNumber(subscriberText),
-        videoCount: videoCountText || `${videos.length} videos`,
+        videoCount: videoCountText || `${videos.length} ${videos.length === 1 ? 'video' : 'videos'}`,
         videoCountNumber: parseViewsToNumber(videoCountText) || videos.length,
         videos,
       };

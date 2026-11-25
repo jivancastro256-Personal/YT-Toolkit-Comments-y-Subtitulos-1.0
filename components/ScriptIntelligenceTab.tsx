@@ -20,7 +20,7 @@ import {
 } from '@/lib/types';
 import { formatDateSafe } from '@/lib/youtube';
 import { readApiJson } from '@/lib/safe-fetch-json';
-import { syncPromptLibraryWithIndexedDB } from '@/lib/prompt-library';
+import { syncPromptLibraryWithSupabase } from '@/lib/prompt-library';
 import { Phase1StructuresView } from './script-intelligence/Phase1StructuresView';
 import { Phase2FormatterView } from './script-intelligence/Phase2FormatterView';
 import { Phase3CreatorView } from './script-intelligence/Phase3CreatorView';
@@ -60,7 +60,7 @@ export function ScriptIntelligenceTab() {
           );
           if (isMounted) {
             setConfig(data);
-            void syncPromptLibraryWithIndexedDB(data);
+            void syncPromptLibraryWithSupabase(data);
           }
         }
         if (isMounted) {

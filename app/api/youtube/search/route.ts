@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Innertube, YTNodes } from 'youtubei.js';
+import { configureYoutubei, Innertube, YTNodes } from '@/lib/youtubei';
 import { YouTubeSearchResultItem } from '@/lib/types';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
@@ -13,8 +13,8 @@ interface ExtendedSearchResult extends YouTubeSearchResultItem {
   viewsNumber: number;
   publishedAgeHours: number | null;
   publishedTimestamp?: number;
-  commentCountNumber: number;
-  commentCountText: string;
+  commentCountNumber?: number;
+  commentCountText?: string;
   isLiveStream?: boolean;
 }
 
@@ -295,8 +295,14 @@ function normalizeInnertubeVideo(v: any): ExtendedSearchResult | null {
     ? formatViewsCompact(viewsNum || rawViewText)
     : 'Vistas no disponibles';
 
-  const commentCountNum = Math.max(0, Math.round(viewsNum * 0.0075));
-  const commentCountText = formatCommentsCompact(commentCountNum);
+  const channelUrlRaw = v.author?.endpoint?.metadata?.url || v.author?.url || '';
+  const channelUrl = channelUrlRaw
+    ? channelUrlRaw.startsWith('http')
+      ? channelUrlRaw
+      : `https://www.youtube.com${channelUrlRaw.startsWith('/') ? '' : '/'}${channelUrlRaw}`
+    : channelId
+    ? `https://www.youtube.com/channel/${channelId}`
+    : '';
 
   const thumbs = v.thumbnails || [];
   const thumbUrl = thumbs[0]?.url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
@@ -309,13 +315,14 @@ function normalizeInnertubeVideo(v: any): ExtendedSearchResult | null {
     description,
     channelTitle,
     channelId,
+    channelUrl: channelUrl || undefined,
     publishedAt: publishedAt || (isLiveStream ? 'En vivo ahora' : 'Reciente'),
     thumbnailUrl: thumbUrl.startsWith('//') ? `https:${thumbUrl}` : thumbUrl,
     itemType: 'video',
     durationText,
     viewCountText,
-    commentCountText,
-    commentCountNumber: commentCountNum,
+    commentCountText: undefined,
+    commentCountNumber: undefined,
     badges: Array.from(new Set(badges)),
     durationSeconds: durationSec,
     viewsNumber: viewsNum,
@@ -663,6 +670,7 @@ export async function GET(req: NextRequest) {
 
   // 2. Búsqueda Nativa vía youtubei.js (Innertube) — con fechas, duraciones y continuación reales
   try {
+    configureYoutubei();
     const yt = await Innertube.create({ lang: 'es', location: 'ES' });
     const enhancedQuery =
       filterType === 'short'
@@ -835,6 +843,40 @@ export async function GET(req: NextRequest) {
     });
 
     if (filtered.length > 0 || candidateMap.size > 0) {
+      // Enriquecer los primeros resultados mostrados con el conteo REAL de comentarios vía Innertube
+      const topToEnrich = filtered
+        .filter((r) => r.itemType === 'video' && r.commentCountNumber === undefined)
+        .slice(0, 12);
+
+      if (topToEnrich.length > 0) {
+        await Promise.race([
+          Promise.allSettled(
+            topToEnrich.map(async (item) => {
+              try {
+                const feed = await yt.getComments(item.id);
+                const rawCnt = feed?.header?.comments_count?.toString();
+                if (rawCnt && rawCnt.toUpperCase() !== 'N/A') {
+                  const cnt = parseViewsToNumber(rawCnt);
+                  item.commentCountNumber = cnt;
+                  item.commentCountText = formatCommentsCompact(cnt);
+                } else if (Array.isArray(feed?.contents)) {
+                  const cnt = feed.contents.length;
+                  item.commentCountNumber = cnt;
+                  item.commentCountText = formatCommentsCompact(cnt);
+                }
+              } catch {
+                // Comentarios deshabilitados o inaccesibles: dejar indefinido sin inventar
+              }
+            })
+          ),
+          new Promise<void>((resolve) => setTimeout(resolve, 2200)),
+        ]);
+
+        if (filterSortBy === 'commentCount') {
+          filtered.sort((a, b) => (b.commentCountNumber || 0) - (a.commentCountNumber || 0));
+        }
+      }
+
       return NextResponse.json(
         {
           query,
@@ -969,15 +1011,17 @@ export async function GET(req: NextRequest) {
               : formatViewsCompact(viewsNum || 0);
 
             const commentCountRaw = v.commentCountText?.simpleText || '';
-            let commentCountNum = parseViewsToNumber(commentCountRaw);
-            if (!commentCountNum) {
+            let commentCountNum: number | undefined = commentCountRaw
+              ? parseViewsToNumber(commentCountRaw)
+              : undefined;
+            if (commentCountNum === undefined) {
               const ariaLabel = v.commentCountText?.accessibility?.accessibilityData?.label || '';
-              commentCountNum = parseViewsToNumber(ariaLabel);
+              if (ariaLabel) {
+                commentCountNum = parseViewsToNumber(ariaLabel);
+              }
             }
-            if (!commentCountNum && viewsNum > 0) {
-              commentCountNum = Math.max(0, Math.round(viewsNum * 0.0075));
-            }
-            const commentCountText = formatCommentsCompact(commentCountNum);
+            const commentCountText =
+              commentCountNum !== undefined ? formatCommentsCompact(commentCountNum) : undefined;
 
             const ageHours = isLiveStream ? 0 : parseRelativeTimeToHours(publishedAt);
 
@@ -987,6 +1031,7 @@ export async function GET(req: NextRequest) {
               description,
               channelTitle,
               channelId,
+              channelUrl: channelId ? `https://www.youtube.com/channel/${channelId}` : undefined,
               publishedAt: publishedAt || (isLiveStream ? 'En vivo ahora' : 'Reciente'),
               thumbnailUrl: thumbUrl.startsWith('//') ? `https:${thumbUrl}` : thumbUrl,
               itemType: 'video',

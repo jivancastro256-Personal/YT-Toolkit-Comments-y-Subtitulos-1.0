@@ -296,7 +296,7 @@ export function Sidebar({
               <span>Almacenamiento:</span>
             </span>
             <span className="font-semibold text-[#121111] dark:text-slate-300">
-              {storageUsageFormatted || 'IndexedDB'}
+              {storageUsageFormatted || 'Supabase'}
             </span>
           </div>
         )}

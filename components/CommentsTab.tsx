@@ -41,7 +41,12 @@ import { getContentRepository } from '@/lib/repository';
 import { PauDetectorModal } from './PauDetectorModal';
 import { PauContinuousView } from './PauContinuousView';
 import { AVAILABLE_GEMINI_MODELS, AvailableGeminiModelId } from '@/lib/pau-prompt';
-import { getStoredPrompts, getActivePauPromptId } from '@/lib/prompt-library';
+import {
+  INITIAL_DEFAULT_PROMPTS,
+  StoredPrompt,
+  fetchActivePauPromptIdFromSupabase,
+  syncPromptLibraryWithSupabase,
+} from '@/lib/prompt-library';
 
 interface CommentsTabProps {
   metadata: YouTubeVideoMetadata;
@@ -72,18 +77,13 @@ export function CommentsTab({
 
   // Estados para el Detector de Problemas Urgentes PAU (IA)
   const [pauLimit, setPauLimit] = useState<PauCommentsLimit>(200);
-  const [selectedPromptId, setSelectedPromptId] = useState<string>(() => {
-    return getActivePauPromptId();
-  });
-  const [selectedGeminiModel, setSelectedGeminiModel] = useState<AvailableGeminiModelId>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('pau_preferred_model') as AvailableGeminiModelId;
-      if (stored && AVAILABLE_GEMINI_MODELS.some((m) => m.id === stored)) {
-        return stored;
-      }
-    }
-    return 'gemini-4-hydrogen';
-  });
+  const [pauPrompts, setPauPrompts] = useState<StoredPrompt[]>(() =>
+    INITIAL_DEFAULT_PROMPTS.filter((p) => p.group === 'Análisis PAU')
+  );
+  const [activePauPromptId, setActivePauPromptId] = useState<string>('prompt-pau-v2');
+  const [selectedPromptId, setSelectedPromptId] = useState<string>('prompt-pau-v2');
+  const [isLoadingPauPrompts, setIsLoadingPauPrompts] = useState<boolean>(true);
+  const [selectedGeminiModel, setSelectedGeminiModel] = useState<AvailableGeminiModelId>('gemini-4-hydrogen');
   const [isAnalyzingPau, setIsAnalyzingPau] = useState(false);
   const [pauError, setPauError] = useState<string | null>(null);
 
@@ -101,41 +101,47 @@ export function CommentsTab({
 
   const handleSelectModel = (modelId: AvailableGeminiModelId) => {
     setSelectedGeminiModel(modelId);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('pau_preferred_model', modelId);
-    }
+    void getContentRepository().setSetting('pau_preferred_model', modelId);
   };
-  const [pauResult, setPauResult] = useState<PauAnalysisResult | null>(() => {
-    if (metadata.videoId && typeof window !== 'undefined') {
-      const stored = localStorage.getItem(`pau_analysis_${metadata.videoId}`);
-      if (stored) {
-        try {
-          return JSON.parse(stored);
-        } catch {
-          // ignore
-        }
-      }
-    }
-    return null;
-  });
+  const [pauResult, setPauResult] = useState<PauAnalysisResult | null>(null);
   const [isPauModalOpen, setIsPauModalOpen] = useState(false);
 
-  // Sincronizar análisis si cambia el video actual
-  const [prevVideoIdForPau, setPrevVideoIdForPau] = useState(metadata.videoId);
-  if (metadata.videoId !== prevVideoIdForPau) {
-    setPrevVideoIdForPau(metadata.videoId);
-    let loaded: PauAnalysisResult | null = null;
-    if (metadata.videoId && typeof window !== 'undefined') {
-      const stored = localStorage.getItem(`pau_analysis_${metadata.videoId}`);
-      if (stored) {
-        try {
-          loaded = JSON.parse(stored);
-        } catch {}
+  // Sincronizar modelo preferido, prompt activo y último análisis PAU desde Supabase
+  useEffect(() => {
+    let mounted = true;
+    const repo = getContentRepository();
+    void (async () => {
+      try {
+        const [storedModel, pauState, syncedPrompts, activeId] = await Promise.all([
+          repo.getSetting<AvailableGeminiModelId>('pau_preferred_model'),
+          metadata.videoId ? repo.getPauVideoState(metadata.videoId) : Promise.resolve(null),
+          syncPromptLibraryWithSupabase(),
+          fetchActivePauPromptIdFromSupabase(),
+        ]);
+        if (!mounted) return;
+        const filteredPau = syncedPrompts.filter((p) => p.group === 'Análisis PAU');
+        setPauPrompts(
+          filteredPau.length > 0
+            ? filteredPau
+            : INITIAL_DEFAULT_PROMPTS.filter((p) => p.group === 'Análisis PAU')
+        );
+        setActivePauPromptId(activeId);
+        setSelectedPromptId(activeId);
+        if (storedModel && AVAILABLE_GEMINI_MODELS.some((m) => m.id === storedModel)) {
+          setSelectedGeminiModel(storedModel);
+        }
+        setPauResult(pauState?.latestAnalysis ?? null);
+        setIsViewingPauResults(false);
+      } catch {
+        // Silencioso
+      } finally {
+        if (mounted) setIsLoadingPauPrompts(false);
       }
-    }
-    setPauResult(loaded);
-    setIsViewingPauResults(false);
-  }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [metadata.videoId]);
 
   // Comprobar análisis previo y abrir modal de confirmación
   const handleRequestPauAnalysis = async () => {
@@ -357,18 +363,20 @@ export function CommentsTab({
     setPauError(null);
 
     try {
-      const libraryPrompts = getStoredPrompts();
+      const repo = getContentRepository();
+      const [libraryPrompts, storedPrompt, activeId] = await Promise.all([
+        syncPromptLibraryWithSupabase(),
+        repo.getSetting<string>('pau_detector_prompt'),
+        fetchActivePauPromptIdFromSupabase(),
+      ]);
       const currentPrompt =
         libraryPrompts.find((p) => p.id === selectedPromptId) ||
         libraryPrompts.find((p) => p.id === 'prompt-pau-v2') ||
         libraryPrompts[0];
 
       let customPrompt: string | undefined = currentPrompt?.promptText;
-      if (typeof window !== 'undefined') {
-        const storedPrompt = localStorage.getItem('pau_detector_prompt');
-        if (storedPrompt && storedPrompt.trim().length > 50 && selectedPromptId === getActivePauPromptId()) {
-          customPrompt = storedPrompt;
-        }
+      if (storedPrompt && storedPrompt.trim().length > 50 && selectedPromptId === activeId) {
+        customPrompt = storedPrompt;
       }
 
       const payload = {
@@ -397,11 +405,11 @@ export function CommentsTab({
       }
 
       setPauResult(data.data);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(`pau_analysis_${metadata.videoId}`, JSON.stringify(data.data));
+      if (metadata.videoId) {
+        await repo.savePauVideoState(metadata.videoId, { latestAnalysis: data.data });
       }
 
-      // Guardar el registro en IndexedDB (Salidas prompt)
+      // Guardar el registro en Supabase (Salidas prompt)
       try {
         const record: PromptExecutionRecord = {
           id: `output-${Date.now()}`,
@@ -418,7 +426,7 @@ export function CommentsTab({
           result: data.data,
           createdAt: Date.now(),
         };
-        await getContentRepository().savePromptOutput(record);
+        await repo.savePromptOutput(record);
       } catch (saveErr) {
         console.warn('Error saving prompt output in comments tab:', saveErr);
       }
@@ -616,16 +624,14 @@ export function CommentsTab({
                 <select
                   value={selectedPromptId}
                   onChange={(e) => setSelectedPromptId(e.target.value)}
-                  disabled={isAnalyzingPau}
+                  disabled={isAnalyzingPau || isLoadingPauPrompts}
                   className="bg-transparent text-xs font-semibold text-[#121111] dark:text-white focus:outline-none cursor-pointer pr-1"
                 >
-                  {getStoredPrompts()
-                    .filter((p) => p.group === 'Análisis PAU')
-                    .map((p) => (
-                      <option key={p.id} value={p.id} className="dark:bg-slate-900 dark:text-white">
-                        {p.title} ({p.version || 'v2.0'}) {p.id === getActivePauPromptId() ? '★' : ''}
-                      </option>
-                    ))}
+                  {pauPrompts.map((p) => (
+                    <option key={p.id} value={p.id} className="dark:bg-slate-900 dark:text-white">
+                      {p.title} ({p.version || 'v2.0'}) {p.id === activePauPromptId ? '★' : ''}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -1014,9 +1020,9 @@ export function CommentsTab({
                   <div className="flex items-center justify-between text-[#5B5B66] dark:text-slate-400">
                     <span>Prompt y Versión:</span>
                     <strong className="text-[#121111] dark:text-white font-mono text-xs">
-                      {getStoredPrompts().find((p) => p.id === selectedPromptId)?.title || 'Detector PAU'}{' '}
+                      {pauPrompts.find((p) => p.id === selectedPromptId)?.title || 'Detector PAU'}{' '}
                       <span className="text-[#2848F0] dark:text-blue-400 font-bold">
-                        ({getStoredPrompts().find((p) => p.id === selectedPromptId)?.version || 'v2.0'})
+                        ({pauPrompts.find((p) => p.id === selectedPromptId)?.version || 'v2.0'})
                       </span>
                     </strong>
                   </div>

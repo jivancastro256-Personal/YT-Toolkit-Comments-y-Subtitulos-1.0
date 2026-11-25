@@ -36,6 +36,7 @@ import {
   ScriptIntelligencePublicConfig,
 } from '@/lib/types';
 import { getContentRepository } from '@/lib/repository';
+import { refreshSupabaseSettingsCache } from '@/lib/useSupabaseSettings';
 import { APP_ERROR_EVENT } from '@/lib/error-logger';
 import { readApiJson } from '@/lib/safe-fetch-json';
 import { SUPABASE_SCHEMA_SQL } from '@/lib/supabase-schema';
@@ -172,12 +173,8 @@ export function SettingsDashboardView({
   const [customApiKey, setCustomApiKey] = useState('');
   const [customActivateNow, setCustomActivateNow] = useState(true);
 
-  // Estado de Respaldo & Limpieza
-  const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const raw = localStorage.getItem(LAST_BACKUP_STORAGE_KEY);
-    return raw ? Number(raw) : null;
-  });
+  // Estado de Respaldo & Limpieza (persistido en Supabase app_settings)
+  const [lastBackupAt, setLastBackupAt] = useState<number | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [backupFeedback, setBackupFeedback] = useState<{
@@ -268,8 +265,19 @@ export function SettingsDashboardView({
 
     void (async () => {
       try {
-        const list = await repository.getAllAppErrors();
-        if (active) setErrorLogs(list);
+        const [list, storedBackupAt] = await Promise.all([
+          repository.getAllAppErrors(),
+          repository.getSetting<number | string>(LAST_BACKUP_STORAGE_KEY),
+        ]);
+        if (active) {
+          setErrorLogs(list);
+          if (storedBackupAt) {
+            const parsedTs = Number(storedBackupAt);
+            if (Number.isFinite(parsedTs) && parsedTs > 0) {
+              setLastBackupAt(parsedTs);
+            }
+          }
+        }
       } catch {
         // Silencioso
       }
@@ -490,21 +498,24 @@ export function SettingsDashboardView({
     setIsExporting(true);
     setBackupFeedback(null);
     try {
-      const tables = await repository.exportFullBackupData();
+      const [tables, allSettings] = await Promise.all([
+        repository.exportFullBackupData(),
+        repository.getAllSettings(),
+      ]);
       const now = Date.now();
 
-      const localSettings: Record<string, string | null> = {
-        yt_theme: localStorage.getItem('yt_theme'),
-        yt_auto_analyze: localStorage.getItem('yt_auto_analyze'),
-        yt_sidebar_collapsed: localStorage.getItem('yt_sidebar_collapsed'),
-        pau_detector_prompt: localStorage.getItem('pau_detector_prompt'),
-        active_pau_prompt_id: localStorage.getItem('active_pau_prompt_id'),
-        yt_prompts_library: localStorage.getItem('yt_prompts_library'),
+      const localSettings: Record<string, unknown> = {
+        yt_theme: allSettings.yt_theme ?? null,
+        yt_auto_analyze: allSettings.yt_auto_analyze ?? null,
+        yt_sidebar_collapsed: allSettings.yt_sidebar_collapsed ?? null,
+        pau_detector_prompt: allSettings.pau_detector_prompt ?? null,
+        active_pau_prompt_id: allSettings.active_pau_prompt_id ?? null,
+        pau_preferred_model: allSettings.pau_preferred_model ?? null,
       };
 
       const backupPayload = {
         format: 'youtube-content-toolkit-backup',
-        version: 2,
+        version: 3,
         exportedAt: now,
         exportedAtIso: new Date(now).toISOString(),
         tables,
@@ -537,11 +548,11 @@ export function SettingsDashboardView({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      localStorage.setItem(LAST_BACKUP_STORAGE_KEY, String(now));
+      await repository.setSetting(LAST_BACKUP_STORAGE_KEY, now);
       setLastBackupAt(now);
       setBackupFeedback({
         type: 'ok',
-        text: `Respaldo JSON exportado con éxito (${totalRows.toLocaleString()} registros de IndexedDB).`,
+        text: `Respaldo JSON exportado con éxito (${totalRows.toLocaleString()} registros de Supabase).`,
       });
     } catch (err: unknown) {
       setBackupFeedback({
@@ -566,7 +577,7 @@ export function SettingsDashboardView({
       const parsed = JSON.parse(rawText) as {
         format?: string;
         tables?: Record<string, unknown[]>;
-        localSettings?: Record<string, string | null>;
+        localSettings?: Record<string, unknown>;
         serverPreferences?: {
           activeProvider?: ScriptAiProvider;
           activeCustomProviderId?: string | null;
@@ -588,12 +599,17 @@ export function SettingsDashboardView({
       const totalImported = Object.values(importedCounts).reduce((sum, n) => sum + n, 0);
 
       if (parsed.localSettings && typeof parsed.localSettings === 'object') {
+        const settingsToRestore: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(parsed.localSettings)) {
-          if (typeof v === 'string') {
-            localStorage.setItem(k, v);
-            if (k === 'yt_theme') onChangeTheme(v);
-            if (k === 'yt_auto_analyze') onToggleAutoAnalyze(v === 'true');
+          if (v !== null && v !== undefined && k !== 'yt_prompts_library') {
+            settingsToRestore[k] = v;
+            if (k === 'yt_theme' && typeof v === 'string') onChangeTheme(v);
+            if (k === 'yt_auto_analyze') onToggleAutoAnalyze(v === true || v === 'true');
           }
+        }
+        if (Object.keys(settingsToRestore).length > 0) {
+          await repository.setSettingsBulk(settingsToRestore);
+          await refreshSupabaseSettingsCache();
         }
       }
 
@@ -611,7 +627,7 @@ export function SettingsDashboardView({
 
       setBackupFeedback({
         type: 'ok',
-        text: `Respaldo importado correctamente (${totalImported.toLocaleString()} registros restaurados en IndexedDB).`,
+        text: `Respaldo importado correctamente (${totalImported.toLocaleString()} registros restaurados en Supabase).`,
       });
     } catch (err: unknown) {
       setBackupFeedback({
@@ -623,7 +639,7 @@ export function SettingsDashboardView({
     }
   };
 
-  // Zona de limpieza: eliminar todos los datos en IndexedDB
+  // Zona de limpieza: eliminar todos los datos en Supabase
   const handleConfirmClearAll = async () => {
     setIsClearingDb(true);
     setBackupFeedback(null);
@@ -633,12 +649,12 @@ export function SettingsDashboardView({
       await loadErrorLogs();
       setBackupFeedback({
         type: 'ok',
-        text: 'Se eliminaron todos los registros guardados en IndexedDB.',
+        text: 'Se eliminaron todos los registros guardados en Supabase.',
       });
     } catch (err: unknown) {
       setBackupFeedback({
         type: 'err',
-        text: (err as Error).message || 'No se pudieron limpiar los datos locales.',
+        text: (err as Error).message || 'No se pudieron limpiar los datos de Supabase.',
       });
     } finally {
       setIsClearingDb(false);
@@ -1311,7 +1327,7 @@ export function SettingsDashboardView({
 
             <div className="p-6 space-y-4">
               <p className="text-xs sm:text-sm text-[#5B5B66] dark:text-slate-400 leading-relaxed max-w-2xl">
-                Descarga una copia completa en JSON con todos tus videos, transcripciones, borradores IA, favoritos, listas de reproducción, prompts, estructuras de guiones y configuración guardados en IndexedDB.
+                Descarga una copia completa en JSON con todos tus videos, transcripciones, borradores IA, favoritos, listas de reproducción, prompts, estructuras de guiones y configuración guardados en Supabase.
               </p>
 
               <p className="text-xs text-[#5B5B66] dark:text-slate-400">
@@ -1372,7 +1388,7 @@ export function SettingsDashboardView({
             <div className="p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <p className="text-xs sm:text-sm text-[#5B5B66] dark:text-slate-400 leading-relaxed max-w-xl">
-                  Elimina todos los componentes, videos, transcripciones, listas, prompts, estructuras, guiones y registros guardados en IndexedDB.
+                  Elimina todos los componentes, videos, transcripciones, listas, prompts, estructuras, guiones y registros guardados en Supabase.
                 </p>
 
                 {!confirmClearOpen && (
@@ -1392,9 +1408,9 @@ export function SettingsDashboardView({
                   <div className="flex items-start gap-2.5">
                     <AlertTriangle className="h-4 w-4 text-[#C63B2F] dark:text-rose-400 shrink-0 mt-0.5" />
                     <div className="text-xs text-rose-900 dark:text-rose-200">
-                      <p className="font-bold">¿Confirmas el borrado definitivo de IndexedDB?</p>
+                      <p className="font-bold">¿Confirmas el borrado definitivo en Supabase?</p>
                       <p className="mt-0.5 opacity-90">
-                        Esta acción eliminará toda la información local del software. Si deseas conservar una copia, exporta primero un respaldo JSON.
+                        Esta acción eliminará toda la información almacenada en tus tablas de Supabase. Si deseas conservar una copia, exporta primero un respaldo JSON.
                       </p>
                     </div>
                   </div>
@@ -1555,7 +1571,7 @@ export function SettingsDashboardView({
                   <span>Registro de errores del software</span>
                 </h2>
                 <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-0.5">
-                  Cada fallo de API, análisis o ejecución JS se registra automáticamente en IndexedDB con su número secuencial, código y origen.
+                  Cada fallo de API, análisis o ejecución JS se registra automáticamente en Supabase con su número secuencial, código y origen.
                 </p>
               </div>
 
@@ -1696,10 +1712,10 @@ export function SettingsDashboardView({
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-2 dark:border-emerald-900/40 dark:bg-emerald-950/20">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 font-heading">
               <Shield className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Esquema SQL actualizado para Supabase (11 tablas + RLS)</span>
+              <span>Esquema SQL completo de Supabase (14 tablas + Relaciones FK)</span>
             </div>
             <p className="text-xs text-emerald-900/80 dark:text-slate-300 leading-relaxed">
-              Incluye todas las tablas del sistema actualizadas: <code className="font-mono font-semibold">videos</code>, <code className="font-mono font-semibold">transcripts</code>, <code className="font-mono font-semibold">generated_content</code>, <code className="font-mono font-semibold">favorite_channels</code>, <code className="font-mono font-semibold">playlists</code>, <code className="font-mono font-semibold">prompt_library</code>, <code className="font-mono font-semibold">prompt_outputs</code>, <code className="font-mono font-semibold">script_structures</code>, <code className="font-mono font-semibold">script_workspace_docs</code> y <code className="font-mono font-semibold">error_logs</code> con políticas de seguridad RLS.
+              Incluye todas las tablas migradas desde IndexedDB y localStorage: <code className="font-mono font-semibold">videos</code>, <code className="font-mono font-semibold">transcripts</code>, <code className="font-mono font-semibold">comments</code>, <code className="font-mono font-semibold">generated_content</code>, <code className="font-mono font-semibold">operations</code>, <code className="font-mono font-semibold">favorite_channels</code>, <code className="font-mono font-semibold">playlists</code>, <code className="font-mono font-semibold">prompt_library</code>, <code className="font-mono font-semibold">prompt_outputs</code>, <code className="font-mono font-semibold">script_structures</code>, <code className="font-mono font-semibold">script_workspace_docs</code>, <code className="font-mono font-semibold">error_logs</code>, <code className="font-mono font-semibold">app_settings</code> y <code className="font-mono font-semibold">pau_video_states</code>.
             </p>
           </div>
 

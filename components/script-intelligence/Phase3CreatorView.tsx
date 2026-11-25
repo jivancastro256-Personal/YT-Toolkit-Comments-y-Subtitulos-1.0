@@ -299,7 +299,7 @@ export function Phase3CreatorView({
     }
   };
 
-  const persistResultToIndexedDb = async (nextRes: Phase3ResultState) => {
+  const persistResultToSupabase = async (nextRes: Phase3ResultState) => {
     const doc: ScriptWorkspaceDoc = {
       id: nextRes.id,
       phase: 'phase3',
@@ -398,11 +398,11 @@ export function Phase3CreatorView({
       setResult(nextRes);
       setActiveTab('editor');
       setShowInputPanel(false);
-      await persistResultToIndexedDb(nextRes);
+      await persistResultToSupabase(nextRes);
       setFeedbackMsg(
         nextRes.polishApplied
           ? 'Pipeline completado: Prompt 3 (Replicación) → Prompt 3.1 (Pulido hablado) ejecutados. Reemplaza las marcas pendientes en el editor.'
-          : 'Guion base generado con Prompt 3 y guardado en tu historial local.'
+          : 'Guion base generado con Prompt 3 y guardado en Supabase.'
       );
     } catch (err: unknown) {
       setErrorMsg((err as Error).message || 'Error al crear el guion en Fase 3');
@@ -459,7 +459,7 @@ export function Phase3CreatorView({
 
       setResult(updated);
       setActiveTab('editor');
-      await persistResultToIndexedDb(updated);
+      await persistResultToSupabase(updated);
       setFeedbackMsg('Pulido con Prompt 3.1 aplicado conservando las marcas de personalización.');
     } catch (err: unknown) {
       setErrorMsg((err as Error).message || 'Error al pulir con Prompt 3.1');
@@ -475,7 +475,7 @@ export function Phase3CreatorView({
       ? { ...result, polishedScript: nextScript, updatedAt: now }
       : { ...result, draftScript: nextScript, updatedAt: now };
     setResult(updated);
-    void persistResultToIndexedDb(updated);
+    void persistResultToSupabase(updated);
   };
 
   const handleCopyPlainText = async () => {
@@ -571,12 +571,12 @@ export function Phase3CreatorView({
         </div>
       </div>
 
-      {/* Historial de guiones creados en IndexedDB */}
+      {/* Historial de guiones creados en Supabase */}
       {showHistoryDrawer && (
         <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400">
-              Guiones creados guardados localmente (IndexedDB)
+              Guiones creados guardados en Supabase
             </h3>
             <button
               type="button"
@@ -1163,7 +1163,7 @@ export function Phase3CreatorView({
                   const nextTitle = e.target.value;
                   const updated = { ...result, title: nextTitle, updatedAt: Date.now() };
                   setResult(updated);
-                  void persistResultToIndexedDb(updated);
+                  void persistResultToSupabase(updated);
                 }}
                 className="w-full bg-transparent text-base font-bold text-[#121111] dark:text-white font-heading focus:outline-none border-b border-transparent focus:border-[#2848F0] dark:focus:border-rose-500"
               />
@@ -1315,8 +1315,8 @@ export function Phase3CreatorView({
                 scriptText={activeFinalScriptText}
                 onChangeScript={handleUpdateFinalScript}
                 onCommitManualEdit={async () => {
-                  await persistResultToIndexedDb(result);
-                  setFeedbackMsg('Cambios en el guion guardados localmente en IndexedDB.');
+                  await persistResultToSupabase(result);
+                  setFeedbackMsg('Cambios en el guion guardados en Supabase.');
                 }}
               />
             )}

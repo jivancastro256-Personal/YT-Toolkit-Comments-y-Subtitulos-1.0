@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { X, Key, Database, Copy, Check, Shield, Palette, Sparkles, RotateCcw, AlertCircle } from 'lucide-react';
 import { SUPABASE_SCHEMA_SQL } from '@/lib/supabase-schema';
 import { DEFAULT_PAU_DETECTOR_PROMPT } from '@/lib/pau-prompt';
+import { getContentRepository } from '@/lib/repository';
+import { persistPromptInAllStores, syncPromptLibraryWithSupabase } from '@/lib/prompt-library';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -28,63 +30,60 @@ export function SettingsModal({
   const [copiedSql, setCopiedSql] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<'preferences' | 'prompts' | 'supabase'>('preferences');
 
-  // Estado del Prompt PAU persistente en LocalStorage
-  const [pauPrompt, setPauPrompt] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('pau_detector_prompt');
-      if (stored && stored.trim().length > 50) {
-        return stored;
-      }
-    }
-    return DEFAULT_PAU_DETECTOR_PROMPT;
-  });
+  // Estado del Prompt PAU persistente en Supabase
+  const [pauPrompt, setPauPrompt] = useState<string>(DEFAULT_PAU_DETECTOR_PROMPT);
   const [savedPromptSuccess, setSavedPromptSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let mounted = true;
+    void (async () => {
+      const repo = getContentRepository();
+      const stored = await repo.getSetting<string>('pau_detector_prompt');
+      if (mounted && stored && stored.trim().length > 50) {
+        setPauPrompt(stored);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSavePrompt = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('pau_detector_prompt', pauPrompt);
-      try {
-        const raw = localStorage.getItem('yt_prompts_library');
-        if (raw) {
-          const list = JSON.parse(raw);
-          const idx = list.findIndex((p: { id: string }) => p.id === 'prompt-pau-default');
-          if (idx >= 0) {
-            list[idx].promptText = pauPrompt;
-            list[idx].updatedAt = Date.now();
-            localStorage.setItem('yt_prompts_library', JSON.stringify(list));
-          }
-        }
-      } catch {
-        // ignore
-      }
-      setSavedPromptSuccess(true);
-      setTimeout(() => setSavedPromptSuccess(false), 2500);
+  const handleSavePrompt = async () => {
+    const repo = getContentRepository();
+    await repo.setSetting('pau_detector_prompt', pauPrompt);
+    const list = await syncPromptLibraryWithSupabase();
+    const activeId = (await repo.getSetting<string>('active_pau_prompt_id')) || 'prompt-pau-v2';
+    const target = list.find((p) => p.id === activeId) || list.find((p) => p.id === 'prompt-pau-v2');
+    if (target) {
+      await persistPromptInAllStores({
+        ...target,
+        promptText: pauPrompt,
+        updatedAt: Date.now(),
+      });
     }
+    setSavedPromptSuccess(true);
+    setTimeout(() => setSavedPromptSuccess(false), 2500);
   };
 
-  const handleRestoreDefaultPrompt = () => {
+  const handleRestoreDefaultPrompt = async () => {
     setPauPrompt(DEFAULT_PAU_DETECTOR_PROMPT);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('pau_detector_prompt', DEFAULT_PAU_DETECTOR_PROMPT);
-      try {
-        const raw = localStorage.getItem('yt_prompts_library');
-        if (raw) {
-          const list = JSON.parse(raw);
-          const idx = list.findIndex((p: { id: string }) => p.id === 'prompt-pau-default');
-          if (idx >= 0) {
-            list[idx].promptText = DEFAULT_PAU_DETECTOR_PROMPT;
-            list[idx].updatedAt = Date.now();
-            localStorage.setItem('yt_prompts_library', JSON.stringify(list));
-          }
-        }
-      } catch {
-        // ignore
-      }
-      setSavedPromptSuccess(true);
-      setTimeout(() => setSavedPromptSuccess(false), 2500);
+    const repo = getContentRepository();
+    await repo.setSetting('pau_detector_prompt', DEFAULT_PAU_DETECTOR_PROMPT);
+    const list = await syncPromptLibraryWithSupabase();
+    const activeId = (await repo.getSetting<string>('active_pau_prompt_id')) || 'prompt-pau-v2';
+    const target = list.find((p) => p.id === activeId) || list.find((p) => p.id === 'prompt-pau-v2');
+    if (target) {
+      await persistPromptInAllStores({
+        ...target,
+        promptText: DEFAULT_PAU_DETECTOR_PROMPT,
+        updatedAt: Date.now(),
+      });
     }
+    setSavedPromptSuccess(true);
+    setTimeout(() => setSavedPromptSuccess(false), 2500);
   };
 
   const handleSavePreferences = (e: React.FormEvent) => {
@@ -204,7 +203,7 @@ export function SettingsModal({
                   className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs text-[#121111] font-mono placeholder-[#5B5B66]/60 focus:border-[#2848F0] focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:placeholder-slate-600 dark:focus:border-rose-500 shadow-2xs"
                 />
                 <p className="text-[11px] text-[#5B5B66] dark:text-slate-500">
-                  Esta clave se almacena exclusivamente en el LocalStorage de tu navegador.
+                  Esta clave se almacena de forma persistente en tu tabla app_settings de Supabase.
                 </p>
               </div>
 
@@ -306,7 +305,7 @@ export function SettingsModal({
                   <span>Capa de Acceso a Datos lista para Supabase</span>
                 </div>
                 <p className="text-xs text-emerald-900/80 dark:text-slate-300 leading-relaxed">
-                  Hemos aislado la lógica de datos con el patrón <code className="font-semibold text-emerald-800 dark:text-emerald-300">IContentRepository</code>. En cuanto crees tu proyecto en Supabase, copia este script SQL en el Editor SQL de tu panel para crear las tablas <code className="font-semibold text-emerald-800 dark:text-emerald-300">videos</code>, <code className="font-semibold text-emerald-800 dark:text-emerald-300">transcripts</code> y <code className="font-semibold text-emerald-800 dark:text-emerald-300">generated_content</code> con políticas RLS de seguridad activadas.
+                  Hemos conectado la lógica de datos mediante <code className="font-semibold text-emerald-800 dark:text-emerald-300">IContentRepository</code> hacia Supabase. Copia y ejecuta este script SQL en el Editor SQL de tu panel para crear las 14 tablas completas (incluyendo <code className="font-semibold text-emerald-800 dark:text-emerald-300">app_settings</code> y <code className="font-semibold text-emerald-800 dark:text-emerald-300">pau_video_states</code>) con sus llaves foráneas y RLS desactivado temporalmente para pruebas.
                 </p>
               </div>
 

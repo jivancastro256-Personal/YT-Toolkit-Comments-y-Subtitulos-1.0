@@ -52,7 +52,7 @@ export function ChannelDashboard({
 
   const repository = getContentRepository();
 
-  // Verificar si el canal ya está guardado en favoritos de IndexedDB
+  // Verificar si el canal ya está guardado en favoritos de Supabase
   useEffect(() => {
     let isMounted = true;
     void (async () => {
@@ -375,7 +375,7 @@ export function ChannelDashboard({
 
                   <div className="absolute bottom-2 right-2">
                     <span className="rounded-md bg-black/85 px-2 py-0.5 text-[11px] font-mono font-bold text-white backdrop-blur-xs">
-                      {video.durationText || '08:45'}
+                      {video.durationText || '0:00'}
                     </span>
                   </div>
                 </div>
@@ -394,7 +394,7 @@ export function ChannelDashboard({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-[#5B5B66] dark:text-slate-400">
                       <span className="flex items-center gap-1 font-semibold text-[#121111] dark:text-slate-200">
                         <Eye className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
-                        <span>{video.viewCountText || '50 K vistas'}</span>
+                        <span>{video.viewCountText || '0 vistas'}</span>
                       </span>
 
                       {video.publishedAt && (

@@ -150,7 +150,7 @@ export function FavoritesTab({
               {channels.map((ch) => (
                 <div
                   key={ch.channelId}
-                  onClick={() => onOpenChannel(ch.handle || ch.title)}
+                  onClick={() => onOpenChannel(ch.channelId || ch.handle || ch.title)}
                   className="group relative flex flex-col justify-between rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 cursor-pointer overflow-hidden"
                 >
                   <div className="space-y-4">

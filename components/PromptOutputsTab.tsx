@@ -237,7 +237,7 @@ export function PromptOutputsTab({
       {/* Contenido / Tabla de Registros */}
       {isLoading ? (
         <div className="rounded-2xl border border-neutral-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-950">
-          <p className="text-xs text-[#5B5B66] dark:text-slate-400">Cargando registros históricos de IndexedDB...</p>
+          <p className="text-xs text-[#5B5B66] dark:text-slate-400">Cargando registros históricos de Supabase...</p>
         </div>
       ) : filteredOutputs.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
@@ -493,7 +493,7 @@ export function PromptOutputsTab({
                   ¿Vaciar todo el historial de salidas de prompts?
                 </h4>
                 <p className="text-xs text-[#5B5B66] dark:text-slate-400 leading-relaxed">
-                  Esta acción eliminará todos los {outputs.length} registros analizados de IndexedDB. No podrás recuperarlos a menos que vuelvas a analizar los videos.
+                  Esta acción eliminará todos los {outputs.length} registros analizados de Supabase. No podrás recuperarlos a menos que vuelvas a analizar los videos.
                 </p>
               </div>
             </div>

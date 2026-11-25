@@ -23,7 +23,7 @@ import {
 } from '@/lib/types';
 import { PERSUADER_WORD_THRESHOLD_DEFAULTS } from '@/lib/script-persuader-utils';
 import { readApiJson } from '@/lib/safe-fetch-json';
-import { syncPromptLibraryWithIndexedDB } from '@/lib/prompt-library';
+import { syncPromptLibraryWithSupabase } from '@/lib/prompt-library';
 import {
   buildYouTubeScriptGasJsonBundle,
   buildYouTubeScriptGasMarkdownKit,
@@ -186,7 +186,7 @@ export function ScriptIntelligenceSettings({
         throw new Error(data.error || 'Error guardando prompt');
       }
       onConfigUpdated(data);
-      void syncPromptLibraryWithIndexedDB(data);
+      void syncPromptLibraryWithSupabase(data);
       if (restoreDefault) {
         setPromptDraftText(selectedPrompt.defaultText);
       }
@@ -689,7 +689,7 @@ export function ScriptIntelligenceSettings({
           </div>
         </div>
         <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
-          Sincronizados con la pestaña principal <strong>Gestión de prompts</strong> y la base de datos local (IndexedDB).
+          Sincronizados con la pestaña principal <strong>Gestión de prompts</strong> y la base de datos en Supabase.
         </p>
 
         {/* Selector horizontal de prompts */}

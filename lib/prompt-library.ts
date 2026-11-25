@@ -1,4 +1,4 @@
-import { DEFAULT_PAU_DETECTOR_PROMPT, PAU_PROMPT_V1, PAU_PROMPT_V2 } from './pau-prompt';
+import { PAU_PROMPT_V1, PAU_PROMPT_V2 } from './pau-prompt';
 import { getContentRepository } from './repository';
 import {
   ScriptIntelligencePublicConfig,
@@ -150,7 +150,7 @@ TAREAS:
   },
 ];
 
-const STORAGE_KEY = 'yt_prompts_library';
+export const ACTIVE_PAU_STORAGE_KEY = 'active_pau_prompt_id';
 
 /**
  * Extrae todas las variables en formato {{VARIABLE}} de un texto de prompt
@@ -161,210 +161,47 @@ export function extractPromptVariables(text: string): string[] {
   return Array.from(new Set(matches));
 }
 
-export const ACTIVE_PAU_STORAGE_KEY = 'active_pau_prompt_id';
-
-/**
- * Obtiene el ID del prompt PAU actualmente activo para ejecución automática
- */
-export function getActivePauPromptId(): string {
-  if (typeof window === 'undefined') return 'prompt-pau-v2';
+export async function fetchActivePauPromptIdFromSupabase(): Promise<string> {
   try {
-    const stored = localStorage.getItem(ACTIVE_PAU_STORAGE_KEY);
-    if (stored) {
-      // Si el id guardado era el genérico 'prompt-pau-default', migrar a 'prompt-pau-v2'
-      if (stored === 'prompt-pau-default') return 'prompt-pau-v2';
-      return stored;
+    const stored = await getContentRepository().getSetting<string>(ACTIVE_PAU_STORAGE_KEY);
+    if (stored && typeof stored === 'string') {
+      return stored === 'prompt-pau-default' ? 'prompt-pau-v2' : stored;
     }
-    return 'prompt-pau-v2';
   } catch {
-    return 'prompt-pau-v2';
+    // Fallback al prompt recomendado por defecto
   }
+  return 'prompt-pau-v2';
 }
 
-/**
- * Establece el prompt de PAU activo para ejecución
- */
-export function setActivePauPromptId(id: string): void {
-  if (typeof window === 'undefined') return;
+export async function fetchStoredPromptsFromSupabase(): Promise<StoredPrompt[]> {
+  if (typeof window === 'undefined') return INITIAL_DEFAULT_PROMPTS;
   try {
-    localStorage.setItem(ACTIVE_PAU_STORAGE_KEY, id);
-    // Sincronizar también con la variable pau_detector_prompt si corresponde
-    const list = getStoredPrompts();
-    const target = list.find((p) => p.id === id);
-    if (target && target.promptText) {
-      localStorage.setItem('pau_detector_prompt', target.promptText);
-    }
+    const list = await getContentRepository().getAllPrompts();
+    if (list.length > 0) return list;
   } catch (err) {
-    console.warn('Error setting active PAU prompt:', err);
+    console.warn('Error obteniendo prompts desde Supabase:', err);
   }
+  return [...INITIAL_DEFAULT_PROMPTS];
 }
 
-/**
- * Obtiene el prompt activo completo para ejecutar el análisis PAU
- */
-export function getActivePauPrompt(): StoredPrompt {
-  const list = getStoredPrompts();
-  const activeId = getActivePauPromptId();
-  const found = list.find((p) => p.id === activeId);
-  if (found) return found;
-  const v2 = list.find((p) => p.id === 'prompt-pau-v2');
-  if (v2) return v2;
-  const anyPau = list.find((p) => p.group === 'Análisis PAU');
-  return anyPau || INITIAL_DEFAULT_PROMPTS[0];
-}
-
-/**
- * Obtiene la biblioteca completa de prompts desde localStorage con sincronización
- */
-export function getStoredPrompts(): StoredPrompt[] {
-  if (typeof window === 'undefined') {
-    return INITIAL_DEFAULT_PROMPTS;
-  }
-
+export async function setActivePauPromptId(id: string): Promise<void> {
+  const normalized = id === 'prompt-pau-default' ? 'prompt-pau-v2' : id;
+  const repo = getContentRepository();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    let list: StoredPrompt[] = raw ? JSON.parse(raw) : [];
-
-    // Si está vacío, cargar los preconfigurados
-    if (!list || !Array.isArray(list) || list.length === 0) {
-      list = [...INITIAL_DEFAULT_PROMPTS];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    }
-
-    // Asegurar que prompt-pau-v2 y prompt-pau-v1 existen en la lista
-    let updated = false;
-    const hasV2 = list.some((p) => p.id === 'prompt-pau-v2');
-    const hasV1 = list.some((p) => p.id === 'prompt-pau-v1');
-
-    if (!hasV2) {
-      const v2Seed = INITIAL_DEFAULT_PROMPTS.find((p) => p.id === 'prompt-pau-v2')!;
-      list.unshift({ ...v2Seed });
-      updated = true;
-    }
-    if (!hasV1) {
-      const v1Seed = INITIAL_DEFAULT_PROMPTS.find((p) => p.id === 'prompt-pau-v1')!;
-      const v2Idx = list.findIndex((p) => p.id === 'prompt-pau-v2');
-      list.splice(v2Idx + 1, 0, { ...v1Seed });
-      updated = true;
-    }
-
-    // Sincronizar el prompt PAU si el usuario lo modificó anteriormente en ajustes
-    const pauInStorage = localStorage.getItem('pau_detector_prompt');
-    const activeId = getActivePauPromptId();
-    const activePauIndex = list.findIndex((p) => p.id === activeId);
-    if (pauInStorage && pauInStorage.trim().length > 50) {
-      if (activePauIndex >= 0 && list[activePauIndex].promptText !== pauInStorage) {
-        list[activePauIndex].promptText = pauInStorage;
-        list[activePauIndex].updatedAt = Date.now();
-        updated = true;
-      }
-    }
-
-    if (updated) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    }
-
-    return list;
-  } catch (err) {
-    console.warn('Error reading stored prompts:', err);
-    return INITIAL_DEFAULT_PROMPTS;
-  }
-}
-
-/**
- * Guarda o actualiza un prompt en la biblioteca
- */
-export function saveStoredPrompt(prompt: StoredPrompt): StoredPrompt[] {
-  if (typeof window === 'undefined') return [];
-
-  const list = getStoredPrompts();
-  const existingIdx = list.findIndex((p) => p.id === prompt.id);
-
-  const updatedPrompt: StoredPrompt = {
-    ...prompt,
-    updatedAt: Date.now(),
-    supportedVariables: extractPromptVariables(prompt.promptText),
-  };
-
-  if (existingIdx >= 0) {
-    list[existingIdx] = updatedPrompt;
-  } else {
-    list.unshift(updatedPrompt);
-  }
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-
-  // Si se editó el prompt PAU activo, sincronizar con pau_detector_prompt
-  const activePauId = getActivePauPromptId();
-  if (prompt.id === activePauId || prompt.id === 'prompt-pau-default') {
-    localStorage.setItem('pau_detector_prompt', prompt.promptText);
-  }
-
-  return list;
-}
-
-/**
- * Elimina o vacía un prompt
- */
-export function deleteStoredPrompt(id: string): StoredPrompt[] {
-  if (typeof window === 'undefined') return [];
-
-  let list = getStoredPrompts();
-  const target = list.find((p) => p.id === id);
-
-  if (!target) return list;
-
-  if (target.isBuiltIn && (id === 'prompt-pau-v2' || id === 'prompt-pau-v1' || id === 'prompt-pau-default')) {
-    // Si es un PAU incorporado, se vacía o restablece en blanco como pidió el usuario
-    list = list.map((p) =>
-      p.id === id
-        ? {
-            ...p,
-            promptText: '',
-            updatedAt: Date.now(),
-            supportedVariables: [],
-          }
-        : p
-    );
-    if (id === getActivePauPromptId()) {
-      localStorage.setItem('pau_detector_prompt', '');
-    }
-  } else {
-    list = list.filter((p) => p.id !== id);
-  }
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  return list;
-}
-
-/**
- * Restaura un prompt de fábrica a su valor original
- */
-export function restorePromptToDefault(id: string): StoredPrompt[] {
-  if (typeof window === 'undefined') return [];
-
-  const defaultSeed = INITIAL_DEFAULT_PROMPTS.find((p) => p.id === id);
-  if (!defaultSeed) return getStoredPrompts();
-
-  const list = getStoredPrompts();
-  const idx = list.findIndex((p) => p.id === id);
-
-  if (idx >= 0) {
-    list[idx] = {
-      ...defaultSeed,
-      updatedAt: Date.now(),
+    const prompts = await repo.getAllPrompts();
+    const target =
+      prompts.find((p) => p.id === normalized) ||
+      INITIAL_DEFAULT_PROMPTS.find((p) => p.id === normalized);
+    const updates: Record<string, unknown> = {
+      [ACTIVE_PAU_STORAGE_KEY]: normalized,
     };
-  } else {
-    list.unshift({ ...defaultSeed, updatedAt: Date.now() });
+    if (target && target.promptText) {
+      updates.pau_detector_prompt = target.promptText;
+    }
+    await repo.setSettingsBulk(updates);
+  } catch (err) {
+    console.warn('Error setting active PAU prompt in Supabase:', err);
   }
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-
-  if (id === getActivePauPromptId()) {
-    localStorage.setItem('pau_detector_prompt', defaultSeed.promptText);
-  }
-
-  return list;
 }
 
 export function scriptPromptItemToStoredPrompt(
@@ -410,71 +247,142 @@ export function mergeScriptIntelligencePrompts(
   return [...nonSiPrompts, ...siPrompts];
 }
 
-export async function syncPromptLibraryWithIndexedDB(
+export async function syncPromptLibraryWithSupabase(
   scriptConfig?: ScriptIntelligencePublicConfig | null
 ): Promise<StoredPrompt[]> {
   if (typeof window === 'undefined') return INITIAL_DEFAULT_PROMPTS;
 
   const repo = getContentRepository();
-  const localList = getStoredPrompts();
   let dbList: StoredPrompt[] = [];
+  let settings: Record<string, unknown> = {};
+
   try {
-    dbList = await repo.getAllPrompts();
+    [dbList, settings] = await Promise.all([
+      repo.getAllPrompts(),
+      repo.getAllSettings(),
+    ]);
   } catch {
     dbList = [];
   }
 
-  // Combinar IndexedDB y localStorage preservando la versión más reciente
-  const combined = new Map<string, StoredPrompt>();
-  for (const item of localList) {
-    combined.set(item.id, item);
-  }
-  for (const dbItem of dbList) {
-    const existing = combined.get(dbItem.id);
-    if (!existing || dbItem.updatedAt >= existing.updatedAt) {
-      combined.set(dbItem.id, dbItem);
+  const rawActive = settings[ACTIVE_PAU_STORAGE_KEY];
+  const activePauId =
+    typeof rawActive === 'string' && rawActive
+      ? rawActive === 'prompt-pau-default'
+        ? 'prompt-pau-v2'
+        : rawActive
+      : 'prompt-pau-v2';
+
+  let list = [...dbList];
+  let needsSave = false;
+
+  if (list.length === 0) {
+    list = [...INITIAL_DEFAULT_PROMPTS];
+    needsSave = true;
+  } else {
+    if (!list.some((p) => p.id === 'prompt-pau-v2')) {
+      const v2Seed = INITIAL_DEFAULT_PROMPTS.find((p) => p.id === 'prompt-pau-v2')!;
+      list.unshift({ ...v2Seed });
+      needsSave = true;
+    }
+    if (!list.some((p) => p.id === 'prompt-pau-v1')) {
+      const v1Seed = INITIAL_DEFAULT_PROMPTS.find((p) => p.id === 'prompt-pau-v1')!;
+      const v2Idx = list.findIndex((p) => p.id === 'prompt-pau-v2');
+      list.splice(v2Idx + 1, 0, { ...v1Seed });
+      needsSave = true;
     }
   }
 
-  let merged = Array.from(combined.values());
+  const pauOverride = settings.pau_detector_prompt;
+  if (typeof pauOverride === 'string' && pauOverride.trim().length > 50) {
+    const idx = list.findIndex((p) => p.id === activePauId);
+    if (idx >= 0 && list[idx].promptText !== pauOverride) {
+      list[idx] = {
+        ...list[idx],
+        promptText: pauOverride,
+        updatedAt: Date.now(),
+      };
+      needsSave = true;
+    }
+  }
+
   if (scriptConfig?.prompts?.length) {
-    merged = mergeScriptIntelligencePrompts(merged, scriptConfig);
+    list = mergeScriptIntelligencePrompts(list, scriptConfig);
+    needsSave = true;
   }
 
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-    await repo.saveAllPrompts(merged);
-  } catch (err) {
-    console.warn('Error sincronizando prompts con IndexedDB:', err);
+  if (needsSave) {
+    try {
+      await repo.saveAllPrompts(list);
+    } catch (err) {
+      console.warn('Error sincronizando prompts con Supabase:', err);
+    }
   }
 
-  return merged;
+  return list;
 }
 
 export async function persistPromptInAllStores(prompt: StoredPrompt): Promise<StoredPrompt[]> {
-  const updated = saveStoredPrompt(prompt);
+  const repo = getContentRepository();
+  const updatedPrompt: StoredPrompt = {
+    ...prompt,
+    updatedAt: Date.now(),
+    supportedVariables: extractPromptVariables(prompt.promptText),
+  };
+
   try {
-    const saved = updated.find((p) => p.id === prompt.id) || prompt;
-    await getContentRepository().savePrompt(saved);
+    await repo.savePrompt(updatedPrompt);
+    const activePauId = await fetchActivePauPromptIdFromSupabase();
+    if (
+      updatedPrompt.id === activePauId ||
+      updatedPrompt.id === 'prompt-pau-default'
+    ) {
+      await repo.setSetting('pau_detector_prompt', updatedPrompt.promptText);
+    }
+    return await repo.getAllPrompts();
   } catch (err) {
-    console.warn('Error guardando prompt en IndexedDB:', err);
+    console.warn('Error guardando prompt en Supabase:', err);
+    return await fetchStoredPromptsFromSupabase();
   }
-  return updated;
 }
 
 export async function deletePromptInAllStores(id: string): Promise<StoredPrompt[]> {
-  const updated = deleteStoredPrompt(id);
-  try {
-    const stillExists = updated.find((p) => p.id === id);
-    if (stillExists) {
-      await getContentRepository().savePrompt(stillExists);
-    } else {
-      await getContentRepository().deletePrompt(id);
+  const repo = getContentRepository();
+  const list = await fetchStoredPromptsFromSupabase();
+  const target = list.find((p) => p.id === id);
+
+  if (!target) return list;
+
+  if (
+    target.isBuiltIn &&
+    (id === 'prompt-pau-v2' || id === 'prompt-pau-v1' || id === 'prompt-pau-default')
+  ) {
+    const cleared: StoredPrompt = {
+      ...target,
+      promptText: '',
+      updatedAt: Date.now(),
+      supportedVariables: [],
+    };
+    try {
+      await repo.savePrompt(cleared);
+      const activePauId = await fetchActivePauPromptIdFromSupabase();
+      if (id === activePauId) {
+        await repo.setSetting('pau_detector_prompt', '');
+      }
+      return await repo.getAllPrompts();
+    } catch (err) {
+      console.warn('Error vaciando prompt en Supabase:', err);
+      return list.map((p) => (p.id === id ? cleared : p));
     }
-  } catch (err) {
-    console.warn('Error eliminando prompt en IndexedDB:', err);
+  } else {
+    try {
+      await repo.deletePrompt(id);
+      return await repo.getAllPrompts();
+    } catch (err) {
+      console.warn('Error eliminando prompt en Supabase:', err);
+      return list.filter((p) => p.id !== id);
+    }
   }
-  return updated;
 }
 
 export async function restorePromptInAllStores(
@@ -482,20 +390,19 @@ export async function restorePromptInAllStores(
   serverRestoredItem?: ScriptPromptConfigItem
 ): Promise<StoredPrompt[]> {
   if (serverRestoredItem) {
-    const existing = getStoredPrompts().find((p) => p.id === id);
+    const currentList = await fetchStoredPromptsFromSupabase();
+    const existing = currentList.find((p) => p.id === id);
     const converted = scriptPromptItemToStoredPrompt(serverRestoredItem, existing);
     return persistPromptInAllStores(converted);
   }
-  const updated = restorePromptToDefault(id);
-  try {
-    const restored = updated.find((p) => p.id === id);
-    if (restored) {
-      await getContentRepository().savePrompt(restored);
-    }
-  } catch (err) {
-    console.warn('Error restaurando prompt en IndexedDB:', err);
-  }
-  return updated;
+
+  const defaultSeed = INITIAL_DEFAULT_PROMPTS.find((p) => p.id === id);
+  if (!defaultSeed) return fetchStoredPromptsFromSupabase();
+
+  const restored: StoredPrompt = {
+    ...defaultSeed,
+    updatedAt: Date.now(),
+  };
+
+  return persistPromptInAllStores(restored);
 }
-
-

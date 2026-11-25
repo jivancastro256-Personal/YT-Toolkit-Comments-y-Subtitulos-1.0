@@ -27,7 +27,10 @@ import {
   ChannelDetails,
   YouTubeSearchResultItem,
 } from '@/lib/types';
-import { useLocalStorageString, useLocalStorageBoolean } from '@/lib/useLocalStorage';
+import {
+  useSupabaseSettingString,
+  useSupabaseSettingBoolean,
+} from '@/lib/useSupabaseSettings';
 import {
   Search,
   Sparkles,
@@ -61,11 +64,11 @@ export default function HomePage() {
   const [isChannelLoading, setIsChannelLoading] = useState(false);
   const [channelError, setChannelError] = useState<string | null>(null);
 
-  // Preferencias en LocalStorage
-  const [apiKey, setApiKey] = useLocalStorageString('yt_api_key', '');
-  const [theme, setTheme] = useLocalStorageString('yt_theme', 'dark');
-  const [autoAnalyze, setAutoAnalyze] = useLocalStorageBoolean('yt_auto_analyze', true);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useLocalStorageBoolean(
+  // Preferencias persistentes en Supabase (app_settings)
+  const [apiKey, setApiKey] = useSupabaseSettingString('yt_api_key', '');
+  const [theme, setTheme] = useSupabaseSettingString('yt_theme', 'dark');
+  const [autoAnalyze, setAutoAnalyze] = useSupabaseSettingBoolean('yt_auto_analyze', true);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useSupabaseSettingBoolean(
     'yt_sidebar_collapsed',
     false
   );
@@ -116,7 +119,7 @@ export default function HomePage() {
     };
   }, []);
 
-  // Refrescar datos del historial e IndexedDB
+  // Refrescar datos del historial y Supabase
   const refreshLibraryData = useCallback(async () => {
     try {
       const [videos, drafts, storage] = await Promise.all([
@@ -216,7 +219,7 @@ export default function HomePage() {
         setActiveTab('downloads');
       }
 
-      // 2. Guardar en IndexedDB
+      // 2. Guardar en Supabase
       await repository.saveVideo(data);
 
       // 3. Consultar transcripción en caché o solicitarla
@@ -563,9 +566,9 @@ export default function HomePage() {
         {/* Footer minimalista */}
         <footer className="mt-auto border-t border-neutral-200/80 bg-white py-4 px-6 text-xs text-[#5B5B66] dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 transition-colors">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span>YouTube Content Toolkit · Almacenamiento local IndexedDB activo</span>
+            <span>YouTube Content Toolkit · Persistencia en Supabase (PostgreSQL) activa</span>
             <span className="text-[#5B5B66] dark:text-slate-400 font-mono text-[11px]">
-              Arquitectura lista para Supabase / Firebase
+              Conectado a Supabase Cloud
             </span>
           </div>
         </footer>

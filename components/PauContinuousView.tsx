@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { getContentRepository } from '@/lib/repository';
 import {
   ArrowLeft,
   Copy,
@@ -101,22 +102,28 @@ export function PauContinuousView({
   onBack,
   backButtonText = 'Volver al video y comentarios',
 }: PauContinuousViewProps) {
-  const [selectedPauIdeas, setSelectedPauIdeas] = useState<Set<string>>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem(`selected_pau_ideas_${videoId || 'global'}`);
-      if (stored) {
-        try {
-          return new Set(JSON.parse(stored));
-        } catch {
-          // ignore
-        }
-      }
-    }
-    return new Set();
-  });
+  const [selectedPauIdeas, setSelectedPauIdeas] = useState<Set<string>>(new Set());
   const [pauActionToast, setPauActionToast] = useState<string | null>(null);
   const [quoteTranslations, setQuoteTranslations] = useState<Record<number, string>>({});
   const [translatingIndex, setTranslatingIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const keyId = videoId || 'global';
+    void (async () => {
+      try {
+        const state = await getContentRepository().getPauVideoState(keyId);
+        if (mounted && state?.selectedIdeas) {
+          setSelectedPauIdeas(new Set(state.selectedIdeas));
+        }
+      } catch {
+        // Silencioso
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [videoId]);
 
   const showToast = (msg: string) => {
     setPauActionToast(msg);
@@ -204,12 +211,9 @@ export function PauContinuousView({
       showToast(`PAU "${ideaName}" seleccionado para desarrollo`);
     }
     setSelectedPauIdeas(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(
-        `selected_pau_ideas_${videoId || 'global'}`,
-        JSON.stringify(Array.from(updated))
-      );
-    }
+    void getContentRepository().savePauVideoState(videoId || 'global', {
+      selectedIdeas: Array.from(updated),
+    });
   };
 
   const {
@@ -1065,7 +1069,7 @@ export function PauContinuousView({
         </button>
 
         <span className="text-xs text-[#5B5B66] dark:text-slate-500 font-mono">
-          Análisis guardado en base de datos local (IndexedDB)
+          Análisis guardado en Supabase
         </span>
       </div>
     </div>
