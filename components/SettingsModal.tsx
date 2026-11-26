@@ -305,7 +305,7 @@ export function SettingsModal({
                   <span>Capa de Acceso a Datos lista para Supabase</span>
                 </div>
                 <p className="text-xs text-emerald-900/80 dark:text-slate-300 leading-relaxed">
-                  Hemos conectado la lógica de datos mediante <code className="font-semibold text-emerald-800 dark:text-emerald-300">IContentRepository</code> hacia Supabase. Copia y ejecuta este script SQL en el Editor SQL de tu panel para crear las 14 tablas completas (incluyendo <code className="font-semibold text-emerald-800 dark:text-emerald-300">app_settings</code> y <code className="font-semibold text-emerald-800 dark:text-emerald-300">pau_video_states</code>) con sus llaves foráneas y RLS desactivado temporalmente para pruebas.
+                  Hemos conectado la lógica de datos mediante <code className="font-semibold text-emerald-800 dark:text-emerald-300">IContentRepository</code> hacia Supabase. Copia y ejecuta este script SQL en el Editor SQL de tu panel para crear las 15 tablas completas (incluyendo <code className="font-semibold text-emerald-800 dark:text-emerald-300">watch_history</code>, <code className="font-semibold text-emerald-800 dark:text-emerald-300">app_settings</code> y <code className="font-semibold text-emerald-800 dark:text-emerald-300">pau_video_states</code>) con sus llaves foráneas y RLS desactivado temporalmente para pruebas.
                 </p>
               </div>
 

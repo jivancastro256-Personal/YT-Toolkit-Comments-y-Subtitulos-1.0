@@ -32,6 +32,8 @@ export interface YouTubeVideoMetadata {
   isShort?: boolean;
   createdAt: number;
   isFavorite?: boolean;
+  historyEntryId?: number;
+  watchedAt?: number;
 }
 
 export interface FavoriteChannel {
@@ -234,13 +236,15 @@ export interface UserPlaylist {
 }
 
 export interface IContentRepository {
-  // Videos
+  // Videos & Watch History
   saveVideo(video: YouTubeVideoMetadata): Promise<string>;
+  recordWatchHistory(video: YouTubeVideoMetadata): Promise<void>;
   getVideo(videoId: string): Promise<YouTubeVideoMetadata | undefined>;
   getAllVideos(): Promise<YouTubeVideoMetadata[]>;
   getHistoryVideos(): Promise<YouTubeVideoMetadata[]>;
   getFavoriteVideos(): Promise<YouTubeVideoMetadata[]>;
   clearVideoHistory(): Promise<void>;
+  deleteHistoryEntry(historyEntryId: number): Promise<void>;
   toggleFavorite(videoId: string): Promise<boolean>;
   deleteVideo(videoId: string): Promise<void>;
   isFavoriteVideo(videoId: string): Promise<boolean>;

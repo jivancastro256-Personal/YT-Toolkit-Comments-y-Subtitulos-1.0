@@ -309,91 +309,19 @@ export function YouTubeSearchTab({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* 1. Encabezado y Barra de Búsqueda */}
-      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold text-[#121111] dark:text-slate-100 font-heading">
-              {filters.type === 'short'
-                ? 'Buscador de YouTube Shorts'
-                : filters.type === 'live'
-                ? 'Transmisiones en Vivo de YouTube'
-                : filters.type === 'channel'
-                ? 'Búsqueda por Usuario / Canal'
-                : 'Buscador de Videos de YouTube'}
-            </h2>
-            <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-1">
-              Resultados completos con duración en minutos/segundos y cantidad exacta de visitas. Haz clic en cualquier video para reproducirlo, ver sus etiquetas, descripción completa y comentarios.
-            </p>
-          </div>
-
-          {/* Selector Unificado (#1 Videos predominante · Shorts · Por Usuario/Canal · En vivo) */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-neutral-100 dark:bg-slate-800/80 rounded-xl border border-neutral-200/70 dark:border-slate-700/60 self-start sm:self-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => handleChangeType('video')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                filters.type === 'video'
-                  ? 'bg-[#2848F0] dark:bg-rose-600 text-white shadow-sm'
-                  : 'text-[#121111] bg-white/70 hover:bg-white dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-slate-900'
-              }`}
-            >
-              <Play className="h-3.5 w-3.5 fill-current" />
-              <span>1. Videos</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleChangeType('short')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                filters.type === 'short'
-                  ? 'bg-red-600 text-white shadow-xs'
-                  : 'text-[#5B5B66] hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400'
-              }`}
-            >
-              <Flame className="h-3.5 w-3.5" />
-              <span>Shorts (&lt; 60s)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleChangeType('channel')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                filters.type === 'channel'
-                  ? 'bg-purple-600 text-white shadow-xs'
-                  : 'text-[#5B5B66] hover:text-purple-600 dark:text-slate-400 dark:hover:text-purple-400'
-              }`}
-            >
-              <User className="h-3.5 w-3.5" />
-              <span>Por Usuario (@)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleChangeType('live')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                filters.type === 'live'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'text-[#5B5B66] hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400'
-              }`}
-            >
-              <Radio className="h-3.5 w-3.5" />
-              <span>En vivo</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleChangeType('video_and_shorts')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                filters.type === 'video_and_shorts'
-                  ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-900 dark:text-white'
-                  : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              Videos y Shorts
-            </button>
-          </div>
+      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold text-[#121111] dark:text-slate-100 font-heading">
+            {filters.type === 'short'
+              ? 'Buscador de YouTube Shorts'
+              : filters.type === 'live'
+              ? 'Transmisiones en Vivo de YouTube'
+              : filters.type === 'channel'
+              ? 'Búsqueda por Usuario / Canal'
+              : 'Buscador de Videos de YouTube'}
+          </h2>
         </div>
 
         {/* Formulario de búsqueda con botón de Filtros */}
@@ -466,156 +394,199 @@ export function YouTubeSearchTab({
           </button>
         </form>
 
+        {/* Selector Unificado (#1 Videos predominante · Shorts · Por Usuario/Canal · En vivo) */}
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-neutral-100 dark:bg-slate-800/80 rounded-xl border border-neutral-200/70 dark:border-slate-700/60 w-fit max-w-full">
+          <button
+            type="button"
+            onClick={() => handleChangeType('video')}
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              filters.type === 'video'
+                ? 'bg-[#2848F0] dark:bg-rose-600 text-white shadow-sm'
+                : 'text-[#121111] bg-white/70 hover:bg-white dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-slate-900'
+            }`}
+          >
+            <Play className="h-3.5 w-3.5 fill-current" />
+            <span>1. Videos</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleChangeType('short')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              filters.type === 'short'
+                ? 'bg-red-600 text-white shadow-xs'
+                : 'text-[#5B5B66] hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400'
+            }`}
+          >
+            <Flame className="h-3.5 w-3.5" />
+            <span>Shorts (&lt; 60s)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleChangeType('channel')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              filters.type === 'channel'
+                ? 'bg-purple-600 text-white shadow-xs'
+                : 'text-[#5B5B66] hover:text-purple-600 dark:text-slate-400 dark:hover:text-purple-400'
+            }`}
+          >
+            <User className="h-3.5 w-3.5" />
+            <span>Por Usuario (@)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleChangeType('live')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              filters.type === 'live'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'text-[#5B5B66] hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400'
+            }`}
+          >
+            <Radio className="h-3.5 w-3.5" />
+            <span>En vivo</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleChangeType('video_and_shorts')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              filters.type === 'video_and_shorts'
+                ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-900 dark:text-white'
+                : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            Videos y Shorts
+          </button>
+        </div>
+
         {/* 2. BARRA EXTERIOR DE ORDENACIÓN Y FILTROS RÁPIDOS */}
-        <div className="pt-2 border-t border-neutral-100 dark:border-slate-800/80 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Opciones de Ordenamiento Exterior */}
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-[#5B5B66] dark:text-slate-400 font-medium flex items-center gap-1 mr-1">
-                <ArrowUpDown className="h-3.5 w-3.5" />
-                <span>Ordenar por:</span>
-              </span>
+        <div className="pt-3 border-t border-neutral-100 dark:border-slate-800/80 space-y-2.5">
+          {/* Opciones de Ordenamiento Exterior */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400 flex items-center gap-1.5">
+              <ArrowUpDown className="h-3.5 w-3.5 shrink-0" />
+              <span>Ordenar por:</span>
+            </span>
 
-              {[
-                { id: 'relevance', label: 'Relevancia' },
-                { id: 'viewCount', label: 'Número de visitas' },
-                { id: 'commentCount', label: 'Comentarios' },
-                { id: 'date', label: 'Fecha de subida' },
-                { id: 'duration_desc', label: 'Duración' },
-              ].map((opt) => (
+            <div className="flex-1 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'relevance', label: 'Relevancia' },
+                  { id: 'viewCount', label: 'Número de visitas' },
+                  { id: 'commentCount', label: 'Comentarios' },
+                  { id: 'date', label: 'Fecha de subida' },
+                  { id: 'duration_desc', label: 'Duración' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleChangeSort(opt.id as any)}
+                    className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
+                      filters.sortBy === opt.id
+                        ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100 shadow-2xs'
+                        : 'bg-neutral-100 text-[#5B5B66] border-transparent hover:text-[#121111] hover:bg-neutral-200/70 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {activeFiltersCount > 0 && (
                 <button
-                  key={opt.id}
                   type="button"
-                  onClick={() => handleChangeSort(opt.id as any)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    filters.sortBy === opt.id
-                      ? 'bg-neutral-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs'
-                      : 'bg-neutral-100 text-[#5B5B66] hover:text-[#121111] hover:bg-neutral-200/70 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                  }`}
+                  onClick={handleResetFilters}
+                  className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer font-medium shrink-0"
                 >
-                  {opt.label}
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Restablecer filtros ({activeFiltersCount})</span>
                 </button>
-              ))}
+              )}
             </div>
-
-            {activeFiltersCount > 0 && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="text-xs text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer font-medium"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>Restablecer filtros ({activeFiltersCount})</span>
-              </button>
-            )}
           </div>
 
-          {/* Filtros rápidos: Duración (<5m, 5-20m, >20m, >60m) + Calidad y Extras */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-[11px] font-medium text-[#5B5B66] dark:text-slate-400 flex items-center gap-1">
-              <Clock className="h-3 w-3" />
+          {/* Filtros rápidos: Duración (<5m, 5-20m, >20m, >60m) */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400 flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 shrink-0" />
               <span>Duración:</span>
             </span>
 
-            {[
-              { id: 'all', label: 'Cualquier duración', title: 'Sin límite de duración' },
-              { id: 'short', label: 'Menos de 5 min', title: 'Videos menores a 5 minutos (< 5 min)' },
-              { id: 'medium', label: 'De 5 a 20 min', title: 'Duración media entre 5 y 20 minutos' },
-              { id: 'long', label: 'Más de 20 min', title: 'Videos largos mayores a 20 minutos' },
-              { id: 'over60', label: 'Más de 60 min', title: 'Videos extensos mayores a 60 minutos' },
-            ].map((d) => {
-              const isSelected = filters.duration === d.id;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  title={d.title}
-                  onClick={() => {
-                    const nextDur = isSelected && d.id !== 'all' ? 'all' : d.id;
-                    const updated = { ...filters, duration: nextDur as SearchFiltersState['duration'] };
-                    setFilters(updated);
-                    if (query.trim()) handleSearch(query, updated);
-                  }}
-                  className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
-                    isSelected
-                      ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-slate-100 dark:text-slate-900'
-                      : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
-                  }`}
-                >
-                  {d.label}
-                </button>
-              );
-            })}
-
-            <span className="text-neutral-300 dark:text-slate-700">|</span>
-
-            <span className="text-[11px] font-medium text-[#5B5B66] dark:text-slate-400">
-              Calidad y Extras:
-            </span>
-
-            <button
-              type="button"
-              onClick={() => handleToggleFeature('4k', true)}
-              className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
-                filters.features.includes('4k')
-                  ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
-                  : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
-              }`}
-            >
-              4K Ultra HD
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleToggleFeature('subtitles', true)}
-              className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
-                filters.features.includes('subtitles')
-                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                  : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
-              }`}
-            >
-              Con Subtítulos
-            </button>
+            <div className="flex-1 flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'all', label: 'Cualquier duración', title: 'Sin límite de duración' },
+                { id: 'short', label: 'Menos de 5 min', title: 'Videos menores a 5 minutos (< 5 min)' },
+                { id: 'medium', label: 'De 5 a 20 min', title: 'Duración media entre 5 y 20 minutos' },
+                { id: 'long', label: 'Más de 20 min', title: 'Videos largos mayores a 20 minutos' },
+                { id: 'over60', label: 'Más de 60 min', title: 'Videos extensos mayores a 60 minutos' },
+              ].map((d) => {
+                const isSelected = filters.duration === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    title={d.title}
+                    onClick={() => {
+                      const nextDur = isSelected && d.id !== 'all' ? 'all' : d.id;
+                      const updated = { ...filters, duration: nextDur as SearchFiltersState['duration'] };
+                      setFilters(updated);
+                      if (query.trim()) handleSearch(query, updated);
+                    }}
+                    className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
+                      isSelected
+                        ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100'
+                        : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Grupo de Fecha de subida */}
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100/80 dark:border-slate-800/60">
-            <span className="text-[11px] font-medium text-[#5B5B66] dark:text-slate-400 flex items-center gap-1">
-              <Calendar className="h-3 w-3" />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400 flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
               <span>Fecha de subida:</span>
             </span>
 
-            {[
-              { id: 'all', label: 'Todas', title: 'Cualquier fecha de subida' },
-              { id: 'today', label: 'Hoy', title: 'Últimas 24 horas desde ahora' },
-              { id: 'week', label: 'Esta semana', title: 'Desde hace 7 días hasta hoy' },
-              { id: 'month', label: 'Este mes', title: 'Desde hace 30 días hasta hoy' },
-              { id: '3months', label: '3 meses', title: 'Desde hace 3 meses hasta hoy' },
-              { id: '6months', label: '6 meses', title: 'Desde hace 6 meses hasta hoy' },
-              { id: 'year', label: '1 año', title: 'Desde hace 1 año hasta hoy' },
-            ].map((f) => {
-              const isActive = filters.uploadDate === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  title={f.title}
-                  onClick={() => {
-                    const nextDate = isActive && f.id !== 'all' ? 'all' : f.id;
-                    const updated = { ...filters, uploadDate: nextDate as SearchFiltersState['uploadDate'] };
-                    setFilters(updated);
-                    if (query.trim()) handleSearch(query, updated);
-                  }}
-                  className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer whitespace-nowrap font-semibold ${
-                    isActive
-                      ? 'bg-[#2848F0] text-white border-[#2848F0] dark:bg-rose-600 dark:border-rose-600 shadow-xs'
-                      : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
+            <div className="flex-1 flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'all', label: 'Todas', title: 'Cualquier fecha de subida' },
+                { id: 'today', label: 'Hoy', title: 'Últimas 24 horas desde ahora' },
+                { id: 'week', label: 'Esta semana', title: 'Desde hace 7 días hasta hoy' },
+                { id: 'month', label: 'Este mes', title: 'Desde hace 30 días hasta hoy' },
+                { id: '3months', label: '3 meses', title: 'Desde hace 3 meses hasta hoy' },
+                { id: '6months', label: '6 meses', title: 'Desde hace 6 meses hasta hoy' },
+                { id: 'year', label: '1 año', title: 'Desde hace 1 año hasta hoy' },
+              ].map((f) => {
+                const isActive = filters.uploadDate === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    title={f.title}
+                    onClick={() => {
+                      const nextDate = isActive && f.id !== 'all' ? 'all' : f.id;
+                      const updated = { ...filters, uploadDate: nextDate as SearchFiltersState['uploadDate'] };
+                      setFilters(updated);
+                      if (query.trim()) handleSearch(query, updated);
+                    }}
+                    className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer whitespace-nowrap font-semibold ${
+                      isActive
+                        ? 'bg-[#2848F0] text-white border-[#2848F0] dark:bg-rose-600 dark:border-rose-600 shadow-xs'
+                        : 'bg-white text-[#5B5B66] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -664,7 +635,7 @@ export function YouTubeSearchTab({
             <p className="text-xs text-[#5B5B66] dark:text-slate-400 max-w-md mx-auto">
               {filters.type === 'channel'
                 ? 'Ingresa un @handle (ej. @MrBeast), URL del canal o elige uno popular para ver todo su catálogo ordenable.'
-                : 'Escribe una palabra clave o selecciona 1. Videos (predeterminado), Shorts o Por Usuario (@) en la barra superior.'}
+                : 'Escribe una palabra clave o selecciona 1. Videos (predeterminado), Shorts o Por Usuario (@) debajo del buscador.'}
             </p>
           </div>
 
@@ -710,7 +681,7 @@ export function YouTubeSearchTab({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {displayedResults.slice(0, visibleCount).map((video) => {
               const isShort =
                 video.badges?.includes('Shorts') ||
@@ -724,7 +695,7 @@ export function YouTubeSearchTab({
                 <div
                   key={video.id}
                   onClick={() => handleSelectVideo(video)}
-                  className="group flex flex-col rounded-2xl border border-neutral-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 cursor-pointer relative"
+                  className="group flex flex-col rounded-xl border border-neutral-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 cursor-pointer relative"
                 >
                   {/* Miniatura con duración destacada */}
                   <div className="relative aspect-video w-full overflow-hidden bg-neutral-900">
@@ -740,48 +711,48 @@ export function YouTubeSearchTab({
                       type="button"
                       onClick={(e) => handleCopyLink(video.id, e)}
                       title="Copiar enlace del video"
-                      className="absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-lg bg-black/75 hover:bg-black/95 text-white backdrop-blur-md transition-all shadow-md cursor-pointer hover:scale-105 active:scale-95 border border-white/10"
+                      className="absolute top-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-lg bg-black/75 hover:bg-black/95 text-white backdrop-blur-md transition-all shadow-md cursor-pointer hover:scale-105 active:scale-95 border border-white/10"
                     >
                       {copiedVideoId === video.id ? (
-                        <Check className="h-4 w-4 text-emerald-400 stroke-[2.5]" />
+                        <Check className="h-3.5 w-3.5 text-emerald-400 stroke-[2.5]" />
                       ) : (
-                        <Copy className="h-4 w-4 text-slate-200" />
+                        <Copy className="h-3.5 w-3.5 text-slate-200" />
                       )}
                     </button>
 
                     {/* Botón de reproducción en hover */}
                     <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-[#121111] shadow-lg backdrop-blur-xs">
-                        <Play className="h-5 w-5 fill-current ml-0.5" />
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#121111] shadow-lg backdrop-blur-xs">
+                        <Play className="h-4 w-4 fill-current ml-0.5" />
                       </div>
                     </div>
 
                     {/* Badge de Shorts o En Vivo en esquina superior */}
                     {isShort ? (
-                      <div className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
-                        <Flame className="h-3 w-3 fill-current" />
+                      <div className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-red-600 px-1.5 py-0.5 text-[9.5px] font-bold text-white shadow-sm">
+                        <Flame className="h-2.5 w-2.5 fill-current" />
                         <span>SHORTS</span>
                       </div>
                     ) : isLive ? (
-                      <div className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
-                        <Radio className="h-3 w-3 animate-pulse" />
+                      <div className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-rose-600 px-1.5 py-0.5 text-[9.5px] font-bold text-white shadow-sm">
+                        <Radio className="h-2.5 w-2.5 animate-pulse" />
                         <span>EN VIVO</span>
                       </div>
                     ) : null}
 
                     {/* DURACIÓN VISIBLE SIEMPRE */}
-                    <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
-                      <span className="rounded-md bg-black/85 px-2 py-0.5 text-[11px] font-mono font-bold text-white backdrop-blur-xs shadow-xs">
+                    <div className="absolute bottom-1.5 right-1.5 flex items-center">
+                      <span className="rounded-md bg-black/85 px-1.5 py-0.5 text-[10px] font-mono font-bold text-white backdrop-blur-xs shadow-xs tabular-nums">
                         {video.durationText || '0:00'}
                       </span>
                     </div>
                   </div>
 
                   {/* Contenido de la tarjeta */}
-                  <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                    <div className="space-y-2">
+                  <div className="p-3 xl:p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
+                    <div className="space-y-1.5">
                       <h3
-                        className="text-xs sm:text-sm font-bold text-[#121111] dark:text-slate-100 font-heading line-clamp-2 leading-snug group-hover:text-[#2848F0] dark:group-hover:text-rose-400 transition-colors"
+                        className="text-xs xl:text-[13px] font-bold text-[#121111] dark:text-slate-100 font-heading line-clamp-2 leading-snug group-hover:text-[#2848F0] dark:group-hover:text-rose-400 transition-colors"
                         title={video.title}
                       >
                         {video.title}
@@ -795,58 +766,53 @@ export function YouTubeSearchTab({
                             onOpenChannel(video.channelId || video.channelUrl || video.channelTitle);
                           }
                         }}
-                        className="flex items-center gap-1.5 text-xs text-[#5B5B66] hover:text-[#2848F0] dark:text-slate-400 dark:hover:text-rose-400 font-semibold group/ch transition-colors cursor-pointer text-left"
+                        className="flex items-center gap-1.5 text-[11px] xl:text-xs text-[#5B5B66] hover:text-[#2848F0] dark:text-slate-400 dark:hover:text-rose-400 font-semibold group/ch transition-colors cursor-pointer text-left w-full"
                         title={onOpenChannel ? `Ver canal y todos los videos de ${video.channelTitle}` : undefined}
                       >
-                        <User className="h-3.5 w-3.5 shrink-0 text-[#2848F0] dark:text-rose-400" />
+                        <User className="h-3 w-3 shrink-0 text-[#2848F0] dark:text-rose-400" />
                         <span className="truncate group-hover/ch:underline">{video.channelTitle}</span>
-                        {onOpenChannel && (
-                          <span className="text-[10px] text-[#5B5B66]/70 dark:text-slate-500 font-normal">
-                            · Ver canal
-                          </span>
-                        )}
                       </button>
 
                       {/* DATOS DE VISITAS, COMENTARIOS Y DURACIÓN */}
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono pt-1 text-[#5B5B66] dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] xl:text-[11px] font-mono pt-0.5 text-[#5B5B66] dark:text-slate-400 tabular-nums">
                         <span className="flex items-center gap-1 font-semibold text-[#121111] dark:text-slate-200" title="Número de visitas">
-                          <Eye className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
+                          <Eye className="h-3 w-3 shrink-0 text-[#2848F0] dark:text-rose-400" />
                           <span>{video.viewCountText || '0 vistas'}</span>
                         </span>
 
                         {/* CANTIDAD REAL DE COMENTARIOS (solo cuando está disponible) */}
                         {video.commentCountText && (
                           <span className="flex items-center gap-1 font-semibold text-indigo-700 dark:text-indigo-400" title="Cantidad real de comentarios del video">
-                            <MessageSquare className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                            <MessageSquare className="h-3 w-3 shrink-0 text-indigo-600 dark:text-indigo-400" />
                             <span>
                               {video.commentCountText.toLowerCase().includes('comentario')
                                 ? video.commentCountText
-                                : `${video.commentCountText} comentarios`}
+                                : `${video.commentCountText} com.`}
                             </span>
                           </span>
                         )}
 
                         <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400" title="Duración del video">
-                          <Clock className="h-3.5 w-3.5" />
+                          <Clock className="h-3 w-3 shrink-0" />
                           <span>{video.durationText || '0:00'}</span>
                         </span>
 
                         {video.publishedAt && (
                           <span className="flex items-center gap-1" title="Fecha de subida">
-                            <Calendar className="h-3 w-3" />
+                            <Calendar className="h-3 w-3 shrink-0" />
                             <span>{video.publishedAt}</span>
                           </span>
                         )}
                       </div>
 
                       {video.description && (
-                        <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 line-clamp-2 leading-relaxed pt-0.5">
+                        <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 line-clamp-2 leading-snug pt-0.5">
                           {video.description}
                         </p>
                       )}
                     </div>
 
-                    <div className="pt-2 border-t border-neutral-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-[#2848F0] dark:text-rose-400 font-bold">
+                    <div className="pt-2 border-t border-neutral-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-[#2848F0] dark:text-rose-400 font-bold">
                       <span>Ver ficha, tags y comentarios</span>
                       <span className="group-hover:translate-x-1 transition-transform">→</span>
                     </div>

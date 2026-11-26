@@ -409,6 +409,51 @@ export class SupabaseContentRepository implements IContentRepository {
     return video.videoId;
   }
 
+  async recordWatchHistory(video: YouTubeVideoMetadata): Promise<void> {
+    // 1. Asegurar metadatos deduplicados en public.videos (preservando isFavorite)
+    await this.saveVideo(video);
+
+    const nowIso = new Date().toISOString();
+
+    // 2. Consultar el último registro del historial para evitar duplicados consecutivos (A -> A)
+    const { data: latest, error: latestError } = await this.supabase
+      .from('watch_history')
+      .select('id, video_id')
+      .order('watched_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (latestError) {
+      throw new Error(`Error al consultar historial de reproducción: ${latestError.message}`);
+    }
+
+    if (latest && latest.video_id === video.videoId) {
+      // Mismo video visto de forma consecutiva: solo actualizar la hora de reproducción
+      const { error: updateError } = await this.supabase
+        .from('watch_history')
+        .update({ watched_at: nowIso })
+        .eq('id', latest.id);
+
+      if (updateError) {
+        throw new Error(`Error al actualizar historial de reproducción: ${updateError.message}`);
+      }
+      return;
+    }
+
+    // Video distinto al último visto (ej. A -> B -> C -> A): insertar nuevo registro cronológico
+    const { error: insertError } = await this.supabase
+      .from('watch_history')
+      .insert({
+        video_id: video.videoId,
+        watched_at: nowIso,
+      });
+
+    if (insertError) {
+      throw new Error(`Error al registrar video en watch_history: ${insertError.message}`);
+    }
+  }
+
   async getVideo(videoId: string): Promise<YouTubeVideoMetadata | undefined> {
     const { data, error } = await this.supabase
       .from('videos')
@@ -431,18 +476,53 @@ export class SupabaseContentRepository implements IContentRepository {
   }
 
   async getHistoryVideos(): Promise<YouTubeVideoMetadata[]> {
-    const [videosRes, clearedAtRaw] = await Promise.all([
-      this.supabase
-        .from('videos')
-        .select('*')
-        .order('created_at', { ascending: false }),
-      this.getSetting<number>('history_cleared_at'),
-    ]);
+    const { data: historyRows, error: historyError } = await this.supabase
+      .from('watch_history')
+      .select('id, video_id, watched_at')
+      .order('watched_at', { ascending: false })
+      .order('id', { ascending: false });
 
-    if (videosRes.error || !videosRes.data) return [];
-    const cutoff = Math.max(Number(clearedAtRaw) || 0, 86400000);
-    const mapped = videosRes.data.map(mapVideoFromRow);
-    return mapped.filter((v) => v.createdAt > cutoff);
+    if (historyError || !historyRows || historyRows.length === 0) {
+      return [];
+    }
+
+    const uniqueIds = Array.from(
+      new Set(
+        historyRows
+          .map((row: { video_id?: string }) => row.video_id)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+
+    if (uniqueIds.length === 0) return [];
+
+    const { data: videoRows, error: videoError } = await this.supabase
+      .from('videos')
+      .select('*')
+      .in('video_id', uniqueIds);
+
+    if (videoError || !videoRows) return [];
+
+    const videoMap = new Map<string, YouTubeVideoMetadata>();
+    for (const row of videoRows) {
+      const mapped = mapVideoFromRow(row);
+      videoMap.set(mapped.videoId, mapped);
+    }
+
+    const result: YouTubeVideoMetadata[] = [];
+    for (const entry of historyRows as Array<{ id: number; video_id: string; watched_at: string }>) {
+      const meta = videoMap.get(entry.video_id);
+      if (!meta) continue;
+      const watchedAtMs = toMs(entry.watched_at);
+      result.push({
+        ...meta,
+        historyEntryId: Number(entry.id),
+        watchedAt: watchedAtMs,
+        createdAt: watchedAtMs,
+      });
+    }
+
+    return result;
   }
 
   async getFavoriteVideos(): Promise<YouTubeVideoMetadata[]> {
@@ -459,60 +539,33 @@ export class SupabaseContentRepository implements IContentRepository {
   }
 
   async clearVideoHistory(): Promise<void> {
-    // Proteger videos que tienen borradores de IA (generated_content tiene FK ON DELETE CASCADE)
-    const { data: draftRows } = await this.supabase
-      .from('generated_content')
-      .select('video_id');
+    // Eliminar ÚNICAMENTE las filas de watch_history; nunca tocar public.videos (Favoritos), playlists ni borradores IA
+    const { error } = await this.supabase
+      .from('watch_history')
+      .delete()
+      .gte('id', 0);
 
-    const protectedDraftIds = new Set(
-      (draftRows || [])
-        .map((r: { video_id?: string }) => r.video_id)
-        .filter((id): id is string => Boolean(id))
-    );
-
-    if (protectedDraftIds.size === 0) {
-      const { error } = await this.supabase
-        .from('videos')
-        .delete()
-        .or('is_favorite.eq.false,is_favorite.is.null');
-      if (error) {
-        throw new Error(`Error al eliminar historial de videos en Supabase: ${error.message}`);
-      }
-    } else {
-      const { data: nonFavRows, error: fetchErr } = await this.supabase
-        .from('videos')
-        .select('video_id')
-        .or('is_favorite.eq.false,is_favorite.is.null');
-
-      if (fetchErr) {
-        throw new Error(`Error al consultar historial en Supabase: ${fetchErr.message}`);
-      }
-
-      const idsToDelete = (nonFavRows || [])
-        .map((r: { video_id?: string }) => r.video_id)
-        .filter((id): id is string => Boolean(id))
-        .filter((id) => !protectedDraftIds.has(id));
-
-      if (idsToDelete.length > 0) {
-        const { error: delErr } = await this.supabase
-          .from('videos')
-          .delete()
-          .in('video_id', idsToDelete);
-        if (delErr) {
-          throw new Error(`Error al eliminar historial de videos en Supabase: ${delErr.message}`);
-        }
-      }
+    if (error) {
+      throw new Error(`Error al eliminar historial de videos en Supabase: ${error.message}`);
     }
-
-    // Marcar instante de limpieza para ocultar del historial los videos favoritos conservados
-    await this.setSetting('history_cleared_at', Date.now());
 
     await this.logOperation({
       operationType: 'storage_clear',
       status: 'success',
-      message: 'Historial de videos eliminado (favoritos y listas conservados intactos)',
+      message: 'Historial de reproducción eliminado (favoritos y listas conservados intactos)',
       timestamp: Date.now(),
     });
+  }
+
+  async deleteHistoryEntry(historyEntryId: number): Promise<void> {
+    const { error } = await this.supabase
+      .from('watch_history')
+      .delete()
+      .eq('id', historyEntryId);
+
+    if (error) {
+      throw new Error(`Error al eliminar registro del historial: ${error.message}`);
+    }
   }
 
   async toggleFavorite(videoId: string): Promise<boolean> {
@@ -1409,6 +1462,7 @@ export class SupabaseContentRepository implements IContentRepository {
   async exportFullBackupData(): Promise<Record<string, unknown[]>> {
     const [
       videos,
+      watch_history_res,
       transcripts,
       generated_content,
       operations,
@@ -1424,6 +1478,11 @@ export class SupabaseContentRepository implements IContentRepository {
       pau_video_states_res,
     ] = await Promise.all([
       this.getAllVideos(),
+      this.supabase
+        .from('watch_history')
+        .select('*')
+        .order('watched_at', { ascending: false })
+        .order('id', { ascending: false }),
       this.supabase.from('transcripts').select('*'),
       this.getAllGeneratedContent(),
       this.getOperations(100),
@@ -1441,6 +1500,7 @@ export class SupabaseContentRepository implements IContentRepository {
 
     return {
       videos,
+      watch_history: watch_history_res.data || [],
       transcripts: (transcripts.data || []).map(mapTranscriptFromRow),
       generated_content,
       operations,
@@ -1549,6 +1609,19 @@ export class SupabaseContentRepository implements IContentRepository {
     }
 
     // 2. Tablas dependientes (con Foreign Keys)
+    if (Array.isArray(tables.watch_history) && tables.watch_history.length > 0) {
+      const rows = (tables.watch_history as any[])
+        .filter((r) => Boolean(r.video_id ?? r.videoId))
+        .map((r) => ({
+          video_id: r.video_id ?? r.videoId,
+          watched_at: toIso(r.watched_at ?? r.watchedAt),
+        }));
+      if (rows.length > 0) {
+        await this.supabase.from('watch_history').insert(rows);
+      }
+      counts.watch_history = rows.length;
+    }
+
     if (Array.isArray(tables.transcripts) && tables.transcripts.length > 0) {
       for (const raw of tables.transcripts as any[]) {
         await this.saveTranscript(mapTranscriptFromRow(raw));
@@ -1635,6 +1708,7 @@ export class SupabaseContentRepository implements IContentRepository {
   // ------------------------- Mantenimiento -------------------------
   async clearAllData(): Promise<void> {
     await Promise.all([
+      this.supabase.from('watch_history').delete().gte('id', 0),
       this.supabase.from('transcripts').delete().gte('id', 0),
       this.supabase.from('comments').delete().neq('video_id', ''),
       this.supabase.from('generated_content').delete().gte('id', 0),

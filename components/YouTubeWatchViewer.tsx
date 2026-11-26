@@ -622,7 +622,7 @@ export function YouTubeWatchViewer({
               createdAt: Date.now(),
             };
 
-        await getContentRepository().saveVideo(videoToRecord);
+        await getContentRepository().recordWatchHistory(videoToRecord);
         if (isMounted && onFavoriteChanged) {
           onFavoriteChanged();
         }

@@ -219,8 +219,8 @@ export default function HomePage() {
         setActiveTab('downloads');
       }
 
-      // 2. Guardar en Supabase
-      await repository.saveVideo(data);
+      // 2. Guardar metadatos y registrar en historial cronológico (watch_history)
+      await repository.recordWatchHistory(data);
 
       // 3. Consultar transcripción en caché o solicitarla
       const cachedTranscript = await repository.getTranscript(videoId);
@@ -335,10 +335,14 @@ export default function HomePage() {
     }
   };
 
-  const handleDeleteVideo = async (videoId: string) => {
-    await repository.deleteVideo(videoId);
-    if (metadata?.videoId === videoId) {
-      handleResetDashboard();
+  const handleDeleteVideo = async (videoId: string, historyEntryId?: number) => {
+    if (typeof historyEntryId === 'number') {
+      await repository.deleteHistoryEntry(historyEntryId);
+    } else {
+      await repository.deleteVideo(videoId);
+      if (metadata?.videoId === videoId) {
+        handleResetDashboard();
+      }
     }
     await refreshLibraryData();
   };

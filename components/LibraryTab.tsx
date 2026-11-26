@@ -25,7 +25,7 @@ interface LibraryTabProps {
   storageInfo: StorageEstimateInfo;
   onSelectVideo: (videoId: string) => void;
   onOpenVideoWatch?: (video: YouTubeSearchResultItem) => void;
-  onDeleteVideo: (videoId: string) => Promise<void>;
+  onDeleteVideo: (videoId: string, historyEntryId?: number) => Promise<void>;
   onDeleteDraft: (id: number) => Promise<void>;
   onToggleFavorite: (videoId: string) => Promise<void>;
   onClearHistory: () => Promise<void>;
@@ -215,9 +215,13 @@ export function LibraryTab({
 
           {filteredVideos.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredVideos.map((video) => (
+              {filteredVideos.map((video, idx) => (
                 <div
-                  key={video.videoId}
+                  key={
+                    video.historyEntryId !== undefined
+                      ? `hist-${video.historyEntryId}`
+                      : `vid-${video.videoId}-${idx}`
+                  }
                   className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200/90 bg-white shadow-xs transition-all hover:shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700"
                 >
                   <div
@@ -260,6 +264,18 @@ export function LibraryTab({
                         {video.title}
                       </h4>
                       <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">{video.channelTitle}</p>
+                      {(video.watchedAt || video.createdAt) && (
+                        <p className="text-[10px] font-mono text-[#5B5B66]/80 dark:text-slate-500 tabular-nums">
+                          Visto:{' '}
+                          {new Date(video.watchedAt || video.createdAt).toLocaleString('es-ES', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-slate-800/80">
@@ -272,7 +288,7 @@ export function LibraryTab({
                       </button>
 
                       <button
-                        onClick={() => onDeleteVideo(video.videoId)}
+                        onClick={() => onDeleteVideo(video.videoId, video.historyEntryId)}
                         className="text-[#5B5B66] hover:text-rose-600 dark:text-slate-500 dark:hover:text-rose-400 transition-colors p-1 cursor-pointer"
                         title="Eliminar del historial"
                       >
