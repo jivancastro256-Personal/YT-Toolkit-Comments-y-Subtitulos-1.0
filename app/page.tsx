@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import { Sidebar, TabType } from '@/components/Sidebar';
+import { useMobileMiniPlayer } from '@/components/MobileMiniPlayerContext';
 import { Navbar } from '@/components/Navbar';
 import { RepurposingStudioTab } from '@/components/RepurposingStudioTab';
 import { LibraryTab } from '@/components/LibraryTab';
@@ -68,23 +69,50 @@ export default function HomePage() {
   const [isChannelLoading, setIsChannelLoading] = useState(false);
   const [channelError, setChannelError] = useState<string | null>(null);
 
-  // Preferencias persistentes en Supabase (app_settings)
+  // Preferencias persistentes en Supabase (app_settings) separadas por dispositivo: móvil oscuro / escritorio claro
   const [apiKey, setApiKey] = useSupabaseSettingString('yt_api_key', '');
-  const [theme, setTheme] = useSupabaseSettingString('yt_theme', 'dark');
+  const [mobileTheme, setMobileTheme] = useSupabaseSettingString('yt_theme_mobile', 'dark');
+  const [desktopTheme, setDesktopTheme] = useSupabaseSettingString('yt_theme_desktop', 'light');
   const [autoAnalyze, setAutoAnalyze] = useSupabaseSettingBoolean('yt_auto_analyze', true);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useSupabaseSettingBoolean(
     'yt_sidebar_collapsed',
     false
   );
 
+  const isMobileViewport = useSyncExternalStore(
+    (cb) => {
+      if (typeof window === 'undefined') return () => {};
+      const mq = window.matchMedia('(max-width: 767px)');
+      mq.addEventListener('change', cb);
+      return () => mq.removeEventListener('change', cb);
+    },
+    () => (typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false),
+    () => false
+  );
+
+  const theme = isMobileViewport ? mobileTheme : desktopTheme;
+
+  const miniPlayer = useMobileMiniPlayer();
+  const clearMinimized = miniPlayer?.clearMinimized;
+  const registerExpandHandler = miniPlayer?.registerExpandHandler;
+
+  useEffect(() => {
+    if (!registerExpandHandler) return;
+    return registerExpandHandler((video) => {
+      setActiveWatchVideo(video);
+    });
+  }, [registerExpandHandler]);
+
   const repository = getContentRepository();
 
-  // Sincronizar tema oscuro
+  // Sincronizar clase dark y colorScheme sin parpadeo
   useEffect(() => {
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
+      document.documentElement.style.colorScheme = 'dark';
     } else {
       document.documentElement.classList.remove('dark');
+      document.documentElement.style.colorScheme = 'light';
     }
   }, [theme]);
 
@@ -165,7 +193,11 @@ export default function HomePage() {
   }, [repository]);
 
   const handleChangeTheme = (newTheme: string) => {
-    setTheme(newTheme);
+    if (isMobileViewport) {
+      setMobileTheme(newTheme);
+    } else {
+      setDesktopTheme(newTheme);
+    }
   };
 
   const handleSaveApiKey = (newKey: string) => {
@@ -181,6 +213,7 @@ export default function HomePage() {
 
   // Abrir reproductor detallado de video tipo YouTube Watch
   const handleOpenWatchVideo = (video: YouTubeSearchResultItem) => {
+    clearMinimized?.();
     setActiveWatchVideo(video);
   };
 
@@ -581,6 +614,11 @@ export default function HomePage() {
               onSaveApiKey={handleSaveApiKey}
               theme={theme}
               onChangeTheme={handleChangeTheme}
+              mobileTheme={mobileTheme}
+              desktopTheme={desktopTheme}
+              onChangeMobileTheme={setMobileTheme}
+              onChangeDesktopTheme={setDesktopTheme}
+              isMobileViewport={isMobileViewport}
               autoAnalyze={autoAnalyze}
               onToggleAutoAnalyze={setAutoAnalyze}
               isSidebarCollapsed={isSidebarCollapsed}

@@ -29,6 +29,8 @@ import {
   Sparkles,
   X,
   Smartphone,
+  Monitor,
+  RefreshCw,
 } from 'lucide-react';
 import {
   AppErrorLogRecord,
@@ -53,6 +55,11 @@ interface SettingsDashboardViewProps {
   onSaveApiKey: (key: string) => void;
   theme: string;
   onChangeTheme: (theme: string) => void;
+  mobileTheme?: string;
+  desktopTheme?: string;
+  onChangeMobileTheme?: (theme: string) => void;
+  onChangeDesktopTheme?: (theme: string) => void;
+  isMobileViewport?: boolean;
   autoAnalyze: boolean;
   onToggleAutoAnalyze: (value: boolean) => void;
   isSidebarCollapsed: boolean;
@@ -132,6 +139,11 @@ export function SettingsDashboardView({
   onSaveApiKey,
   theme,
   onChangeTheme,
+  mobileTheme,
+  desktopTheme,
+  onChangeMobileTheme,
+  onChangeDesktopTheme,
+  isMobileViewport = false,
   autoAnalyze,
   onToggleAutoAnalyze,
   isSidebarCollapsed,
@@ -546,7 +558,8 @@ export function SettingsDashboardView({
       const now = Date.now();
 
       const localSettings: Record<string, unknown> = {
-        yt_theme: allSettings.yt_theme ?? null,
+        yt_theme_mobile: allSettings.yt_theme_mobile ?? null,
+        yt_theme_desktop: allSettings.yt_theme_desktop ?? null,
         yt_auto_analyze: allSettings.yt_auto_analyze ?? null,
         yt_sidebar_collapsed: allSettings.yt_sidebar_collapsed ?? null,
         pau_detector_prompt: allSettings.pau_detector_prompt ?? null,
@@ -554,6 +567,7 @@ export function SettingsDashboardView({
         pau_preferred_model: allSettings.pau_preferred_model ?? null,
         mobile_player_skin: allSettings.mobile_player_skin ?? null,
         mobile_autoplay_next: allSettings.mobile_autoplay_next ?? null,
+        mobile_background_mode: allSettings.mobile_background_mode ?? null,
       };
 
       const backupPayload = {
@@ -1488,56 +1502,110 @@ export function SettingsDashboardView({
       {/* ===================================================================== */}
       {subTab === 'preferences' && (
         <div className="space-y-5 max-w-4xl">
-          {/* Tema visual */}
+          {/* Tema visual por dispositivo (Móvil Oscuro por defecto / Escritorio Claro por defecto) */}
           <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
             <div className="flex items-center gap-2">
               <Palette className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
               <h2 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
-                Tema de la interfaz
+                Tema de la interfaz por dispositivo
               </h2>
             </div>
             <p className="text-xs text-[#5B5B66] dark:text-slate-400">
-              Elige entre el tema claro editorial o el modo oscuro para sesiones prolongadas.
+              Por defecto, en <strong>Móvil</strong> se usa el tema oscuro y en <strong>Escritorio</strong> el tema claro (sin parpadeos al iniciar). Puedes personalizarlos por separado aquí:
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {[
-                {
-                  id: 'light',
-                  title: 'Modo Claro',
-                  desc: 'Superficies blancas de alto contraste, estilo dashboard limpio.',
-                },
-                {
-                  id: 'dark',
-                  title: 'Modo Oscuro',
-                  desc: 'Paleta oscura cinematográfica con baja fatiga visual.',
-                },
-              ].map((option) => {
-                const selected = theme === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => onChangeTheme(option.id)}
-                    className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
-                      selected
-                        ? 'border-[#0B66C3] bg-blue-50/40 ring-2 ring-[#0B66C3]/15 dark:border-rose-500 dark:bg-rose-950/20 dark:ring-rose-500/20'
-                        : 'border-neutral-200 dark:border-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-800/50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#121111] dark:text-white">
-                        {option.title}
-                      </span>
-                      {selected && (
-                        <CheckCircle2 className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 mt-1">
-                      {option.desc}
-                    </p>
-                  </button>
-                );
-              })}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Preferencia Móvil */}
+              <div
+                className={`rounded-xl border p-4 space-y-3 ${
+                  isMobileViewport
+                    ? 'border-[#0B66C3] bg-blue-50/30 dark:border-rose-500 dark:bg-rose-950/15'
+                    : 'border-neutral-200 dark:border-slate-800'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
+                    <span className="text-xs font-bold text-[#121111] dark:text-white">
+                      En Móvil / PWA
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-medium text-[#5B5B66] dark:text-slate-400">
+                    {isMobileViewport ? 'Dispositivo actual' : 'Por defecto: Oscuro'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'dark', label: 'Oscuro' },
+                    { id: 'light', label: 'Claro' },
+                  ].map((opt) => {
+                    const active = (mobileTheme || (isMobileViewport ? theme : 'dark')) === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeMobileTheme ? onChangeMobileTheme(opt.id) : onChangeTheme(opt.id)
+                        }
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          active
+                            ? 'border-[#0B66C3] bg-[#0B66C3] text-white dark:border-rose-500 dark:bg-rose-600'
+                            : 'border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#121111] dark:text-slate-200'
+                        }`}
+                      >
+                        {active && <CheckCircle2 className="h-3.5 w-3.5" />}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Preferencia Escritorio */}
+              <div
+                className={`rounded-xl border p-4 space-y-3 ${
+                  !isMobileViewport
+                    ? 'border-[#0B66C3] bg-blue-50/30 dark:border-rose-500 dark:bg-rose-950/15'
+                    : 'border-neutral-200 dark:border-slate-800'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Monitor className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
+                    <span className="text-xs font-bold text-[#121111] dark:text-white">
+                      En Escritorio (PC)
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-medium text-[#5B5B66] dark:text-slate-400">
+                    {!isMobileViewport ? 'Dispositivo actual' : 'Por defecto: Claro'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'light', label: 'Claro' },
+                    { id: 'dark', label: 'Oscuro' },
+                  ].map((opt) => {
+                    const active = (desktopTheme || (!isMobileViewport ? theme : 'light')) === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeDesktopTheme ? onChangeDesktopTheme(opt.id) : onChangeTheme(opt.id)
+                        }
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          active
+                            ? 'border-[#0B66C3] bg-[#0B66C3] text-white dark:border-rose-500 dark:bg-rose-600'
+                            : 'border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[#121111] dark:text-slate-200'
+                        }`}
+                      >
+                        {active && <CheckCircle2 className="h-3.5 w-3.5" />}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </section>
 
@@ -1643,8 +1711,29 @@ export function SettingsDashboardView({
                 </div>
               </div>
 
-              <div className="shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <PWAInstallButton variant="settings" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    void (async () => {
+                      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+                        const reg = await navigator.serviceWorker.getRegistration();
+                        if (reg) {
+                          await reg.update().catch(() => {});
+                          if (reg.waiting) {
+                            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                          }
+                        }
+                      }
+                      window.location.reload();
+                    })();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-800 hover:bg-neutral-100 dark:hover:bg-slate-700 px-3.5 py-2.5 text-xs font-semibold text-[#121111] dark:text-slate-200 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Buscar actualización</span>
+                </button>
               </div>
             </div>
           </section>
