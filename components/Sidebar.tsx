@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { YouTubeVideoMetadata } from '@/lib/types';
 import { formatDuration } from '@/lib/youtube';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export type TabType =
   | 'search'
@@ -300,6 +301,9 @@ export function Sidebar({
             </span>
           </div>
         )}
+
+        {/* Botón Instalar PWA (solo visible si aún no está instalada) */}
+        <PWAInstallButton variant="sidebar" compact={compact} />
 
         {/* Fila: Modo Claro/Oscuro y Ajustes */}
         <div className={compact ? 'flex flex-col gap-1.5 w-full' : 'grid grid-cols-2 gap-1.5'}>

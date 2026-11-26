@@ -44,6 +44,7 @@ import { APP_ERROR_EVENT } from '@/lib/error-logger';
 import { readApiJson } from '@/lib/safe-fetch-json';
 import { SUPABASE_SCHEMA_SQL } from '@/lib/supabase-schema';
 import { PROVIDER_MODEL_PRESETS } from '@/components/script-intelligence/ModelExecutionSelector';
+import { PWAInstallButton } from '@/components/PWAInstallButton';
 
 export type SettingsSubTab = 'providers' | 'backup' | 'preferences' | 'errors' | 'migration';
 
@@ -1621,6 +1622,31 @@ export function SettingsDashboardView({
                 ))}
               </div>
             )}
+          </section>
+
+          {/* Aplicación Instalable (PWA) */}
+          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <img
+                  src="/pwa-192x192.png"
+                  alt="Icono de YT Content"
+                  className="h-12 w-12 rounded-2xl shrink-0 shadow-xs"
+                />
+                <div className="space-y-0.5">
+                  <h2 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                    Aplicación Instalable (PWA) · YT Content
+                  </h2>
+                  <p className="text-xs text-[#5B5B66] dark:text-slate-400 leading-relaxed">
+                    Lleva YT Content en la pantalla de inicio de tu celular o escritorio como aplicación independiente sin barra de navegador.
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0">
+                <PWAInstallButton variant="settings" />
+              </div>
+            </div>
           </section>
 
           {/* Barra lateral y comportamiento */}

@@ -3,6 +3,7 @@
 import React from 'react';
 import { Menu, Youtube } from 'lucide-react';
 import { TabType } from './Sidebar';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   activeTab?: TabType;
@@ -52,7 +53,9 @@ export function Navbar({ onOpenMobileMenu, onGoHome }: NavbarProps) {
           </span>
         </button>
 
-        <div className="w-9" />
+        <div className="min-w-9 flex items-center justify-end">
+          <PWAInstallButton variant="navbar" />
+        </div>
       </div>
     </header>
   );
