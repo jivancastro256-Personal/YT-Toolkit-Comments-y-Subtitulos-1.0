@@ -34,6 +34,7 @@ interface YouTubeSearchTabProps {
   channelError?: string | null;
   resetSignal?: number; // Señal para volver al Buscador de Videos principal (#1)
   homeResetSignal?: number; // Señal para restablecer por completo la página principal desde el logo
+  externalSearchRequest?: { query: string; nonce: number } | null;
   onFavoriteChanged?: () => void;
 }
 
@@ -60,9 +61,10 @@ export function YouTubeSearchTab({
   initialType,
   resetSignal,
   homeResetSignal,
+  externalSearchRequest,
   onFavoriteChanged,
 }: YouTubeSearchTabProps) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(externalSearchRequest?.query ?? '');
   const [results, setResults] = useState<YouTubeSearchResultItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +147,20 @@ export function YouTubeSearchTab({
   if (initialType !== prevInitialType) {
     setPrevInitialType(initialType);
     setFilters((prev) => ({ ...prev, type: initialType || 'video' }));
+  }
+
+  // Ejecutar búsqueda rápida solicitada desde el reproductor móvil
+  const [prevExternalNonce, setPrevExternalNonce] = useState<number>(
+    externalSearchRequest?.nonce ?? 0
+  );
+  if (externalSearchRequest && externalSearchRequest.nonce !== prevExternalNonce) {
+    setPrevExternalNonce(externalSearchRequest.nonce);
+    setSelectedVideo(null);
+    setQuery(externalSearchRequest.query);
+    setFilters({ ...DEFAULT_FILTERS, type: 'video' });
+    setIsLoading(true);
+    setError(null);
+    setHasSearched(true);
   }
 
   // Conteo de filtros activos
@@ -253,6 +269,16 @@ export function YouTubeSearchTab({
     }
   };
 
+  useEffect(() => {
+    if (!externalSearchRequest || !externalSearchRequest.query.trim()) return;
+    const term = externalSearchRequest.query;
+    const timer = setTimeout(() => {
+      void handleSearch(term, { ...DEFAULT_FILTERS, type: 'video' });
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalSearchRequest?.nonce]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     handleSearch(query);
@@ -304,7 +330,16 @@ export function YouTubeSearchTab({
         apiKey={apiKey}
         onOpenChannel={onOpenChannel}
         onFavoriteChanged={onFavoriteChanged}
-        onNavigateToSearch={() => setSelectedVideo(null)}
+        onNavigateToSearch={(searchTerm?: string) => {
+          setSelectedVideo(null);
+          if (searchTerm && searchTerm.trim()) {
+            const clean = searchTerm.trim();
+            const nextFilters: SearchFiltersState = { ...DEFAULT_FILTERS, type: 'video' };
+            setQuery(clean);
+            setFilters(nextFilters);
+            void handleSearch(clean, nextFilters);
+          }
+        }}
       />
     );
   }

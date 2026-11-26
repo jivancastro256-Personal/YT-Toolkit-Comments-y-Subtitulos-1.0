@@ -65,7 +65,7 @@ interface YouTubeWatchViewerProps {
   apiKey?: string;
   onOpenChannel?: (channelQuery: string) => void;
   onFavoriteChanged?: () => void;
-  onNavigateToSearch?: () => void;
+  onNavigateToSearch?: (searchTerm?: string) => void;
 }
 
 // Función auxiliar para formatear texto de descripción con enlaces interactivos
@@ -1137,9 +1137,9 @@ export function YouTubeWatchViewer({
           onLoadMoreRelated={handleLoadMoreRelated}
           onSelectVideo={(nextVideo) => setCurrentVideo(nextVideo)}
           onBackToResults={onBackToResults}
-          onNavigateToSearch={() => {
+          onNavigateToSearch={(searchTerm?: string) => {
             if (onNavigateToSearch) {
-              onNavigateToSearch();
+              onNavigateToSearch(searchTerm);
             } else {
               onBackToResults();
             }

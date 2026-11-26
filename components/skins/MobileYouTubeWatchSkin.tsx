@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Search,
   Menu,
   X,
@@ -176,7 +177,7 @@ export interface MobileYouTubeWatchSkinProps {
   onLoadMoreRelated: () => void;
   onSelectVideo: (nextVideo: YouTubeSearchResultItem) => void;
   onBackToResults: () => void;
-  onNavigateToSearch: () => void;
+  onNavigateToSearch: (searchTerm?: string) => void;
   onOpenChannel?: (channelQuery: string) => void;
   onToggleFavorite: () => void;
   onOpenPlaylistModal: () => void;
@@ -251,6 +252,9 @@ export function MobileYouTubeWatchSkin({
   const [isDescExpanded, setIsDescExpanded] = useState(false);
   const [isCommentsExpanded, setIsCommentsExpanded] = useState(false);
   const [isFabOpen, setIsFabOpen] = useState(false);
+  const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
+  const [quickSearchText, setQuickSearchText] = useState('');
+  const quickSearchInputRef = useRef<HTMLInputElement | null>(null);
   const [ytReady, setYtReady] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
 
@@ -261,7 +265,17 @@ export function MobileYouTubeWatchSkin({
     setIsDescExpanded(false);
     setIsCommentsExpanded(false);
     setIsFabOpen(false);
+    setIsQuickSearchOpen(false);
+    setQuickSearchText('');
   }
+
+  useEffect(() => {
+    if (!isQuickSearchOpen) return;
+    const timer = setTimeout(() => {
+      quickSearchInputRef.current?.focus();
+    }, 40);
+    return () => clearTimeout(timer);
+  }, [isQuickSearchOpen]);
 
   // Bloquear scroll/fondo blanco del documento debajo mientras está activa la skin móvil (evita borde superior de 1px y doble scroll)
   useEffect(() => {
@@ -492,7 +506,7 @@ export function MobileYouTubeWatchSkin({
         className={
           isLandscape
             ? 'hidden'
-            : 'flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+            : 'flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-28 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.28)_transparent] [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/30'
         }
       >
         {/* 2. TÍTULO + METADATA COMPACTA + "...más" DESPLEGABLE */}
@@ -1006,7 +1020,7 @@ export function MobileYouTubeWatchSkin({
         {isFabOpen && (
           <div
             onClick={() => setIsFabOpen(false)}
-            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] -z-10"
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs -z-10"
           />
         )}
 
@@ -1031,15 +1045,15 @@ export function MobileYouTubeWatchSkin({
             </button>
           )}
 
-          {/* Botón Lupita / Buscador (A la izquierda del hamburguesa) */}
+          {/* Botón Lupita / Buscador rápido en popup (A la izquierda del hamburguesa) */}
           {isFabOpen && (
             <button
               type="button"
               onClick={() => {
                 setIsFabOpen(false);
-                onNavigateToSearch();
+                setIsQuickSearchOpen(true);
               }}
-              aria-label="Ir al buscador"
+              aria-label="Abrir buscador rápido"
               className="absolute right-16 bottom-0.5 flex flex-col items-center gap-1 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-150"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#2848F0] hover:bg-[#1E3AC7] border border-white/20 text-white shadow-xl">
@@ -1068,6 +1082,91 @@ export function MobileYouTubeWatchSkin({
           </button>
         </div>
       </div>
+
+      {/* 7. POPUP DE BÚSQUEDA RÁPIDA EN EL CENTRO (al tocar la lupita) */}
+      {isQuickSearchOpen && (
+        <div
+          onClick={() => setIsQuickSearchOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md px-5 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-[#1A1A1D]/95 border border-white/15 p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#2848F0]/20 text-[#3EA6FF]">
+                  <Search className="h-4 w-4" />
+                </span>
+                <h2 className="text-sm font-bold text-white font-heading">
+                  Buscar en YouTube
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsQuickSearchOpen(false)}
+                aria-label="Cerrar buscador rápido"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2A2A2E] text-[#CCCCCC] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const term = quickSearchText.trim();
+                if (!term) return;
+                setIsQuickSearchOpen(false);
+                if (typeof document !== 'undefined') {
+                  const doc = document as Document & { webkitFullscreenElement?: Element | null };
+                  if (doc.fullscreenElement && typeof doc.exitFullscreen === 'function') {
+                    void doc.exitFullscreen().catch(() => {});
+                  }
+                }
+                onNavigateToSearch(term);
+              }}
+              className="space-y-3"
+            >
+              <div className="relative">
+                <input
+                  ref={quickSearchInputRef}
+                  type="search"
+                  enterKeyHint="search"
+                  autoFocus
+                  value={quickSearchText}
+                  onChange={(e) => setQuickSearchText(e.target.value)}
+                  placeholder="Escribe un tema, título o canal..."
+                  className="w-full rounded-xl bg-[#27272B] border border-white/15 px-3.5 py-3 pr-9 text-sm text-white placeholder-[#9999A1] focus:border-[#3EA6FF] focus:outline-none"
+                />
+                {quickSearchText && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickSearchText('');
+                      quickSearchInputRef.current?.focus();
+                    }}
+                    aria-label="Limpiar texto"
+                    className="absolute inset-y-0 right-2.5 flex items-center text-[#9999A1] hover:text-white cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={!quickSearchText.trim()}
+                aria-label="Buscar ahora"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] disabled:opacity-40 py-2.5 px-4 text-sm font-semibold text-white shadow-lg transition-colors cursor-pointer"
+              >
+                <span>Buscar</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

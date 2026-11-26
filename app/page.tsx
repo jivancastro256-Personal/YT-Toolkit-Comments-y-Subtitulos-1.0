@@ -40,6 +40,10 @@ import {
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<TabType>('search');
   const [resetSearchSignal, setResetSearchSignal] = useState(0);
+  const [pendingQuickSearch, setPendingQuickSearch] = useState<{
+    query: string;
+    nonce: number;
+  } | null>(null);
 
   const [metadata, setMetadata] = useState<YouTubeVideoMetadata | null>(null);
   const [transcript, setTranscript] = useState<VideoTranscript | null>(null);
@@ -183,6 +187,7 @@ export default function HomePage() {
   // Manejador de navegación de pestañas en la barra lateral
   const handleSelectTab = (tab: TabType) => {
     setActiveWatchVideo(null);
+    setPendingQuickSearch(null);
     if (tab === 'search') {
       // Volver al Buscador de Videos (#1) cerrando cualquier vista de canal o reproductor abierto
       setActiveChannel(null);
@@ -399,7 +404,20 @@ export default function HomePage() {
               apiKey={apiKey}
               onOpenChannel={handleOpenChannel}
               onFavoriteChanged={refreshLibraryData}
-              onNavigateToSearch={() => handleSelectTab('search')}
+              onNavigateToSearch={(searchTerm?: string) => {
+                if (searchTerm && searchTerm.trim()) {
+                  setActiveWatchVideo(null);
+                  setActiveChannel(null);
+                  setChannelError(null);
+                  setActiveTab('search');
+                  setPendingQuickSearch((prev) => ({
+                    query: searchTerm.trim(),
+                    nonce: (prev?.nonce || 0) + 1,
+                  }));
+                } else {
+                  handleSelectTab('search');
+                }
+              }}
             />
           ) : (
             <>
@@ -437,6 +455,7 @@ export default function HomePage() {
                     hasApiKey={Boolean(apiKey)}
                     onOpenSettings={() => handleSelectTab('settings')}
                     resetSignal={resetSearchSignal}
+                    externalSearchRequest={pendingQuickSearch}
                     onFavoriteChanged={refreshLibraryData}
                   />
                 )
