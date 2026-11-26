@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { YouTubeSearchResultItem } from '@/lib/types';
 import { YouTubeWatchViewer } from '@/components/YouTubeWatchViewer';
-import { useMobileMiniPlayer } from '@/components/MobileMiniPlayerContext';
 
 interface YouTubeSearchTabProps {
   apiKey?: string;
@@ -89,10 +88,7 @@ export function YouTubeSearchTab({
     }
   };
 
-  const miniPlayer = useMobileMiniPlayer();
-
   const handleSelectVideo = (video: YouTubeSearchResultItem) => {
-    miniPlayer?.clearMinimized();
     setSelectedVideo(video);
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.documentElement.scrollTo({ top: 0, behavior: 'instant' });

@@ -1,12 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import Script from 'next/script';
 import './globals.css';
 import { PWARegister } from '@/components/PWARegister';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
-import { MobileMiniPlayerProvider } from '@/components/MobileMiniPlayerContext';
-import { MobileFloatingMiniPlayer } from '@/components/MobileFloatingMiniPlayer';
-
-const THEME_INIT_SCRIPT = `(function(){try{var m=window.matchMedia('(max-width: 767px)').matches;var k=m?'yt_setting_yt_theme_mobile':'yt_setting_yt_theme_desktop';var s=localStorage.getItem(k);var t=(s==='light'||s==='dark')?s:(m?'dark':'light');var r=document.documentElement;if(t==='dark'){r.classList.add('dark');r.style.colorScheme='dark';}else{r.classList.remove('dark');r.style.colorScheme='light';}}catch(e){}})();`;
 
 export const viewport: Viewport = {
   themeColor: '#0F0F0F',
@@ -50,14 +45,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es" suppressHydrationWarning>
       <body className="min-h-screen bg-white text-[#121111] dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-[#2848F0] selection:text-white dark:selection:bg-rose-500 font-sans" suppressHydrationWarning>
-        <Script id="yt-theme-init" strategy="beforeInteractive">
-          {THEME_INIT_SCRIPT}
-        </Script>
         <PWARegister />
-        <MobileMiniPlayerProvider>
-          {children}
-          <MobileFloatingMiniPlayer />
-        </MobileMiniPlayerProvider>
+        {children}
         <OfflineIndicator />
       </body>
     </html>

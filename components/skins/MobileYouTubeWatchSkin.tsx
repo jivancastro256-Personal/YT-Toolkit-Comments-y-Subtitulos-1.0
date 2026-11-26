@@ -23,9 +23,6 @@ import {
   CheckCircle2,
   RefreshCw,
   Maximize,
-  PictureInPicture2,
-  Minimize2,
-  Headphones,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -33,8 +30,6 @@ import {
   YouTubeCommentItem,
 } from '@/lib/types';
 import { LiveChatDownloader } from '@/components/LiveChatDownloader';
-import { getContentRepository } from '@/lib/repository';
-import { useMobileMiniPlayer } from '@/components/MobileMiniPlayerContext';
 
 declare global {
   interface Window {
@@ -64,9 +59,6 @@ declare global {
 
 interface YTPlayerInstance {
   loadVideoById?: (videoId: string) => void;
-  getCurrentTime?: () => number;
-  pauseVideo?: () => void;
-  playVideo?: () => void;
   destroy?: () => void;
 }
 
@@ -266,33 +258,6 @@ export function MobileYouTubeWatchSkin({
   const [ytReady, setYtReady] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
 
-  // Modo segundo plano (HTML5 stream nativo para audio con pantalla apagada + Picture-in-Picture del sistema)
-  const miniPlayerCtx = useMobileMiniPlayer();
-  const nativeVideoRef = useRef<HTMLVideoElement | null>(null);
-  const [isBackgroundMode, setIsBackgroundMode] = useState(false);
-  const [nativeStartOffset, setNativeStartOffset] = useState(0);
-  const [nativeStreamBuffering, setNativeStreamBuffering] = useState(false);
-  const [nativeStreamFallbackNotice, setNativeStreamFallbackNotice] = useState<string | null>(null);
-
-  // Cargar preferencia de modo segundo plano desde Supabase
-  useEffect(() => {
-    let mounted = true;
-    void (async () => {
-      try {
-        const stored = await getContentRepository().getSetting<boolean>('mobile_background_mode');
-        if (mounted && typeof stored === 'boolean' && stored) {
-          setIsBackgroundMode(true);
-          setNativeStreamBuffering(true);
-        }
-      } catch {
-        // Silencioso
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
   // Reset UI states cleanly during render when changing video
   const [prevVideoId, setPrevVideoId] = useState(video.id);
   if (video.id !== prevVideoId) {
@@ -302,11 +267,6 @@ export function MobileYouTubeWatchSkin({
     setIsFabOpen(false);
     setIsQuickSearchOpen(false);
     setQuickSearchText('');
-    setNativeStartOffset(0);
-    setNativeStreamFallbackNotice(null);
-    if (isBackgroundMode) {
-      setNativeStreamBuffering(true);
-    }
   }
 
   useEffect(() => {
@@ -316,66 +276,6 @@ export function MobileYouTubeWatchSkin({
     }, 40);
     return () => clearTimeout(timer);
   }, [isQuickSearchOpen]);
-
-  // Registrar MediaSession cuando el modo segundo plano está activo (controles de pantalla bloqueada + auto-PiP)
-  useEffect(() => {
-    if (!isBackgroundMode || typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
-      return;
-    }
-
-    const activeTitle = fullMetadata?.title || video.title;
-    const activeChannel = fullMetadata?.channelTitle || video.channelTitle || 'YT Content';
-    const thumb = video.thumbnailUrl || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
-
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: activeTitle,
-        artist: activeChannel,
-        album: 'YT Content',
-        artwork: [
-          { src: thumb, sizes: '480x360', type: 'image/jpeg' },
-          { src: `https://i.ytimg.com/vi/${video.id}/maxresdefault.jpg`, sizes: '1280x720', type: 'image/jpeg' },
-        ],
-      });
-
-      navigator.mediaSession.setActionHandler('play', () => {
-        void nativeVideoRef.current?.play();
-      });
-      navigator.mediaSession.setActionHandler('pause', () => {
-        nativeVideoRef.current?.pause();
-      });
-      navigator.mediaSession.setActionHandler('seekbackward', (details) => {
-        if (nativeVideoRef.current) {
-          nativeVideoRef.current.currentTime = Math.max(
-            0,
-            nativeVideoRef.current.currentTime - (details.seekOffset || 10)
-          );
-        }
-      });
-      navigator.mediaSession.setActionHandler('seekforward', (details) => {
-        if (nativeVideoRef.current) {
-          nativeVideoRef.current.currentTime = Math.min(
-            nativeVideoRef.current.duration || Infinity,
-            nativeVideoRef.current.currentTime + (details.seekOffset || 10)
-          );
-        }
-      });
-      navigator.mediaSession.setActionHandler('nexttrack', () => {
-        const nextItem = relatedVideosRef.current[0];
-        if (nextItem) onSelectVideoRef.current(nextItem);
-      });
-      navigator.mediaSession.setActionHandler('enterpictureinpicture' as MediaSessionAction, () => {
-        if (
-          nativeVideoRef.current &&
-          typeof nativeVideoRef.current.requestPictureInPicture === 'function'
-        ) {
-          void nativeVideoRef.current.requestPictureInPicture().catch(() => {});
-        }
-      });
-    } catch {
-      // Silencioso en navegadores que no soportan algún handler
-    }
-  }, [isBackgroundMode, video.id, video.title, video.channelTitle, video.thumbnailUrl, fullMetadata?.title, fullMetadata?.channelTitle]);
 
   // Bloquear scroll/fondo blanco del documento debajo mientras está activa la skin móvil (evita borde superior de 1px y doble scroll)
   useEffect(() => {
@@ -529,67 +429,6 @@ export function MobileYouTubeWatchSkin({
     }
   }, [video.id, ytReady]);
 
-  // Pausar iframe de YouTube cuando el reproductor nativo de 2º plano está activo
-  useEffect(() => {
-    if (isBackgroundMode) {
-      ytPlayerRef.current?.pauseVideo?.();
-    }
-  }, [isBackgroundMode, video.id]);
-
-  const handleToggleBackgroundMode = (enable: boolean) => {
-    setNativeStreamFallbackNotice(null);
-    if (enable) {
-      const currentSec = ytPlayerRef.current?.getCurrentTime?.() || 0;
-      setNativeStartOffset(currentSec);
-      setNativeStreamBuffering(true);
-      ytPlayerRef.current?.pauseVideo?.();
-      setIsBackgroundMode(true);
-      void getContentRepository().setSetting('mobile_background_mode', true);
-    } else {
-      setIsBackgroundMode(false);
-      setNativeStreamBuffering(false);
-      nativeVideoRef.current?.pause();
-      ytPlayerRef.current?.playVideo?.();
-      void getContentRepository().setSetting('mobile_background_mode', false);
-    }
-  };
-
-  const handleTriggerSystemPiP = async () => {
-    if (!isBackgroundMode) {
-      handleToggleBackgroundMode(true);
-    }
-    const tryPiP = async () => {
-      const el = nativeVideoRef.current as (HTMLVideoElement & {
-        webkitSetPresentationMode?: (mode: string) => void;
-      }) | null;
-      if (!el) return;
-      try {
-        if (typeof el.requestPictureInPicture === 'function') {
-          await el.requestPictureInPicture();
-        } else if (typeof el.webkitSetPresentationMode === 'function') {
-          el.webkitSetPresentationMode('picture-in-picture');
-        }
-      } catch {
-        setNativeStreamFallbackNotice(
-          'Pulsa de nuevo una vez inicie el video para abrir la mini-ventana flotante.'
-        );
-      }
-    };
-    setTimeout(() => {
-      void tryPiP();
-    }, isBackgroundMode ? 0 : 450);
-  };
-
-  const handleMinimizeToFloating = () => {
-    const startTime = isBackgroundMode
-      ? nativeVideoRef.current?.currentTime || nativeStartOffset || 0
-      : ytPlayerRef.current?.getCurrentTime?.() || 0;
-    ytPlayerRef.current?.pauseVideo?.();
-    nativeVideoRef.current?.pause();
-    miniPlayerCtx?.minimizeVideo({ video, startTime });
-    onBackToResults();
-  };
-
   const title = fullMetadata?.title || video.title;
   const channelTitle = fullMetadata?.channelTitle || video.channelTitle || 'Canal de YouTube';
   const viewsText = formatViewsCompact(fullMetadata?.viewCount, video.viewCountText);
@@ -645,58 +484,8 @@ export function MobileYouTubeWatchSkin({
       >
         <div
           ref={playerWrapperRef}
-          className={
-            isBackgroundMode
-              ? 'hidden'
-              : 'w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none'
-          }
+          className="w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none"
         />
-
-        {isBackgroundMode && (
-          <div className="relative w-full h-full bg-black">
-            <video
-              ref={nativeVideoRef}
-              key={`bg-${video.id}`}
-              src={`/api/youtube/stream?videoId=${encodeURIComponent(video.id)}`}
-              poster={video.thumbnailUrl || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
-              controls
-              playsInline
-              autoPlay
-              autoPictureInPicture
-              onLoadedMetadata={(e) => {
-                if (nativeStartOffset > 0 && Number.isFinite(nativeStartOffset)) {
-                  e.currentTarget.currentTime = nativeStartOffset;
-                }
-              }}
-              onCanPlay={() => setNativeStreamBuffering(false)}
-              onWaiting={() => setNativeStreamBuffering(true)}
-              onPlaying={() => setNativeStreamBuffering(false)}
-              onEnded={() => {
-                if (autoplayNextRef.current) {
-                  const nextItem = relatedVideosRef.current[0];
-                  if (nextItem) onSelectVideoRef.current(nextItem);
-                }
-              }}
-              onError={() => {
-                setNativeStreamBuffering(false);
-                setIsBackgroundMode(false);
-                setNativeStreamFallbackNotice(
-                  'Este video requiere el reproductor estándar en tu dispositivo.'
-                );
-                ytPlayerRef.current?.playVideo?.();
-              }}
-              className="w-full h-full bg-black object-contain"
-            />
-            {nativeStreamBuffering && (
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50">
-                <Loader2 className="h-7 w-7 animate-spin text-red-500" />
-                <span className="text-[11px] font-medium text-white/90">
-                  Preparando modo 2º plano...
-                </span>
-              </div>
-            )}
-          </div>
-        )}
 
         {/* Respaldo discreto si el navegador móvil bloqueó el requestFullscreen automático al rotar */}
         {isLandscape && !isNativeFullscreen && (
@@ -710,68 +499,6 @@ export function MobileYouTubeWatchSkin({
           </button>
         )}
       </div>
-
-      {/* BARRA COMPACTA DE SEGUNDO PLANO (AUDIO) + MINI-VENTANA PiP + MINI 3/4 */}
-      {!isLandscape && (
-        <div className="shrink-0 bg-[#141414] border-b border-white/10 px-3 py-1.5 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isBackgroundMode}
-            onClick={() => handleToggleBackgroundMode(!isBackgroundMode)}
-            className="inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Headphones
-              className={`h-3.5 w-3.5 ${isBackgroundMode ? 'text-red-500' : 'text-[#AAAAAA]'}`}
-            />
-            <span className="text-[11px] font-medium text-[#E5E5E5]">2º plano</span>
-            <span
-              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                isBackgroundMode ? 'bg-red-600' : 'bg-[#3A3A3A]'
-              }`}
-            >
-              <span
-                className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                  isBackgroundMode ? 'translate-x-3.5' : 'translate-x-0.5'
-                }`}
-              />
-            </span>
-          </button>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void handleTriggerSystemPiP()}
-              className="inline-flex items-center gap-1 rounded-full bg-[#242424] hover:bg-red-600 border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white transition-colors cursor-pointer"
-            >
-              <PictureInPicture2 className="h-3 w-3 text-red-500" />
-              <span>Ventana PiP</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleMinimizeToFloating}
-              className="inline-flex items-center gap-1 rounded-full bg-[#242424] hover:bg-red-600 border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white transition-colors cursor-pointer"
-            >
-              <Minimize2 className="h-3 w-3 text-red-500" />
-              <span>Mini 3/4</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {nativeStreamFallbackNotice && !isLandscape && (
-        <div className="shrink-0 bg-[#1B1212] border-b border-red-500/30 px-3 py-1.5 text-[11px] text-red-300 flex items-center justify-between gap-2">
-          <span>{nativeStreamFallbackNotice}</span>
-          <button
-            type="button"
-            onClick={() => setNativeStreamFallbackNotice(null)}
-            className="text-red-400 hover:text-white cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
 
       {/* CONTENIDO EN MODO VERTICAL (OCULTO EN HORIZONTAL FULLSCREEN; SCROLL SOLO AQUÍ ABAJO) */}
       <div
@@ -1329,10 +1056,10 @@ export function MobileYouTubeWatchSkin({
               aria-label="Abrir buscador rápido"
               className="absolute right-16 bottom-0.5 flex flex-col items-center gap-1 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-150"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-red-600 hover:bg-red-500 border border-white/20 text-white shadow-xl">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#2848F0] hover:bg-[#1E3AC7] border border-white/20 text-white shadow-xl">
                 <Search className="h-5 w-5" />
               </span>
-              <span className="rounded-full bg-[#181818] border border-white/15 px-2 py-0.5 text-[10px] font-semibold text-white shadow-md whitespace-nowrap">
+              <span className="rounded-full bg-[#212121] border border-white/15 px-2 py-0.5 text-[10px] font-semibold text-white shadow-md whitespace-nowrap">
                 Buscar
               </span>
             </button>
@@ -1345,10 +1072,10 @@ export function MobileYouTubeWatchSkin({
             aria-label={isFabOpen ? 'Cerrar menú flotante' : 'Abrir menú rápido'}
             className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-2xl transition-all cursor-pointer ${
               isFabOpen
-                ? 'bg-red-600 text-white border-red-400'
+                ? 'bg-white text-black border-white'
                 : isLandscape
-                ? 'bg-[#181818]/70 hover:bg-[#181818]/90 text-white/85 border-white/15 backdrop-blur-md'
-                : 'bg-[#181818]/90 hover:bg-[#242424] text-white border-white/20 backdrop-blur-md'
+                ? 'bg-[#212121]/60 hover:bg-[#212121]/90 text-white/85 border-white/15 backdrop-blur-md'
+                : 'bg-[#212121]/90 hover:bg-[#2F2F2F] text-white border-white/20 backdrop-blur-md'
             }`}
           >
             {isFabOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -1356,7 +1083,7 @@ export function MobileYouTubeWatchSkin({
         </div>
       </div>
 
-      {/* 7. POPUP DE BÚSQUEDA RÁPIDA EN EL CENTRO (colores negro + rojo de la skin) */}
+      {/* 7. POPUP DE BÚSQUEDA RÁPIDA EN EL CENTRO (al tocar la lupita) */}
       {isQuickSearchOpen && (
         <div
           onClick={() => setIsQuickSearchOpen(false)}
@@ -1364,11 +1091,11 @@ export function MobileYouTubeWatchSkin({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-[#121212] border border-white/15 p-5 shadow-2xl space-y-4"
+            className="w-full max-w-sm rounded-2xl bg-[#1A1A1D]/95 border border-white/15 p-5 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-600/20 text-red-500 border border-red-500/30">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#2848F0]/20 text-[#3EA6FF]">
                   <Search className="h-4 w-4" />
                 </span>
                 <h2 className="text-sm font-bold text-white font-heading">
@@ -1379,7 +1106,7 @@ export function MobileYouTubeWatchSkin({
                 type="button"
                 onClick={() => setIsQuickSearchOpen(false)}
                 aria-label="Cerrar buscador rápido"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#242424] text-[#CCCCCC] hover:text-white cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2A2A2E] text-[#CCCCCC] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1410,7 +1137,7 @@ export function MobileYouTubeWatchSkin({
                   value={quickSearchText}
                   onChange={(e) => setQuickSearchText(e.target.value)}
                   placeholder="Escribe un tema, título o canal..."
-                  className="w-full rounded-xl bg-[#1E1E1E] border border-white/15 px-3.5 py-3 pr-9 text-sm text-white placeholder-[#8E8E93] focus:border-red-500 focus:outline-none"
+                  className="w-full rounded-xl bg-[#27272B] border border-white/15 px-3.5 py-3 pr-9 text-sm text-white placeholder-[#9999A1] focus:border-[#3EA6FF] focus:outline-none"
                 />
                 {quickSearchText && (
                   <button
@@ -1420,7 +1147,7 @@ export function MobileYouTubeWatchSkin({
                       quickSearchInputRef.current?.focus();
                     }}
                     aria-label="Limpiar texto"
-                    className="absolute inset-y-0 right-2.5 flex items-center text-[#8E8E93] hover:text-white cursor-pointer"
+                    className="absolute inset-y-0 right-2.5 flex items-center text-[#9999A1] hover:text-white cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1431,7 +1158,7 @@ export function MobileYouTubeWatchSkin({
                 type="submit"
                 disabled={!quickSearchText.trim()}
                 aria-label="Buscar ahora"
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 py-2.5 px-4 text-sm font-semibold text-white shadow-lg transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] disabled:opacity-40 py-2.5 px-4 text-sm font-semibold text-white shadow-lg transition-colors cursor-pointer"
               >
                 <span>Buscar</span>
                 <ArrowRight className="h-4 w-4" />

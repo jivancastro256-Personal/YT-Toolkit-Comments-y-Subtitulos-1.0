@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yt-content-pwa-v2';
+const CACHE_NAME = 'yt-content-pwa-v1';
 const PRECACHE_URLS = [
   '/pwa-192x192.png',
   '/pwa-512x512.png',
@@ -33,12 +33,6 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
-});
-
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -54,10 +48,10 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Navigation requests: always bypass browser HTTP cache so installed PWA gets latest Vercel build immediately
+  // Navigation requests: network-first so Vercel deployments always serve latest HTML
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(new Request(request, { cache: 'no-store' })).catch(() => fetch(request))
+      fetch(request).catch(() => caches.match('/'))
     );
     return;
   }
