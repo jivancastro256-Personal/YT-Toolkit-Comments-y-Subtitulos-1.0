@@ -94,6 +94,18 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const videoId = searchParams.get('videoId') || '';
   const fallbackQuery = (searchParams.get('q') || '').trim();
+  const limitParam = Number(searchParams.get('limit') || '10');
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 25) : 10;
+  const offsetParam = Number(searchParams.get('offset') || '0');
+  const offset = Number.isFinite(offsetParam) && offsetParam >= 0 ? offsetParam : 0;
+  const excludeRaw = (searchParams.get('exclude') || '').trim();
+  const excludedIds = new Set(
+    excludeRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+  excludedIds.add(videoId);
 
   if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
     return NextResponse.json(
@@ -106,52 +118,99 @@ export async function GET(req: NextRequest) {
     configureYoutubei();
     const yt = await Innertube.create({ lang: 'es', location: 'ES' });
 
+    const relatedMap = new Map<string, YouTubeSearchResultItem>();
+
+    // Si es la carga inicial o el offset aún cabe dentro de watch_next_feed, consultamos getInfo
+    let videoTitleForSearch = fallbackQuery;
+    let channelTitleForSearch = '';
+
     const info: any = await Promise.race([
       yt.getInfo(videoId),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 7000)),
     ]);
 
-    const relatedMap = new Map<string, YouTubeSearchResultItem>();
+    if (info) {
+      videoTitleForSearch = videoTitleForSearch || info.basic_info?.title || '';
+      channelTitleForSearch = info.basic_info?.author || '';
 
-    if (info && Array.isArray(info.watch_next_feed)) {
-      for (const rawItem of info.watch_next_feed) {
-        const parsed = parseWatchNextItem(rawItem, videoId);
-        if (parsed && !relatedMap.has(parsed.id)) {
-          relatedMap.set(parsed.id, parsed);
-        }
-        if (relatedMap.size >= 16) break;
-      }
-    }
-
-    // Respaldo por búsqueda temática si watch_next_feed vino vacío
-    if (relatedMap.size === 0 && fallbackQuery) {
-      try {
-        const searchRes: any = await Promise.race([
-          yt.search(fallbackQuery, { type: 'video' }),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
-        ]);
-        const feedVideos = searchRes?.videos || [];
-        for (const v of feedVideos) {
-          const parsed = parseWatchNextItem(v, videoId);
-          if (parsed && !relatedMap.has(parsed.id)) {
-            relatedMap.set(parsed.id, parsed);
+      if (Array.isArray(info.watch_next_feed)) {
+        const feedAll: YouTubeSearchResultItem[] = [];
+        const seenFeed = new Set<string>();
+        for (const rawItem of info.watch_next_feed) {
+          const parsed = parseWatchNextItem(rawItem, videoId);
+          if (parsed && !seenFeed.has(parsed.id)) {
+            seenFeed.add(parsed.id);
+            feedAll.push(parsed);
           }
-          if (relatedMap.size >= 12) break;
         }
-      } catch {
-        // Fallback silencioso
+
+        const startIdx = offset > 0 && excludeRaw ? 0 : offset;
+        for (let i = startIdx; i < feedAll.length; i++) {
+          const candidate = feedAll[i];
+          if (!excludedIds.has(candidate.id) && !relatedMap.has(candidate.id)) {
+            relatedMap.set(candidate.id, candidate);
+          }
+        }
       }
     }
+
+    // Si aún faltan resultados para completar el lote (por ejemplo, al pulsar "Mostrar más"), ampliamos por búsqueda temática
+    if (relatedMap.size < limit + 1 && (videoTitleForSearch || channelTitleForSearch)) {
+      const searchTerms = [
+        videoTitleForSearch,
+        channelTitleForSearch ? `${channelTitleForSearch} ${videoTitleForSearch.split(' ').slice(0, 3).join(' ')}` : '',
+      ].filter(Boolean);
+
+      for (const term of searchTerms) {
+        if (relatedMap.size >= limit + 4) break;
+        try {
+          const searchRes: any = await Promise.race([
+            yt.search(term, { type: 'video' }),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+          ]);
+
+          const feedVideos = searchRes?.videos || [];
+          for (const v of feedVideos) {
+            const parsed = parseWatchNextItem(v, videoId);
+            if (parsed && !excludedIds.has(parsed.id) && !relatedMap.has(parsed.id)) {
+              relatedMap.set(parsed.id, parsed);
+            }
+          }
+
+          if (relatedMap.size < limit + 1 && typeof searchRes?.getContinuation === 'function') {
+            const nextRes: any = await Promise.race([
+              searchRes.getContinuation(),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+            ]);
+            const moreVideos = nextRes?.videos || [];
+            for (const v of moreVideos) {
+              const parsed = parseWatchNextItem(v, videoId);
+              if (parsed && !excludedIds.has(parsed.id) && !relatedMap.has(parsed.id)) {
+                relatedMap.set(parsed.id, parsed);
+              }
+            }
+          }
+        } catch {
+          // Fallback silencioso
+        }
+      }
+    }
+
+    const collected = Array.from(relatedMap.values());
+    const results = collected.slice(0, limit);
+    const hasMore = collected.length > limit || (offset === 0 && results.length >= Math.min(limit, 8));
 
     return NextResponse.json({
       videoId,
-      results: Array.from(relatedMap.values()),
+      results,
+      hasMore,
     });
   } catch (err: unknown) {
     return NextResponse.json(
       {
         videoId,
         results: [],
+        hasMore: false,
         error: (err as Error).message || 'No se pudieron obtener videos relacionados.',
       },
       { status: 200 }

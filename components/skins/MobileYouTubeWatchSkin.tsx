@@ -21,6 +21,7 @@ import {
   ExternalLink,
   CheckCircle2,
   RefreshCw,
+  Maximize,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -168,8 +169,11 @@ export interface MobileYouTubeWatchSkinProps {
   expandedReplyThreads: Set<string>;
   relatedVideos: YouTubeSearchResultItem[];
   isLoadingRelated: boolean;
+  hasMoreRelated: boolean;
+  isLoadingMoreRelated: boolean;
   autoplayNext: boolean;
   onToggleAutoplayNext: (next: boolean) => void;
+  onLoadMoreRelated: () => void;
   onSelectVideo: (nextVideo: YouTubeSearchResultItem) => void;
   onBackToResults: () => void;
   onNavigateToSearch: () => void;
@@ -205,8 +209,11 @@ export function MobileYouTubeWatchSkin({
   expandedReplyThreads,
   relatedVideos,
   isLoadingRelated,
+  hasMoreRelated,
+  isLoadingMoreRelated,
   autoplayNext,
   onToggleAutoplayNext,
+  onLoadMoreRelated,
   onSelectVideo,
   onBackToResults,
   onNavigateToSearch,
@@ -219,6 +226,7 @@ export function MobileYouTubeWatchSkin({
   onToggleReplies,
   onRetryComments,
 }: MobileYouTubeWatchSkinProps) {
+  const fullscreenRootRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const playerWrapperRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
@@ -244,6 +252,7 @@ export function MobileYouTubeWatchSkin({
   const [isCommentsExpanded, setIsCommentsExpanded] = useState(false);
   const [isFabOpen, setIsFabOpen] = useState(false);
   const [ytReady, setYtReady] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
 
   // Reset UI states cleanly during render when changing video
   const [prevVideoId, setPrevVideoId] = useState(video.id);
@@ -253,6 +262,79 @@ export function MobileYouTubeWatchSkin({
     setIsCommentsExpanded(false);
     setIsFabOpen(false);
   }
+
+  // Bloquear scroll/fondo blanco del documento debajo mientras está activa la skin móvil (evita borde superior de 1px y doble scroll)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const prevHtmlBg = document.documentElement.style.backgroundColor;
+    const prevBodyBg = document.body.style.backgroundColor;
+    const prevBodyOverflow = document.body.style.overflow;
+
+    document.documentElement.style.backgroundColor = '#000000';
+    document.body.style.backgroundColor = '#000000';
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.documentElement.style.backgroundColor = prevHtmlBg;
+      document.body.style.backgroundColor = prevBodyBg;
+      document.body.style.overflow = prevBodyOverflow;
+    };
+  }, []);
+
+  // Sincronizar estado nativo de Fullscreen y entrar/salir automáticamente al rotar a horizontal
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleFsChange = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsNativeFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    document.addEventListener('webkitfullscreenchange', handleFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      document.removeEventListener('webkitfullscreenchange', handleFsChange);
+    };
+  }, []);
+
+  const enterNativeFullscreen = async () => {
+    const el = fullscreenRootRef.current as (HTMLDivElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    }) | null;
+    if (!el) return;
+    try {
+      if (typeof el.requestFullscreen === 'function') {
+        await el.requestFullscreen();
+      } else if (typeof el.webkitRequestFullscreen === 'function') {
+        await el.webkitRequestFullscreen();
+      }
+    } catch {
+      // Algunos navegadores móviles requieren gesto directo si expiró el token de activación
+    }
+  };
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+
+    if (isLandscape) {
+      if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
+        void enterNativeFullscreen();
+      }
+    } else {
+      if (doc.fullscreenElement && typeof doc.exitFullscreen === 'function') {
+        void doc.exitFullscreen().catch(() => {});
+      } else if (doc.webkitFullscreenElement && typeof doc.webkitExitFullscreen === 'function') {
+        try {
+          void doc.webkitExitFullscreen();
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }, [isLandscape]);
 
   // Scroll to top when video changes
   useEffect(() => {
@@ -371,29 +453,48 @@ export function MobileYouTubeWatchSkin({
 
   return (
     <div
-      ref={scrollContainerRef}
+      ref={fullscreenRootRef}
       className={
         isLandscape
-          ? 'fixed inset-0 z-40 bg-black flex items-center justify-center overflow-hidden'
-          : 'fixed inset-0 z-40 bg-[#0F0F0F] text-white overflow-y-auto overscroll-y-contain'
+          ? 'fixed inset-0 z-40 h-[100dvh] w-screen bg-black flex items-center justify-center overflow-hidden'
+          : 'fixed inset-0 z-40 h-[100dvh] w-screen bg-[#0F0F0F] text-white flex flex-col overflow-hidden'
       }
     >
-      {/* 1. REPRODUCTOR EDGE-TO-EDGE (0px margen / padding; fullscreen en horizontal) */}
+      {/* 1. REPRODUCTOR EDGE-TO-EDGE (0px margen/borde superior, separado del área con scroll para evitar deslizador sobre el video) */}
       <div
         className={
           isLandscape
-            ? 'w-full h-full bg-black'
-            : 'sticky top-0 z-20 w-full aspect-video bg-black shrink-0'
+            ? 'relative w-full h-full bg-black border-0 outline-none overflow-hidden'
+            : 'relative w-full aspect-video bg-black shrink-0 border-0 outline-none overflow-hidden'
         }
       >
         <div
           ref={playerWrapperRef}
-          className="w-full h-full [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0"
+          className="w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none"
         />
+
+        {/* Respaldo discreto si el navegador móvil bloqueó el requestFullscreen automático al rotar */}
+        {isLandscape && !isNativeFullscreen && (
+          <button
+            type="button"
+            onClick={() => void enterNativeFullscreen()}
+            className="absolute top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md shadow-lg cursor-pointer"
+          >
+            <Maximize className="h-3.5 w-3.5" />
+            <span>Pantalla completa</span>
+          </button>
+        )}
       </div>
 
-      {/* CONTENIDO EN MODO VERTICAL (OCULTO EN HORIZONTAL FULLSCREEN) */}
-      <div className={isLandscape ? 'hidden' : 'pb-28'}>
+      {/* CONTENIDO EN MODO VERTICAL (OCULTO EN HORIZONTAL FULLSCREEN; SCROLL SOLO AQUÍ ABAJO) */}
+      <div
+        ref={scrollContainerRef}
+        className={
+          isLandscape
+            ? 'hidden'
+            : 'flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+        }
+      >
         {/* 2. TÍTULO + METADATA COMPACTA + "...más" DESPLEGABLE */}
         <div className="px-3.5 pt-3 pb-2 space-y-2">
           <button
@@ -478,44 +579,44 @@ export function MobileYouTubeWatchSkin({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex items-center gap-1.5 w-full">
             <button
               type="button"
               onClick={onToggleFavorite}
               disabled={isSavingFavorite}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+              className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-medium transition-colors cursor-pointer ${
                 isFavorite
                   ? 'bg-amber-500 text-black font-semibold'
                   : 'bg-[#272727] hover:bg-[#333333] text-white'
               }`}
             >
-              <Star className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current text-black' : 'text-amber-400'}`} />
-              <span>{isFavorite ? 'En Favoritos' : 'Favorito'}</span>
+              <Star className={`h-3.5 w-3.5 shrink-0 ${isFavorite ? 'fill-current text-black' : 'text-amber-400'}`} />
+              <span className="truncate">{isFavorite ? 'En Favoritos' : 'Favorito'}</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenPlaylistModal}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#272727] hover:bg-[#333333] px-3.5 py-2 text-xs font-medium text-white shrink-0 transition-colors cursor-pointer"
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full bg-[#272727] hover:bg-[#333333] px-2 py-2 text-[11px] font-medium text-white transition-colors cursor-pointer"
             >
-              <ListPlus className="h-3.5 w-3.5 text-[#3EA6FF]" />
-              <span>Añadir a lista</span>
+              <ListPlus className="h-3.5 w-3.5 shrink-0 text-[#3EA6FF]" />
+              <span className="truncate">Añadir a lista</span>
             </button>
 
             <button
               type="button"
               onClick={onCopyVideoLink}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#272727] hover:bg-[#333333] px-3.5 py-2 text-xs font-medium text-white shrink-0 transition-colors cursor-pointer"
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full bg-[#272727] hover:bg-[#333333] px-2 py-2 text-[11px] font-medium text-white transition-colors cursor-pointer"
             >
               {copiedVideoLink ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  <span className="text-emerald-400">¡Enlace copiado!</span>
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span className="truncate text-emerald-400">¡Copiado!</span>
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5 text-[#E5E5E5]" />
-                  <span>Copiar enlace</span>
+                  <Copy className="h-3.5 w-3.5 shrink-0 text-[#E5E5E5]" />
+                  <span className="truncate">Copiar enlace</span>
                 </>
               )}
             </button>
@@ -872,6 +973,29 @@ export function MobileYouTubeWatchSkin({
                   </div>
                 </button>
               ))}
+
+              {hasMoreRelated && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={onLoadMoreRelated}
+                    disabled={isLoadingMoreRelated}
+                    className="w-full flex items-center justify-center gap-2 rounded-full bg-[#272727] hover:bg-[#333333] border border-white/10 py-2.5 px-4 text-xs font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    {isLoadingMoreRelated ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>Cargando más videos...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Mostrar más</span>
+                        <ChevronDown className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

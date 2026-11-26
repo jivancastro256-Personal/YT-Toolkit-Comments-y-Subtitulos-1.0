@@ -155,7 +155,13 @@ export function YouTubeWatchViewer({
   const { activeSkin, isLandscape, isYoutubeMobileSkinActive } = useMobilePlayerSkin();
   const [relatedVideos, setRelatedVideos] = useState<YouTubeSearchResultItem[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState<boolean>(false);
+  const [hasMoreRelated, setHasMoreRelated] = useState<boolean>(false);
+  const [isLoadingMoreRelated, setIsLoadingMoreRelated] = useState<boolean>(false);
   const [autoplayNext, setAutoplayNext] = useState<boolean>(false);
+  const currentVideoIdRef = useRef<string>(currentVideo.id);
+  useEffect(() => {
+    currentVideoIdRef.current = currentVideo.id;
+  }, [currentVideo.id]);
 
   const [isDescExpanded, setIsDescExpanded] = useState(false);
   const [copiedTags, setCopiedTags] = useState(false);
@@ -693,7 +699,9 @@ export function YouTubeWatchViewer({
     setSelectedCommentIds(new Set());
     setIsLoadingComments(true);
     setRelatedVideos([]);
+    setHasMoreRelated(false);
     setIsLoadingRelated(isYoutubeMobileSkinActive);
+    setIsLoadingMoreRelated(false);
   }
 
   // 2. Cargar comentarios reales del video garantizando aislamiento por video.id (NUNCA inventar comentarios falsos)
@@ -759,13 +767,19 @@ export function YouTubeWatchViewer({
         const q = new URLSearchParams({
           videoId: currentVideo.id,
           q: currentVideo.title || '',
+          limit: '10',
         });
         const res = await fetch(`/api/youtube/related?${q.toString()}`, { cache: 'no-store' });
         const data = await res.json();
         if (!isMounted) return;
-        setRelatedVideos(Array.isArray(data.results) ? data.results : []);
+        const results = Array.isArray(data.results) ? data.results : [];
+        setRelatedVideos(results);
+        setHasMoreRelated(Boolean(data.hasMore));
       } catch {
-        if (isMounted) setRelatedVideos([]);
+        if (isMounted) {
+          setRelatedVideos([]);
+          setHasMoreRelated(false);
+        }
       } finally {
         if (isMounted) setIsLoadingRelated(false);
       }
@@ -777,6 +791,43 @@ export function YouTubeWatchViewer({
       isMounted = false;
     };
   }, [currentVideo.id, currentVideo.title, isYoutubeMobileSkinActive]);
+
+  const handleLoadMoreRelated = async () => {
+    if (isLoadingMoreRelated || !hasMoreRelated) return;
+    const targetVideoId = currentVideo.id;
+    const targetTitle = currentVideo.title || '';
+    const existingIds = relatedVideos.map((v) => v.id);
+
+    setIsLoadingMoreRelated(true);
+    try {
+      const q = new URLSearchParams({
+        videoId: targetVideoId,
+        q: targetTitle,
+        limit: '10',
+        offset: String(existingIds.length),
+        exclude: existingIds.join(','),
+      });
+      const res = await fetch(`/api/youtube/related?${q.toString()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (currentVideoIdRef.current !== targetVideoId) return;
+
+      const incoming: YouTubeSearchResultItem[] = Array.isArray(data.results) ? data.results : [];
+      if (incoming.length > 0) {
+        setRelatedVideos((prev) => {
+          const seen = new Set(prev.map((item) => item.id));
+          const uniqueIncoming = incoming.filter((item) => !seen.has(item.id));
+          return [...prev, ...uniqueIncoming];
+        });
+      }
+      setHasMoreRelated(Boolean(data.hasMore) && incoming.length > 0);
+    } catch {
+      // Silencioso en caso de falla temporal
+    } finally {
+      if (currentVideoIdRef.current === targetVideoId) {
+        setIsLoadingMoreRelated(false);
+      }
+    }
+  };
 
   // Selección individual de comentario
   const handleToggleSelectComment = (id: string, e?: React.MouseEvent) => {
@@ -1079,8 +1130,11 @@ export function YouTubeWatchViewer({
           expandedReplyThreads={expandedReplyThreads}
           relatedVideos={relatedVideos}
           isLoadingRelated={isLoadingRelated}
+          hasMoreRelated={hasMoreRelated}
+          isLoadingMoreRelated={isLoadingMoreRelated}
           autoplayNext={autoplayNext}
           onToggleAutoplayNext={handleToggleAutoplayNext}
+          onLoadMoreRelated={handleLoadMoreRelated}
           onSelectVideo={(nextVideo) => setCurrentVideo(nextVideo)}
           onBackToResults={onBackToResults}
           onNavigateToSearch={() => {
