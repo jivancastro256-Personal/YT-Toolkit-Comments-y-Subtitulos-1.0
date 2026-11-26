@@ -18,6 +18,7 @@ import {
   PauVideoStateRecord,
   PauCommentsLimit,
   PauAnalysisResult,
+  MobilePlayerSkinRecord,
 } from './types';
 
 function toIso(ts?: number | string | null): string {
@@ -321,6 +322,68 @@ function mapPauStateFromRow(row: Record<string, any>): PauVideoStateRecord {
     updatedAt: toMs(row.updated_at ?? row.updatedAt),
   };
 }
+
+function mapMobileSkinFromRow(row: Record<string, any>): MobilePlayerSkinRecord {
+  return {
+    id: String(row.id ?? 'default'),
+    name: String(row.name ?? 'Vista Original del Software'),
+    description: String(row.description ?? ''),
+    badgeLabel: String(row.badge_label ?? row.badgeLabel ?? 'Skin'),
+    isActive: Boolean(row.is_active ?? row.isActive),
+    isEnabled: row.is_enabled === undefined && row.isEnabled === undefined ? true : Boolean(row.is_enabled ?? row.isEnabled),
+    sortOrder: Number(row.sort_order ?? row.sortOrder ?? 1),
+    config:
+      row.config && typeof row.config === 'object'
+        ? row.config
+        : {},
+    createdAt: toMs(row.created_at ?? row.createdAt),
+    updatedAt: toMs(row.updated_at ?? row.updatedAt),
+  };
+}
+
+const DEFAULT_FALLBACK_MOBILE_SKINS: MobilePlayerSkinRecord[] = [
+  {
+    id: 'default',
+    name: 'Vista Original del Software',
+    description: 'Mantiene la ficha estándar actual del reproductor también en teléfonos móviles.',
+    badgeLabel: 'Clásica',
+    isActive: true,
+    isEnabled: true,
+    sortOrder: 1,
+    config: {
+      edgeToEdge: false,
+      hideMobileNavbar: false,
+      showAiTools: true,
+      collapsedComments: false,
+      showRelatedVideos: false,
+      autoplayDefault: false,
+      landscapeFullscreen: false,
+    },
+    createdAt: 0,
+    updatedAt: 0,
+  },
+  {
+    id: 'youtube_mobile',
+    name: 'Vista YouTube Móvil',
+    description:
+      'Skin #1: reproductor 16:9 a pantalla completa sin márgenes, comentarios minimizados desplegables, relacionados compactos con autoplay, menú flotante y fullscreen horizontal.',
+    badgeLabel: 'Skin #1',
+    isActive: false,
+    isEnabled: true,
+    sortOrder: 2,
+    config: {
+      edgeToEdge: true,
+      hideMobileNavbar: true,
+      showAiTools: false,
+      collapsedComments: true,
+      showRelatedVideos: true,
+      autoplayDefault: false,
+      landscapeFullscreen: true,
+    },
+    createdAt: 0,
+    updatedAt: 0,
+  },
+];
 
 // =====================================================================
 // Implementación SupabaseContentRepository
@@ -1458,6 +1521,65 @@ export class SupabaseContentRepository implements IContentRepository {
     return next;
   }
 
+  // ------------------------- Skins Reproductor Móvil -------------------------
+  async getMobilePlayerSkins(): Promise<MobilePlayerSkinRecord[]> {
+    const { data, error } = await this.supabase
+      .from('mobile_player_skins')
+      .select('*')
+      .eq('is_enabled', true)
+      .order('sort_order', { ascending: true });
+
+    if (error || !data || data.length === 0) {
+      return DEFAULT_FALLBACK_MOBILE_SKINS;
+    }
+
+    return data.map(mapMobileSkinFromRow);
+  }
+
+  async getActiveMobilePlayerSkin(): Promise<MobilePlayerSkinRecord | null> {
+    const { data, error } = await this.supabase
+      .from('mobile_player_skins')
+      .select('*')
+      .eq('is_enabled', true)
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (!error && data) {
+      return mapMobileSkinFromRow(data);
+    }
+
+    const list = await this.getMobilePlayerSkins();
+    return list.find((s) => s.isActive) || list[0] || DEFAULT_FALLBACK_MOBILE_SKINS[0];
+  }
+
+  async setActiveMobilePlayerSkin(skinId: string): Promise<MobilePlayerSkinRecord[]> {
+    const nowIso = new Date().toISOString();
+
+    await this.supabase
+      .from('mobile_player_skins')
+      .update({ is_active: false, updated_at: nowIso })
+      .neq('id', '');
+
+    const { error } = await this.supabase
+      .from('mobile_player_skins')
+      .update({ is_active: true, updated_at: nowIso })
+      .eq('id', skinId);
+
+    if (error) {
+      console.warn(`Error activando skin móvil "${skinId}" en Supabase:`, error.message);
+    }
+
+    await this.setSetting('mobile_player_skin', skinId);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('yt_mobile_skin_changed', { detail: { skinId } }));
+    }
+
+    return this.getMobilePlayerSkins();
+  }
+
   // ------------------------- Respaldo Completo JSON -------------------------
   async exportFullBackupData(): Promise<Record<string, unknown[]>> {
     const [
@@ -1476,6 +1598,7 @@ export class SupabaseContentRepository implements IContentRepository {
       error_logs,
       app_settings_res,
       pau_video_states_res,
+      mobile_player_skins_res,
     ] = await Promise.all([
       this.getAllVideos(),
       this.supabase
@@ -1496,6 +1619,7 @@ export class SupabaseContentRepository implements IContentRepository {
       this.getAllAppErrors(),
       this.supabase.from('app_settings').select('*'),
       this.supabase.from('pau_video_states').select('*'),
+      this.supabase.from('mobile_player_skins').select('*').order('sort_order', { ascending: true }),
     ]);
 
     return {
@@ -1514,6 +1638,7 @@ export class SupabaseContentRepository implements IContentRepository {
       error_logs,
       app_settings: app_settings_res.data || [],
       pau_video_states: (pau_video_states_res.data || []).map(mapPauStateFromRow),
+      mobile_player_skins: (mobile_player_skins_res.data || []).map(mapMobileSkinFromRow),
     };
   }
 
@@ -1606,6 +1731,28 @@ export class SupabaseContentRepository implements IContentRepository {
         .from('pau_video_states')
         .upsert(rows, { onConflict: 'video_id' });
       counts.pau_video_states = rows.length;
+    }
+
+    if (Array.isArray(tables.mobile_player_skins) && tables.mobile_player_skins.length > 0) {
+      const rows = (tables.mobile_player_skins as any[]).map((r) => {
+        const skin = mapMobileSkinFromRow(r);
+        return {
+          id: skin.id,
+          name: skin.name,
+          description: skin.description || '',
+          badge_label: skin.badgeLabel || 'Skin',
+          is_active: Boolean(skin.isActive),
+          is_enabled: Boolean(skin.isEnabled),
+          sort_order: skin.sortOrder,
+          config: skin.config || {},
+          created_at: toIso(skin.createdAt),
+          updated_at: toIso(skin.updatedAt),
+        };
+      });
+      await this.supabase
+        .from('mobile_player_skins')
+        .upsert(rows, { onConflict: 'id' });
+      counts.mobile_player_skins = rows.length;
     }
 
     // 2. Tablas dependientes (con Foreign Keys)

@@ -28,15 +28,18 @@ import {
   ChevronUp,
   Sparkles,
   X,
+  Smartphone,
 } from 'lucide-react';
 import {
   AppErrorLogRecord,
   CustomAiProviderPublicItem,
+  MobilePlayerSkinRecord,
   ScriptAiProvider,
   ScriptIntelligencePublicConfig,
 } from '@/lib/types';
 import { getContentRepository } from '@/lib/repository';
 import { refreshSupabaseSettingsCache } from '@/lib/useSupabaseSettings';
+import { emitMobileSkinChanged } from '@/lib/useMobilePlayerSkin';
 import { APP_ERROR_EVENT } from '@/lib/error-logger';
 import { readApiJson } from '@/lib/safe-fetch-json';
 import { SUPABASE_SCHEMA_SQL } from '@/lib/supabase-schema';
@@ -194,6 +197,12 @@ export function SettingsDashboardView({
   // Estado de Migración SQL
   const [copiedSql, setCopiedSql] = useState(false);
 
+  // Estado de Skins del Reproductor en Móvil (mobile_player_skins)
+  const [mobileSkins, setMobileSkins] = useState<MobilePlayerSkinRecord[]>([]);
+  const [isLoadingMobileSkins, setIsLoadingMobileSkins] = useState(true);
+  const [isSavingMobileSkin, setIsSavingMobileSkin] = useState(false);
+  const [mobileSkinFeedback, setMobileSkinFeedback] = useState<string | null>(null);
+
   const loadServerConfig = useCallback(async (showSpinner = false) => {
     if (showSpinner) {
       setIsLoadingConfig(true);
@@ -265,12 +274,15 @@ export function SettingsDashboardView({
 
     void (async () => {
       try {
-        const [list, storedBackupAt] = await Promise.all([
+        const [list, storedBackupAt, skinsList] = await Promise.all([
           repository.getAllAppErrors(),
           repository.getSetting<number | string>(LAST_BACKUP_STORAGE_KEY),
+          repository.getMobilePlayerSkins(),
         ]);
         if (active) {
           setErrorLogs(list);
+          setMobileSkins(skinsList);
+          setIsLoadingMobileSkins(false);
           if (storedBackupAt) {
             const parsedTs = Number(storedBackupAt);
             if (Number.isFinite(parsedTs) && parsedTs > 0) {
@@ -279,7 +291,9 @@ export function SettingsDashboardView({
           }
         }
       } catch {
-        // Silencioso
+        if (active) {
+          setIsLoadingMobileSkins(false);
+        }
       }
     })();
 
@@ -287,6 +301,32 @@ export function SettingsDashboardView({
       active = false;
     };
   }, [repository]);
+
+  const handleSelectMobileSkin = async (skinId: string) => {
+    setIsSavingMobileSkin(true);
+    setMobileSkinFeedback(null);
+    setMobileSkins((prev) =>
+      prev.map((skin) => ({
+        ...skin,
+        isActive: skin.id === skinId,
+      }))
+    );
+
+    try {
+      const updated = await repository.setActiveMobilePlayerSkin(skinId);
+      emitMobileSkinChanged(skinId);
+      setMobileSkins(updated);
+      const selected = updated.find((s) => s.id === skinId);
+      setMobileSkinFeedback(
+        `Skin móvil "${selected?.name || skinId}" activada en Supabase.`
+      );
+      setTimeout(() => setMobileSkinFeedback(null), 3500);
+    } catch {
+      setMobileSkinFeedback('No se pudo actualizar la skin móvil en Supabase.');
+    } finally {
+      setIsSavingMobileSkin(false);
+    }
+  };
 
   // Escuchar nuevos errores registrados en tiempo real
   useEffect(() => {
@@ -511,6 +551,8 @@ export function SettingsDashboardView({
         pau_detector_prompt: allSettings.pau_detector_prompt ?? null,
         active_pau_prompt_id: allSettings.active_pau_prompt_id ?? null,
         pau_preferred_model: allSettings.pau_preferred_model ?? null,
+        mobile_player_skin: allSettings.mobile_player_skin ?? null,
+        mobile_autoplay_next: allSettings.mobile_autoplay_next ?? null,
       };
 
       const backupPayload = {
@@ -1498,6 +1540,89 @@ export function SettingsDashboardView({
             </div>
           </section>
 
+          {/* Skin del reproductor en móvil */}
+          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Smartphone className="h-4 w-4 text-[#0B66C3] dark:text-rose-400" />
+                <h2 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                  Skin del reproductor en móvil
+                </h2>
+              </div>
+              {isSavingMobileSkin && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#5B5B66] dark:text-slate-400">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  <span>Guardando en Supabase...</span>
+                </span>
+              )}
+            </div>
+
+            <p className="text-xs text-[#5B5B66] dark:text-slate-400 leading-relaxed">
+              Elige la máscara visual que se aplicará automáticamente al reproducir un video desde teléfonos móviles. En escritorio se mantiene siempre el diseño original.
+            </p>
+
+            {mobileSkinFeedback && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 flex items-center gap-2">
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                <span>{mobileSkinFeedback}</span>
+              </div>
+            )}
+
+            {isLoadingMobileSkins ? (
+              <div className="flex items-center gap-2 py-4 text-xs text-[#5B5B66] dark:text-slate-400">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Cargando skins disponibles desde Supabase...</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {mobileSkins.map((skin) => (
+                  <button
+                    key={skin.id}
+                    type="button"
+                    disabled={isSavingMobileSkin}
+                    onClick={() => handleSelectMobileSkin(skin.id)}
+                    className={`rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 disabled:opacity-70 ${
+                      skin.isActive
+                        ? 'border-[#0B66C3] bg-blue-50/40 ring-2 ring-[#0B66C3]/15 dark:border-rose-500 dark:bg-rose-950/20 dark:ring-rose-500/20'
+                        : 'border-neutral-200 dark:border-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-800/50'
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-[#121111] dark:text-white">
+                            {skin.name}
+                          </span>
+                          <span className="rounded-md bg-neutral-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-mono font-semibold text-[#5B5B66] dark:text-slate-300 border border-neutral-200/70 dark:border-slate-700">
+                            {skin.badgeLabel}
+                          </span>
+                        </div>
+                        {skin.isActive && (
+                          <CheckCircle2 className="h-4 w-4 text-[#0B66C3] dark:text-rose-400 shrink-0" />
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 leading-relaxed">
+                        {skin.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-1 flex items-center justify-between text-[11px] font-semibold">
+                      <span
+                        className={
+                          skin.isActive
+                            ? 'text-[#0B66C3] dark:text-rose-400'
+                            : 'text-[#5B5B66] dark:text-slate-500'
+                        }
+                      >
+                        {skin.isActive ? 'Activa en móvil' : 'Activar esta skin'}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
           {/* Barra lateral y comportamiento */}
           <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
             <div className="flex items-center gap-2">
@@ -1712,10 +1837,10 @@ export function SettingsDashboardView({
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-2 dark:border-emerald-900/40 dark:bg-emerald-950/20">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 font-heading">
               <Shield className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Esquema SQL completo de Supabase (15 tablas + Relaciones FK)</span>
+              <span>Esquema SQL completo de Supabase (16 tablas + Relaciones FK)</span>
             </div>
             <p className="text-xs text-emerald-900/80 dark:text-slate-300 leading-relaxed">
-              Incluye todas las tablas migradas desde IndexedDB y localStorage: <code className="font-mono font-semibold">videos</code>, <code className="font-mono font-semibold">watch_history</code>, <code className="font-mono font-semibold">transcripts</code>, <code className="font-mono font-semibold">comments</code>, <code className="font-mono font-semibold">generated_content</code>, <code className="font-mono font-semibold">operations</code>, <code className="font-mono font-semibold">favorite_channels</code>, <code className="font-mono font-semibold">playlists</code>, <code className="font-mono font-semibold">prompt_library</code>, <code className="font-mono font-semibold">prompt_outputs</code>, <code className="font-mono font-semibold">script_structures</code>, <code className="font-mono font-semibold">script_workspace_docs</code>, <code className="font-mono font-semibold">error_logs</code>, <code className="font-mono font-semibold">app_settings</code> y <code className="font-mono font-semibold">pau_video_states</code>.
+              Incluye todas las tablas migradas desde IndexedDB y localStorage: <code className="font-mono font-semibold">videos</code>, <code className="font-mono font-semibold">watch_history</code>, <code className="font-mono font-semibold">transcripts</code>, <code className="font-mono font-semibold">comments</code>, <code className="font-mono font-semibold">generated_content</code>, <code className="font-mono font-semibold">operations</code>, <code className="font-mono font-semibold">favorite_channels</code>, <code className="font-mono font-semibold">playlists</code>, <code className="font-mono font-semibold">prompt_library</code>, <code className="font-mono font-semibold">prompt_outputs</code>, <code className="font-mono font-semibold">script_structures</code>, <code className="font-mono font-semibold">script_workspace_docs</code>, <code className="font-mono font-semibold">error_logs</code>, <code className="font-mono font-semibold">app_settings</code>, <code className="font-mono font-semibold">pau_video_states</code> y <code className="font-mono font-semibold">mobile_player_skins</code>.
             </p>
           </div>
 

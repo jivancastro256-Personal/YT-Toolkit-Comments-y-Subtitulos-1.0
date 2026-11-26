@@ -304,6 +304,7 @@ export function YouTubeSearchTab({
         apiKey={apiKey}
         onOpenChannel={onOpenChannel}
         onFavoriteChanged={onFavoriteChanged}
+        onNavigateToSearch={() => setSelectedVideo(null)}
       />
     );
   }

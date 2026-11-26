@@ -332,6 +332,34 @@ export interface IContentRepository {
   // Respaldo completo JSON (Exportar / Importar todas las tablas de Supabase)
   exportFullBackupData(): Promise<Record<string, unknown[]>>;
   importFullBackupData(tables: Record<string, unknown[]>): Promise<Record<string, number>>;
+
+  // Skins / Máscaras del Reproductor Móvil (mobile_player_skins)
+  getMobilePlayerSkins(): Promise<MobilePlayerSkinRecord[]>;
+  getActiveMobilePlayerSkin(): Promise<MobilePlayerSkinRecord | null>;
+  setActiveMobilePlayerSkin(skinId: string): Promise<MobilePlayerSkinRecord[]>;
+}
+
+export interface MobilePlayerSkinConfig {
+  edgeToEdge?: boolean;
+  hideMobileNavbar?: boolean;
+  showAiTools?: boolean;
+  collapsedComments?: boolean;
+  showRelatedVideos?: boolean;
+  autoplayDefault?: boolean;
+  landscapeFullscreen?: boolean;
+}
+
+export interface MobilePlayerSkinRecord {
+  id: string;
+  name: string;
+  description: string;
+  badgeLabel: string;
+  isActive: boolean;
+  isEnabled: boolean;
+  sortOrder: number;
+  config: MobilePlayerSkinConfig;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface PauVideoStateRecord {

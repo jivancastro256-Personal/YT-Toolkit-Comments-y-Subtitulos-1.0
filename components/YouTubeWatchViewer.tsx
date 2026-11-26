@@ -56,6 +56,8 @@ import {
   fetchActivePauPromptIdFromSupabase,
   syncPromptLibraryWithSupabase,
 } from '@/lib/prompt-library';
+import { useMobilePlayerSkin } from '@/lib/useMobilePlayerSkin';
+import { MobileYouTubeWatchSkin } from '@/components/skins/MobileYouTubeWatchSkin';
 
 interface YouTubeWatchViewerProps {
   video: YouTubeSearchResultItem;
@@ -63,6 +65,7 @@ interface YouTubeWatchViewerProps {
   apiKey?: string;
   onOpenChannel?: (channelQuery: string) => void;
   onFavoriteChanged?: () => void;
+  onNavigateToSearch?: () => void;
 }
 
 // Función auxiliar para formatear texto de descripción con enlaces interactivos
@@ -140,7 +143,20 @@ export function YouTubeWatchViewer({
   apiKey,
   onOpenChannel,
   onFavoriteChanged,
+  onNavigateToSearch,
 }: YouTubeWatchViewerProps) {
+  const [currentVideo, setCurrentVideo] = useState<YouTubeSearchResultItem>(video);
+  const [prevPropVideoId, setPrevPropVideoId] = useState<string>(video.id);
+  if (video.id !== prevPropVideoId) {
+    setPrevPropVideoId(video.id);
+    setCurrentVideo(video);
+  }
+
+  const { activeSkin, isLandscape, isYoutubeMobileSkinActive } = useMobilePlayerSkin();
+  const [relatedVideos, setRelatedVideos] = useState<YouTubeSearchResultItem[]>([]);
+  const [isLoadingRelated, setIsLoadingRelated] = useState<boolean>(false);
+  const [autoplayNext, setAutoplayNext] = useState<boolean>(false);
+
   const [isDescExpanded, setIsDescExpanded] = useState(false);
   const [copiedTags, setCopiedTags] = useState(false);
   const [copiedVideoLink, setCopiedVideoLink] = useState(false);
@@ -150,7 +166,7 @@ export function YouTubeWatchViewer({
 
   const handleCopyVideoLink = async () => {
     try {
-      await navigator.clipboard.writeText(`https://www.youtube.com/watch?v=${video.id}`);
+      await navigator.clipboard.writeText(`https://www.youtube.com/watch?v=${currentVideo.id}`);
       setCopiedVideoLink(true);
       setTimeout(() => setCopiedVideoLink(false), 2000);
     } catch {
@@ -158,11 +174,37 @@ export function YouTubeWatchViewer({
     }
   };
 
+  // Cargar preferencia de autoplay móvil desde Supabase (app_settings) o configuración de skin
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      try {
+        const stored = await getContentRepository().getSetting<boolean>('mobile_autoplay_next');
+        if (!mounted) return;
+        if (typeof stored === 'boolean') {
+          setAutoplayNext(stored);
+        } else if (typeof activeSkin?.config?.autoplayDefault === 'boolean') {
+          setAutoplayNext(activeSkin.config.autoplayDefault);
+        }
+      } catch {
+        // Silencioso
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [activeSkin?.config?.autoplayDefault]);
+
+  const handleToggleAutoplayNext = (next: boolean) => {
+    setAutoplayNext(next);
+    void getContentRepository().setSetting('mobile_autoplay_next', next);
+  };
+
   // Scroll instantáneo al tope al cargar el visor del video
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.documentElement.scrollTo({ top: 0, behavior: 'instant' });
-  }, [video.id]);
+  }, [currentVideo.id]);
 
   // Metadatos profundos (trae la descripción original íntegra y tags completos de YouTube)
   const [fullMetadata, setFullMetadata] = useState<YouTubeVideoMetadata | null>(null);
@@ -180,19 +222,19 @@ export function YouTubeWatchViewer({
 
   const fallbackMetadata: YouTubeVideoMetadata = useMemo(() => {
     return {
-      videoId: video.id,
-      title: video.title,
-      channelTitle: video.channelTitle,
-      url: `https://www.youtube.com/watch?v=${video.id}`,
-      description: video.description || '',
+      videoId: currentVideo.id,
+      title: currentVideo.title,
+      channelTitle: currentVideo.channelTitle,
+      url: `https://www.youtube.com/watch?v=${currentVideo.id}`,
+      description: currentVideo.description || '',
       createdAt: 0,
       thumbnails: {
-        hq: { quality: 'hq', label: 'HQ', url: video.thumbnailUrl, width: 480, height: 360 },
-        mq: { quality: 'mq', label: 'MQ', url: video.thumbnailUrl, width: 320, height: 180 },
-        default: { quality: 'default', label: 'Default', url: video.thumbnailUrl, width: 120, height: 90 },
+        hq: { quality: 'hq', label: 'HQ', url: currentVideo.thumbnailUrl, width: 480, height: 360 },
+        mq: { quality: 'mq', label: 'MQ', url: currentVideo.thumbnailUrl, width: 320, height: 180 },
+        default: { quality: 'default', label: 'Default', url: currentVideo.thumbnailUrl, width: 120, height: 90 },
       },
     };
-  }, [video]);
+  }, [currentVideo]);
 
   // Comentarios ordenados según filtro seleccionado
   const sortedComments = useMemo(() => {
@@ -290,7 +332,7 @@ export function YouTubeWatchViewer({
       try {
         const [storedModel, pauState, syncedPrompts, activeId] = await Promise.all([
           repo.getSetting<AvailableGeminiModelId>('pau_preferred_model'),
-          video.id ? repo.getPauVideoState(video.id) : Promise.resolve(null),
+          currentVideo.id ? repo.getPauVideoState(currentVideo.id) : Promise.resolve(null),
           syncPromptLibraryWithSupabase(),
           fetchActivePauPromptIdFromSupabase(),
         ]);
@@ -317,13 +359,13 @@ export function YouTubeWatchViewer({
     return () => {
       mounted = false;
     };
-  }, [video.id]);
+  }, [currentVideo.id]);
 
   // Comprobar análisis previo y abrir modal de confirmación
   const handleRequestPauAnalysis = async () => {
     try {
       const repo = getContentRepository();
-      const prev = await repo.getPromptOutputsByVideo(video.id);
+      const prev = await repo.getPromptOutputsByVideo(currentVideo.id);
       if (prev && prev.length > 0) {
         setPreviousAnalysisInfo({
           dateText: new Date(prev[0].createdAt).toLocaleString('es-ES', {
@@ -357,7 +399,7 @@ export function YouTubeWatchViewer({
 
       if (needsMoreComments) {
         const qComments = new URLSearchParams({
-          videoId: video.id,
+          videoId: currentVideo.id,
           max: String(desiredMax),
         });
         if (apiKey) qComments.set('apiKey', apiKey);
@@ -401,8 +443,8 @@ export function YouTubeWatchViewer({
         customPrompt,
         limit: pauLimit,
         selectedModel: selectedGeminiModel,
-        videoTitle: fullMetadata?.title || video.title,
-        videoId: video.id,
+        videoTitle: fullMetadata?.title || currentVideo.title,
+        videoId: currentVideo.id,
       };
 
       const res = await fetch('/api/gemini/analyze-comments', {
@@ -417,8 +459,8 @@ export function YouTubeWatchViewer({
       }
 
       setPauResult(data.data);
-      if (video.id) {
-        await repo.savePauVideoState(video.id, { latestAnalysis: data.data });
+      if (currentVideo.id) {
+        await repo.savePauVideoState(currentVideo.id, { latestAnalysis: data.data });
       }
 
       // Guardar el registro en Supabase (Salidas prompt)
@@ -428,10 +470,10 @@ export function YouTubeWatchViewer({
           promptId: currentPrompt?.id || 'prompt-pau-v2',
           promptName: currentPrompt?.title || 'Detector de Problemas Urgentes PAU',
           promptVersion: currentPrompt?.version || 'v2.0',
-          videoId: video.id,
-          videoTitle: fullMetadata?.title || video.title,
-          channelTitle: fullMetadata?.channelTitle || video.channelTitle,
-          thumbnailUrl: fullMetadata?.thumbnails?.mq?.url || fullMetadata?.thumbnails?.default?.url || video.thumbnailUrl || `https://img.youtube.com/vi/${video.id}/hqdefault.jpg`,
+          videoId: currentVideo.id,
+          videoTitle: fullMetadata?.title || currentVideo.title,
+          channelTitle: fullMetadata?.channelTitle || currentVideo.channelTitle,
+          thumbnailUrl: fullMetadata?.thumbnails?.mq?.url || fullMetadata?.thumbnails?.default?.url || currentVideo.thumbnailUrl || `https://img.youtube.com/vi/${currentVideo.id}/hqdefault.jpg`,
           modelUsed: data.modelUsed || selectedGeminiModel,
           commentsCount: data.data.meta?.comentarios_analizados || commentsToAnalyze.length,
           commentsSelectedQty: pauLimit,
@@ -456,20 +498,20 @@ export function YouTubeWatchViewer({
   useEffect(() => {
     let isMounted = true;
     const repo = getContentRepository();
-    void repo.isFavoriteVideo(video.id).then((fav) => {
+    void repo.isFavoriteVideo(currentVideo.id).then((fav) => {
       if (isMounted) setIsFavorite(fav);
     });
     return () => {
       isMounted = false;
     };
-  }, [video.id]);
+  }, [currentVideo.id]);
 
   // Manejar alternar favorito
   const handleToggleFavorite = async () => {
     setIsSavingFavorite(true);
     try {
       const repo = getContentRepository();
-      const newStatus = await repo.saveFavoriteVideo(fullMetadata || video);
+      const newStatus = await repo.saveFavoriteVideo(fullMetadata || currentVideo);
       setIsFavorite(newStatus);
       const msg = newStatus ? '¡Video añadido a tus Favoritos!' : 'Video eliminado de Favoritos';
       setFavoriteToast(msg);
@@ -503,14 +545,14 @@ export function YouTubeWatchViewer({
     try {
       const repo = getContentRepository();
       const item: PlaylistItem = {
-        id: video.id,
-        title: fullMetadata?.title || video.title,
-        channelTitle: fullMetadata?.channelTitle || video.channelTitle,
+        id: currentVideo.id,
+        title: fullMetadata?.title || currentVideo.title,
+        channelTitle: fullMetadata?.channelTitle || currentVideo.channelTitle,
         thumbnailUrl:
-          video.thumbnailUrl ||
+          currentVideo.thumbnailUrl ||
           fullMetadata?.thumbnails?.hq?.url ||
-          `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`,
-        durationText: video.durationText || fullMetadata?.duration,
+          `https://i.ytimg.com/vi/${currentVideo.id}/hqdefault.jpg`,
+        durationText: currentVideo.durationText || fullMetadata?.duration,
         durationSeconds: fullMetadata?.durationSeconds,
       };
       await repo.addVideoToPlaylist(playlistId, item);
@@ -554,7 +596,7 @@ export function YouTubeWatchViewer({
     const loadFullMetadataAndRecordHistory = async () => {
       let resolvedMetadata: YouTubeVideoMetadata | null = null;
       try {
-        const q = new URLSearchParams({ videoId: video.id });
+        const q = new URLSearchParams({ videoId: currentVideo.id });
         if (apiKey) q.set('apiKey', apiKey);
 
         const res = await fetch(`/api/youtube/metadata?${q.toString()}`);
@@ -572,30 +614,30 @@ export function YouTubeWatchViewer({
       }
 
       if (!isMounted) return;
-      if (recordedWatchVideoIdRef.current === video.id) return;
-      recordedWatchVideoIdRef.current = video.id;
+      if (recordedWatchVideoIdRef.current === currentVideo.id) return;
+      recordedWatchVideoIdRef.current = currentVideo.id;
 
       try {
         const fallbackThumb =
-          video.thumbnailUrl || `https://img.youtube.com/vi/${video.id}/hqdefault.jpg`;
+          currentVideo.thumbnailUrl || `https://img.youtube.com/vi/${currentVideo.id}/hqdefault.jpg`;
         const videoToRecord: YouTubeVideoMetadata = resolvedMetadata
           ? {
               ...resolvedMetadata,
-              videoId: resolvedMetadata.videoId || video.id,
+              videoId: resolvedMetadata.videoId || currentVideo.id,
               isFavorite: undefined,
               createdAt: Date.now(),
             }
           : {
-              videoId: video.id,
-              url: `https://www.youtube.com/watch?v=${video.id}`,
-              title: video.title || `Video (${video.id})`,
-              description: video.description || '',
-              channelTitle: video.channelTitle || 'Canal de YouTube',
-              channelId: video.channelId,
-              channelUrl: video.channelUrl,
-              publishedAt: video.publishedAt || 'Reciente',
-              duration: video.durationText,
-              viewCount: video.viewCountText,
+              videoId: currentVideo.id,
+              url: `https://www.youtube.com/watch?v=${currentVideo.id}`,
+              title: currentVideo.title || `Video (${currentVideo.id})`,
+              description: currentVideo.description || '',
+              channelTitle: currentVideo.channelTitle || 'Canal de YouTube',
+              channelId: currentVideo.channelId,
+              channelUrl: currentVideo.channelUrl,
+              publishedAt: currentVideo.publishedAt || 'Reciente',
+              duration: currentVideo.durationText,
+              viewCount: currentVideo.viewCountText,
               thumbnails: {
                 hq: {
                   quality: 'hq',
@@ -636,12 +678,12 @@ export function YouTubeWatchViewer({
     return () => {
       isMounted = false;
     };
-  }, [video, apiKey, onFavoriteChanged]);
+  }, [currentVideo, apiKey, onFavoriteChanged]);
 
   // Reseteo instantáneo durante el render al cambiar de video (patrón oficial de React)
-  const [prevVideoIdForComments, setPrevVideoIdForComments] = useState(video.id);
-  if (video.id !== prevVideoIdForComments) {
-    setPrevVideoIdForComments(video.id);
+  const [prevVideoIdForComments, setPrevVideoIdForComments] = useState(currentVideo.id);
+  if (currentVideo.id !== prevVideoIdForComments) {
+    setPrevVideoIdForComments(currentVideo.id);
     setFullMetadata(null);
     setIsLoadingMetadata(true);
     setComments([]);
@@ -650,6 +692,8 @@ export function YouTubeWatchViewer({
     setCommentsError(null);
     setSelectedCommentIds(new Set());
     setIsLoadingComments(true);
+    setRelatedVideos([]);
+    setIsLoadingRelated(isYoutubeMobileSkinActive);
   }
 
   // 2. Cargar comentarios reales del video garantizando aislamiento por video.id (NUNCA inventar comentarios falsos)
@@ -660,7 +704,7 @@ export function YouTubeWatchViewer({
       setIsLoadingComments(true);
       setCommentsError(null);
       try {
-        const q = new URLSearchParams({ videoId: video.id });
+        const q = new URLSearchParams({ videoId: currentVideo.id });
         if (apiKey) q.set('apiKey', apiKey);
 
         const res = await fetch(`/api/youtube/comments?${q.toString()}`, { cache: 'no-store' });
@@ -702,7 +746,37 @@ export function YouTubeWatchViewer({
     return () => {
       isMounted = false;
     };
-  }, [video.id, apiKey, commentsReloadTick]);
+  }, [currentVideo.id, apiKey, commentsReloadTick]);
+
+  // 3. Cargar videos relacionados reales para la skin YouTube Móvil
+  useEffect(() => {
+    if (!isYoutubeMobileSkinActive) return;
+    let isMounted = true;
+
+    const loadRelated = async () => {
+      setIsLoadingRelated(true);
+      try {
+        const q = new URLSearchParams({
+          videoId: currentVideo.id,
+          q: currentVideo.title || '',
+        });
+        const res = await fetch(`/api/youtube/related?${q.toString()}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!isMounted) return;
+        setRelatedVideos(Array.isArray(data.results) ? data.results : []);
+      } catch {
+        if (isMounted) setRelatedVideos([]);
+      } finally {
+        if (isMounted) setIsLoadingRelated(false);
+      }
+    };
+
+    void loadRelated();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [currentVideo.id, currentVideo.title, isYoutubeMobileSkinActive]);
 
   // Selección individual de comentario
   const handleToggleSelectComment = (id: string, e?: React.MouseEvent) => {
@@ -739,8 +813,8 @@ export function YouTubeWatchViewer({
   const displayTags =
     (fullMetadata?.tags && fullMetadata.tags.length > 0)
       ? fullMetadata.tags
-      : (video.badges && video.badges.length > 0)
-      ? video.badges
+      : (currentVideo.badges && currentVideo.badges.length > 0)
+      ? currentVideo.badges
       : [];
 
   const handleCopyTags = () => {
@@ -754,8 +828,8 @@ export function YouTubeWatchViewer({
   const descriptionText = fullMetadata
     ? fullMetadata.description?.trim() || 'Este video no tiene descripción.'
     : isLoadingMetadata
-    ? video.description?.trim() || 'Cargando descripción real del video...'
-    : video.description?.trim() || 'Este video no tiene descripción.';
+    ? currentVideo.description?.trim() || 'Cargando descripción real del video...'
+    : currentVideo.description?.trim() || 'Este video no tiene descripción.';
 
   // Descargas en formatos: TXT, CSV, JSON (INCLUYENDO RESPUESTAS)
   const handleDownload = (format: 'txt' | 'csv' | 'json') => {
@@ -765,7 +839,7 @@ export function YouTubeWatchViewer({
     let content = '';
     let mimeType = 'text/plain;charset=utf-8';
     let extension = 'txt';
-    const cleanTitle = (fullMetadata?.title || video.title).replace(/[\\/:*?"<>|]/g, '').slice(0, 40);
+    const cleanTitle = (fullMetadata?.title || currentVideo.title).replace(/[\\/:*?"<>|]/g, '').slice(0, 40);
 
     let totalRepliesIncluded = 0;
     selectedList.forEach((c) => {
@@ -775,7 +849,7 @@ export function YouTubeWatchViewer({
     if (format === 'txt') {
       extension = 'txt';
       mimeType = 'text/plain;charset=utf-8';
-      content = `COMENTARIOS Y RESPUESTAS DE YOUTUBE: ${video.title}\nCanal: ${video.channelTitle}\nURL: https://www.youtube.com/watch?v=${video.id}\nComentarios principales: ${selectedList.length}\nRespuestas incluidas: ${totalRepliesIncluded}\n${'='.repeat(70)}\n\n`;
+      content = `COMENTARIOS Y RESPUESTAS DE YOUTUBE: ${currentVideo.title}\nCanal: ${currentVideo.channelTitle}\nURL: https://www.youtube.com/watch?v=${currentVideo.id}\nComentarios principales: ${selectedList.length}\nRespuestas incluidas: ${totalRepliesIncluded}\n${'='.repeat(70)}\n\n`;
 
       selectedList.forEach((c, idx) => {
         content += `[COMENTARIO #${idx + 1}] ${c.authorName} (${c.publishedAt}) - ${c.likeCount} Likes\n`;
@@ -811,9 +885,9 @@ export function YouTubeWatchViewer({
       extension = 'json';
       mimeType = 'application/json;charset=utf-8';
       const exportData = {
-        videoTitle: fullMetadata?.title || video.title,
-        videoId: video.id,
-        channel: fullMetadata?.channelTitle || video.channelTitle,
+        videoTitle: fullMetadata?.title || currentVideo.title,
+        videoId: currentVideo.id,
+        channel: fullMetadata?.channelTitle || currentVideo.channelTitle,
         exportedAt: new Date().toISOString(),
         totalCommentsSelected: selectedList.length,
         totalRepliesIncluded,
@@ -841,17 +915,192 @@ export function YouTubeWatchViewer({
 
   const isAllSelected = comments.length > 0 && selectedCommentIds.size === comments.length;
 
+  const playlistModalEl = isPlaylistModalOpen ? (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl dark:bg-slate-900 border border-neutral-200 dark:border-slate-800 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between border-b border-neutral-100 pb-3 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <ListPlus className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                Añadir a Lista de Reproducción
+              </h3>
+              <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                Reproduce en bucle o de forma continua
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsPlaylistModalOpen(false)}
+            className="rounded-lg p-1 text-[#5B5B66] hover:bg-neutral-100 hover:text-[#121111] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Listas existentes */}
+        <div className="space-y-2">
+          <label className="text-xs font-bold text-[#121111] dark:text-slate-300 font-heading">
+            Selecciona una lista existente:
+          </label>
+
+          {userPlaylists.length === 0 ? (
+            <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-slate-800/50 text-center text-xs text-[#5B5B66] dark:text-slate-400">
+              No tienes listas creadas aún. Crea la primera abajo:
+            </div>
+          ) : (
+            <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+              {userPlaylists.map((pl) => {
+                const alreadyIn = pl.items.some((i) => i.id === currentVideo.id);
+                return (
+                  <div
+                    key={pl.id}
+                    className="flex items-center justify-between p-3 rounded-2xl border border-neutral-200/80 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-800/40 hover:border-indigo-300 dark:hover:border-indigo-600 transition-all"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className="h-3 w-3 rounded-full shrink-0"
+                        style={{ backgroundColor: pl.color || '#2848F0' }}
+                      />
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-[#121111] dark:text-slate-100 block truncate">
+                          {pl.name}
+                        </span>
+                        <span className="text-[10px] text-[#5B5B66] dark:text-slate-400 font-mono">
+                          {pl.items.length} {pl.items.length === 1 ? 'video' : 'videos'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {alreadyIn ? (
+                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                        <Check className="h-3.5 w-3.5" />
+                        <span>Agregado</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleAddToPlaylist(pl.id)}
+                        className="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs cursor-pointer transition-colors"
+                      >
+                        Añadir
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Crear nueva lista directa */}
+        <div className="border-t border-neutral-100 pt-3 dark:border-slate-800">
+          {!isCreatingNewPlaylist ? (
+            <button
+              type="button"
+              onClick={() => setIsCreatingNewPlaylist(true)}
+              className="w-full py-2.5 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 hover:border-indigo-500 text-xs font-bold text-[#5B5B66] hover:text-indigo-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Crear nueva lista para este video</span>
+            </button>
+          ) : (
+            <form onSubmit={handleCreateAndAdd} className="space-y-3">
+              <input
+                type="text"
+                value={newPlaylistName}
+                onChange={(e) => setNewPlaylistName(e.target.value)}
+                placeholder="Nombre de la nueva lista (ej. Música para programar)"
+                autoFocus
+                className="w-full rounded-xl border border-neutral-200 bg-white p-2.5 text-xs text-[#121111] placeholder-[#5B5B66]/60 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingNewPlaylist(false)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-medium text-[#5B5B66] hover:bg-neutral-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={!newPlaylistName.trim()}
+                  className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  Crear y Añadir
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (isViewingPauResults && pauResult) {
     return (
       <div className="space-y-6 max-w-5xl mx-auto">
         <PauContinuousView
           result={pauResult}
-          videoTitle={fullMetadata?.title || video.title}
-          videoId={video.id}
+          videoTitle={fullMetadata?.title || currentVideo.title}
+          videoId={currentVideo.id}
           onBack={() => setIsViewingPauResults(false)}
           backButtonText="Volver al video y comentarios"
         />
       </div>
+    );
+  }
+
+  if (isYoutubeMobileSkinActive) {
+    return (
+      <>
+        <MobileYouTubeWatchSkin
+          video={currentVideo}
+          fullMetadata={fullMetadata}
+          fallbackMetadata={fallbackMetadata}
+          isLoadingMetadata={isLoadingMetadata}
+          isLandscape={isLandscape}
+          isFavorite={isFavorite}
+          isSavingFavorite={isSavingFavorite}
+          favoriteToast={favoriteToast}
+          playlistToast={playlistToast}
+          copiedVideoLink={copiedVideoLink}
+          comments={comments}
+          sortedComments={sortedComments}
+          officialCommentTotal={officialCommentTotal}
+          isLoadingComments={isLoadingComments}
+          commentsDisabled={commentsDisabled}
+          commentsError={commentsError}
+          commentsViewMode={commentsViewMode}
+          commentsSortBy={commentsSortBy}
+          expandedReplyThreads={expandedReplyThreads}
+          relatedVideos={relatedVideos}
+          isLoadingRelated={isLoadingRelated}
+          autoplayNext={autoplayNext}
+          onToggleAutoplayNext={handleToggleAutoplayNext}
+          onSelectVideo={(nextVideo) => setCurrentVideo(nextVideo)}
+          onBackToResults={onBackToResults}
+          onNavigateToSearch={() => {
+            if (onNavigateToSearch) {
+              onNavigateToSearch();
+            } else {
+              onBackToResults();
+            }
+          }}
+          onOpenChannel={onOpenChannel}
+          onToggleFavorite={handleToggleFavorite}
+          onOpenPlaylistModal={handleOpenPlaylistModal}
+          onCopyVideoLink={handleCopyVideoLink}
+          onChangeCommentsViewMode={setCommentsViewMode}
+          onChangeCommentsSortBy={setCommentsSortBy}
+          onToggleReplies={handleToggleReplies}
+          onRetryComments={() => setCommentsReloadTick((t) => t + 1)}
+        />
+        {playlistModalEl}
+      </>
     );
   }
 
@@ -868,7 +1117,7 @@ export function YouTubeWatchViewer({
         </button>
 
         <a
-          href={`https://www.youtube.com/watch?v=${video.id}`}
+          href={`https://www.youtube.com/watch?v=${currentVideo.id}`}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-white transition-colors"
@@ -881,8 +1130,8 @@ export function YouTubeWatchViewer({
       {/* 2. REPRODUCTOR CENTRAL PRINCIPAL (Aspecto 16:9 con soporte fullscreen) */}
       <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-neutral-200 dark:border-slate-800 shadow-md">
         <iframe
-          src={`https://www.youtube.com/embed/${video.id}?autoplay=1&enablejsapi=1&rel=0`}
-          title={fullMetadata?.title || video.title}
+          src={`https://www.youtube.com/embed/${currentVideo.id}?autoplay=1&enablejsapi=1&rel=0`}
+          title={fullMetadata?.title || currentVideo.title}
           className="absolute inset-0 h-full w-full"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
@@ -893,7 +1142,7 @@ export function YouTubeWatchViewer({
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-[#121111] dark:text-white font-heading leading-tight flex-1">
-            {fullMetadata?.title || video.title}
+            {fullMetadata?.title || currentVideo.title}
           </h1>
 
           {/* Botones de acción solicitados: Favorito al costado del nombre y Añadir a Lista */}
@@ -948,21 +1197,21 @@ export function YouTubeWatchViewer({
               const target =
                 fullMetadata?.channelUrl ||
                 fullMetadata?.channelId ||
-                video.channelUrl ||
-                video.channelId ||
+                currentVideo.channelUrl ||
+                currentVideo.channelId ||
                 fullMetadata?.channelTitle ||
-                video.channelTitle;
+                currentVideo.channelTitle;
               onOpenChannel(target);
             }}
             className={`flex items-center gap-3 ${onOpenChannel ? 'cursor-pointer group' : ''}`}
-            title={onOpenChannel ? `Ver canal y todos los videos de ${fullMetadata?.channelTitle || video.channelTitle}` : undefined}
+            title={onOpenChannel ? `Ver canal y todos los videos de ${fullMetadata?.channelTitle || currentVideo.channelTitle}` : undefined}
           >
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#2848F0]/10 text-[#2848F0] dark:bg-rose-500/20 dark:text-rose-400 font-bold text-sm group-hover:scale-105 transition-transform">
               <User className="h-5 w-5" />
             </div>
             <div>
               <span className="text-sm font-bold text-[#121111] dark:text-slate-100 block group-hover:text-[#2848F0] dark:group-hover:text-rose-400 transition-colors">
-                {fullMetadata?.channelTitle || video.channelTitle}
+                {fullMetadata?.channelTitle || currentVideo.channelTitle}
               </span>
               <span className="text-xs text-[#5B5B66] dark:text-slate-400 flex items-center gap-1">
                 <span>Canal de YouTube</span>
@@ -972,13 +1221,13 @@ export function YouTubeWatchViewer({
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-[#5B5B66] dark:text-slate-400">
-            {(fullMetadata?.viewCount || (video.viewCountText && video.viewCountText !== 'Vistas no disponibles')) && (
+            {(fullMetadata?.viewCount || (currentVideo.viewCountText && currentVideo.viewCountText !== 'Vistas no disponibles')) && (
               <span className="flex items-center gap-1.5 font-medium text-[#121111] dark:text-slate-200">
                 <Eye className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
                 <span>
                   {fullMetadata?.viewCount && /^\d+$/.test(fullMetadata.viewCount)
                     ? `${Number(fullMetadata.viewCount).toLocaleString('es-ES')} vistas`
-                    : video.viewCountText || fullMetadata?.viewCount}
+                    : currentVideo.viewCountText || fullMetadata?.viewCount}
                 </span>
               </span>
             )}
@@ -990,21 +1239,21 @@ export function YouTubeWatchViewer({
               </span>
             )}
 
-            {(video.durationText && video.durationText !== '0:00' ? video.durationText : fullMetadata?.duration) && (
+            {(currentVideo.durationText && currentVideo.durationText !== '0:00' ? currentVideo.durationText : fullMetadata?.duration) && (
               <span className="flex items-center gap-1.5 font-medium text-[#121111] dark:text-slate-200">
                 <Clock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>
-                  {video.durationText && video.durationText !== '0:00'
-                    ? video.durationText
+                  {currentVideo.durationText && currentVideo.durationText !== '0:00'
+                    ? currentVideo.durationText
                     : fullMetadata?.duration}
                 </span>
               </span>
             )}
 
-            {(fullMetadata?.publishedAt || (video.publishedAt && video.publishedAt !== 'Reciente')) && (
+            {(fullMetadata?.publishedAt || (currentVideo.publishedAt && currentVideo.publishedAt !== 'Reciente')) && (
               <span className="flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5" />
-                <span>{fullMetadata?.publishedAt || video.publishedAt}</span>
+                <span>{fullMetadata?.publishedAt || currentVideo.publishedAt}</span>
               </span>
             )}
 
@@ -1584,130 +1833,7 @@ export function YouTubeWatchViewer({
       </div>
 
       {/* Modal para Añadir a Lista de Reproducción */}
-      {isPlaylistModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl dark:bg-slate-900 border border-neutral-200 dark:border-slate-800 space-y-5 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-neutral-100 pb-3 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
-                  <ListPlus className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
-                    Añadir a Lista de Reproducción
-                  </h3>
-                  <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
-                    Reproduce en bucle o de forma continua
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPlaylistModalOpen(false)}
-                className="rounded-lg p-1 text-[#5B5B66] hover:bg-neutral-100 hover:text-[#121111] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Listas existentes */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-[#121111] dark:text-slate-300 font-heading">
-                Selecciona una lista existente:
-              </label>
-
-              {userPlaylists.length === 0 ? (
-                <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-slate-800/50 text-center text-xs text-[#5B5B66] dark:text-slate-400">
-                  No tienes listas creadas aún. Crea la primera abajo:
-                </div>
-              ) : (
-                <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                  {userPlaylists.map((pl) => {
-                    const alreadyIn = pl.items.some((i) => i.id === video.id);
-                    return (
-                      <div
-                        key={pl.id}
-                        className="flex items-center justify-between p-3 rounded-2xl border border-neutral-200/80 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-800/40 hover:border-indigo-300 dark:hover:border-indigo-600 transition-all"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div
-                            className="h-3 w-3 rounded-full shrink-0"
-                            style={{ backgroundColor: pl.color || '#2848F0' }}
-                          />
-                          <div className="min-w-0">
-                            <span className="text-xs font-bold text-[#121111] dark:text-slate-100 block truncate">
-                              {pl.name}
-                            </span>
-                            <span className="text-[10px] text-[#5B5B66] dark:text-slate-400 font-mono">
-                              {pl.items.length} {pl.items.length === 1 ? 'video' : 'videos'}
-                            </span>
-                          </div>
-                        </div>
-
-                        {alreadyIn ? (
-                          <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Agregado</span>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleAddToPlaylist(pl.id)}
-                            className="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs cursor-pointer transition-colors"
-                          >
-                            Añadir
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Crear nueva lista directa */}
-            <div className="border-t border-neutral-100 pt-3 dark:border-slate-800">
-              {!isCreatingNewPlaylist ? (
-                <button
-                  type="button"
-                  onClick={() => setIsCreatingNewPlaylist(true)}
-                  className="w-full py-2.5 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 hover:border-indigo-500 text-xs font-bold text-[#5B5B66] hover:text-indigo-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-indigo-400 transition-colors cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Crear nueva lista para este video</span>
-                </button>
-              ) : (
-                <form onSubmit={handleCreateAndAdd} className="space-y-3">
-                  <input
-                    type="text"
-                    value={newPlaylistName}
-                    onChange={(e) => setNewPlaylistName(e.target.value)}
-                    placeholder="Nombre de la nueva lista (ej. Música para programar)"
-                    autoFocus
-                    className="w-full rounded-xl border border-neutral-200 bg-white p-2.5 text-xs text-[#121111] placeholder-[#5B5B66]/60 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  />
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsCreatingNewPlaylist(false)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-medium text-[#5B5B66] hover:bg-neutral-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={!newPlaylistName.trim()}
-                      className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
-                    >
-                      Crear y Añadir
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {playlistModalEl}
 
       {/* Toast Flotante PAU */}
       {pauToastMessage && (
@@ -1840,8 +1966,8 @@ export function YouTubeWatchViewer({
         onClose={() => setIsPauModalOpen(false)}
         result={pauResult}
         onRetry={handleRequestPauAnalysis}
-        videoTitle={fullMetadata?.title || video.title}
-        videoId={video.id}
+        videoTitle={fullMetadata?.title || currentVideo.title}
+        videoId={currentVideo.id}
       />
     </div>
   );

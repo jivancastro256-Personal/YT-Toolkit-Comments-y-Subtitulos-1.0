@@ -241,6 +241,22 @@ CREATE TABLE IF NOT EXISTS public.watch_history (
 CREATE INDEX IF NOT EXISTS idx_watch_history_watched_at ON public.watch_history(watched_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_watch_history_video_id ON public.watch_history(video_id);
 
+-- 16. TABLA: mobile_player_skins (Catálogo de skins/máscaras del reproductor en móvil)
+CREATE TABLE IF NOT EXISTS public.mobile_player_skins (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    badge_label TEXT NOT NULL DEFAULT '',
+    is_active BOOLEAN NOT NULL DEFAULT FALSE,
+    is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    config JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_mobile_player_skins_sort ON public.mobile_player_skins(sort_order ASC);
+
 -- ==============================================================
 -- DESACTIVAR RLS TEMPORALMENTE PARA PRUEBAS INMEDIATAS
 -- ==============================================================
@@ -259,4 +275,29 @@ ALTER TABLE public.error_logs DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_settings DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pau_video_states DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.watch_history DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mobile_player_skins DISABLE ROW LEVEL SECURITY;
+
+INSERT INTO public.mobile_player_skins (id, name, description, badge_label, is_active, is_enabled, sort_order, config)
+VALUES
+  (
+    'default',
+    'Vista Original del Software',
+    'Mantiene en el celular el mismo diseño estándar del reproductor que ves en escritorio, incluyendo todas las herramientas.',
+    'Por defecto',
+    TRUE,
+    TRUE,
+    1,
+    '{"edgeToEdge": false, "hideMobileNavbar": false, "showAiTools": true, "collapsedComments": false, "showRelatedVideos": false}'::jsonb
+  ),
+  (
+    'youtube_mobile',
+    'Vista YouTube Móvil',
+    'Reproductor sin márgenes en vertical, pantalla completa automática en horizontal, comentarios minimizados desplegables, relacionados compactos con siguiente automático y menú flotante rápido.',
+    'Skin #1 · YouTube',
+    FALSE,
+    TRUE,
+    2,
+    '{"edgeToEdge": true, "hideMobileNavbar": true, "showAiTools": false, "collapsedComments": true, "showRelatedVideos": true, "autoplayDefault": true, "landscapeFullscreen": true}'::jsonb
+  )
+ON CONFLICT (id) DO NOTHING;
 `;

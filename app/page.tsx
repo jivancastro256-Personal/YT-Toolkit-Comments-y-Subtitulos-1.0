@@ -399,6 +399,7 @@ export default function HomePage() {
               apiKey={apiKey}
               onOpenChannel={handleOpenChannel}
               onFavoriteChanged={refreshLibraryData}
+              onNavigateToSearch={() => handleSelectTab('search')}
             />
           ) : (
             <>

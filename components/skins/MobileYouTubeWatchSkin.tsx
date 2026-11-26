@@ -1,0 +1,949 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Search,
+  Menu,
+  X,
+  Star,
+  ListPlus,
+  Copy,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  MessageSquare,
+  ThumbsUp,
+  CornerDownRight,
+  Radio,
+  User,
+  Loader2,
+  ExternalLink,
+  CheckCircle2,
+  RefreshCw,
+} from 'lucide-react';
+import {
+  YouTubeSearchResultItem,
+  YouTubeVideoMetadata,
+  YouTubeCommentItem,
+} from '@/lib/types';
+import { LiveChatDownloader } from '@/components/LiveChatDownloader';
+
+declare global {
+  interface Window {
+    YT?: {
+      Player?: new (
+        element: HTMLElement | string,
+        options: {
+          videoId: string;
+          width?: string | number;
+          height?: string | number;
+          playerVars?: Record<string, string | number>;
+          events?: {
+            onReady?: (event: { target: YTPlayerInstance }) => void;
+            onStateChange?: (event: { data: number; target: YTPlayerInstance }) => void;
+          };
+        }
+      ) => YTPlayerInstance;
+      PlayerState?: {
+        ENDED: number;
+        PLAYING: number;
+        PAUSED: number;
+      };
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+interface YTPlayerInstance {
+  loadVideoById?: (videoId: string) => void;
+  destroy?: () => void;
+}
+
+const ytApiWaiters: Array<() => void> = [];
+let ytApiScriptRequested = false;
+
+function ensureYouTubeIframeApi(onReady: () => void) {
+  if (typeof window === 'undefined') return;
+  if (window.YT && typeof window.YT.Player === 'function') {
+    onReady();
+    return;
+  }
+
+  ytApiWaiters.push(onReady);
+
+  if (!ytApiScriptRequested) {
+    ytApiScriptRequested = true;
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevReady === 'function') prevReady();
+      while (ytApiWaiters.length > 0) {
+        const cb = ytApiWaiters.shift();
+        if (cb) cb();
+      }
+    };
+
+    const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+    if (!existingScript) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.async = true;
+      document.head.appendChild(tag);
+    }
+  }
+}
+
+function formatViewsCompact(viewCount?: string, viewCountText?: string): string {
+  if (viewCount && /^\d+$/.test(viewCount)) {
+    const num = Number(viewCount);
+    if (num >= 1_000_000) {
+      return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, '')} M de vistas`;
+    }
+    if (num >= 1_000) {
+      return `${(num / 1_000).toFixed(1).replace(/\.0$/, '')} K vistas`;
+    }
+    return `${num.toLocaleString('es-ES')} vistas`;
+  }
+  const candidate = (viewCountText || '').trim();
+  if (!candidate || candidate === 'Vistas no disponibles') return '';
+  return candidate;
+}
+
+function renderMobileDescription(text: string) {
+  if (!text) return 'Sin descripción disponible para este video.';
+  const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
+  const lines = text.split('\n');
+
+  return (
+    <div className="space-y-1.5 text-xs text-[#E5E5E5] leading-relaxed select-text">
+      {lines.map((line, lineIdx) => {
+        if (!line.trim()) return <div key={lineIdx} className="h-1.5" />;
+        const parts = line.split(urlRegex);
+        return (
+          <p key={lineIdx} className="break-words">
+            {parts.map((part, partIdx) => {
+              if (part.match(urlRegex)) {
+                const href = part.startsWith('www.') ? `https://${part}` : part;
+                return (
+                  <a
+                    key={partIdx}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#3EA6FF] hover:underline inline-flex items-center gap-0.5 mx-0.5"
+                  >
+                    <span>{part}</span>
+                    <ExternalLink className="h-2.5 w-2.5 inline-block opacity-80" />
+                  </a>
+                );
+              }
+              return part;
+            })}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface MobileYouTubeWatchSkinProps {
+  video: YouTubeSearchResultItem;
+  fullMetadata: YouTubeVideoMetadata | null;
+  fallbackMetadata: YouTubeVideoMetadata;
+  isLoadingMetadata: boolean;
+  isLandscape: boolean;
+  isFavorite: boolean;
+  isSavingFavorite: boolean;
+  favoriteToast: string | null;
+  playlistToast: string | null;
+  copiedVideoLink: boolean;
+  comments: YouTubeCommentItem[];
+  sortedComments: YouTubeCommentItem[];
+  officialCommentTotal: number;
+  isLoadingComments: boolean;
+  commentsDisabled: boolean;
+  commentsError: string | null;
+  commentsViewMode: 'normal' | 'live';
+  commentsSortBy: 'top' | 'newest' | 'oldest';
+  expandedReplyThreads: Set<string>;
+  relatedVideos: YouTubeSearchResultItem[];
+  isLoadingRelated: boolean;
+  autoplayNext: boolean;
+  onToggleAutoplayNext: (next: boolean) => void;
+  onSelectVideo: (nextVideo: YouTubeSearchResultItem) => void;
+  onBackToResults: () => void;
+  onNavigateToSearch: () => void;
+  onOpenChannel?: (channelQuery: string) => void;
+  onToggleFavorite: () => void;
+  onOpenPlaylistModal: () => void;
+  onCopyVideoLink: () => void;
+  onChangeCommentsViewMode: (mode: 'normal' | 'live') => void;
+  onChangeCommentsSortBy: (sort: 'top' | 'newest' | 'oldest') => void;
+  onToggleReplies: (commentId: string, e: React.MouseEvent) => void;
+  onRetryComments: () => void;
+}
+
+export function MobileYouTubeWatchSkin({
+  video,
+  fullMetadata,
+  fallbackMetadata,
+  isLoadingMetadata,
+  isLandscape,
+  isFavorite,
+  isSavingFavorite,
+  favoriteToast,
+  playlistToast,
+  copiedVideoLink,
+  comments,
+  sortedComments,
+  officialCommentTotal,
+  isLoadingComments,
+  commentsDisabled,
+  commentsError,
+  commentsViewMode,
+  commentsSortBy,
+  expandedReplyThreads,
+  relatedVideos,
+  isLoadingRelated,
+  autoplayNext,
+  onToggleAutoplayNext,
+  onSelectVideo,
+  onBackToResults,
+  onNavigateToSearch,
+  onOpenChannel,
+  onToggleFavorite,
+  onOpenPlaylistModal,
+  onCopyVideoLink,
+  onChangeCommentsViewMode,
+  onChangeCommentsSortBy,
+  onToggleReplies,
+  onRetryComments,
+}: MobileYouTubeWatchSkinProps) {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const playerWrapperRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const loadedVideoIdRef = useRef<string | null>(null);
+
+  const autoplayNextRef = useRef(autoplayNext);
+  const relatedVideosRef = useRef(relatedVideos);
+  const onSelectVideoRef = useRef(onSelectVideo);
+
+  useEffect(() => {
+    autoplayNextRef.current = autoplayNext;
+  }, [autoplayNext]);
+
+  useEffect(() => {
+    relatedVideosRef.current = relatedVideos;
+  }, [relatedVideos]);
+
+  useEffect(() => {
+    onSelectVideoRef.current = onSelectVideo;
+  }, [onSelectVideo]);
+
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
+  const [isCommentsExpanded, setIsCommentsExpanded] = useState(false);
+  const [isFabOpen, setIsFabOpen] = useState(false);
+  const [ytReady, setYtReady] = useState(false);
+
+  // Reset UI states cleanly during render when changing video
+  const [prevVideoId, setPrevVideoId] = useState(video.id);
+  if (video.id !== prevVideoId) {
+    setPrevVideoId(video.id);
+    setIsDescExpanded(false);
+    setIsCommentsExpanded(false);
+    setIsFabOpen(false);
+  }
+
+  // Scroll to top when video changes
+  useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [video.id]);
+
+  // Inicializar YouTube IFrame Player API una sola vez para soportar ENDED -> Autoplay siguiente sin recargar al rotar
+  useEffect(() => {
+    let active = true;
+    const host = playerWrapperRef.current;
+    if (!host) return;
+
+    ensureYouTubeIframeApi(() => {
+      if (!active || !playerWrapperRef.current || !window.YT?.Player) return;
+      if (ytPlayerRef.current) return;
+
+      playerWrapperRef.current.innerHTML = '';
+      const mountNode = document.createElement('div');
+      mountNode.className = 'w-full h-full';
+      playerWrapperRef.current.appendChild(mountNode);
+
+      const initialId = loadedVideoIdRef.current || video.id;
+      loadedVideoIdRef.current = initialId;
+
+      ytPlayerRef.current = new window.YT.Player(mountNode, {
+        videoId: initialId,
+        width: '100%',
+        height: '100%',
+        playerVars: {
+          autoplay: 1,
+          rel: 0,
+          playsinline: 1,
+          modestbranding: 1,
+          enablejsapi: 1,
+        },
+        events: {
+          onReady: () => {
+            if (!active) return;
+            setYtReady(true);
+            if (loadedVideoIdRef.current && loadedVideoIdRef.current !== initialId) {
+              ytPlayerRef.current?.loadVideoById?.(loadedVideoIdRef.current);
+            }
+          },
+          onStateChange: (event) => {
+            // YT.PlayerState.ENDED === 0
+            if (event.data === 0 && autoplayNextRef.current) {
+              const nextItem = relatedVideosRef.current[0];
+              if (nextItem) {
+                onSelectVideoRef.current(nextItem);
+              }
+            }
+          },
+        },
+      });
+    });
+
+    return () => {
+      active = false;
+      if (ytPlayerRef.current?.destroy) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch {
+          // ignore
+        }
+      }
+      ytPlayerRef.current = null;
+      loadedVideoIdRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Cambiar de video usando loadVideoById sin destruir el reproductor
+  useEffect(() => {
+    if (loadedVideoIdRef.current === video.id) return;
+    loadedVideoIdRef.current = video.id;
+    if (ytReady && ytPlayerRef.current?.loadVideoById) {
+      ytPlayerRef.current.loadVideoById(video.id);
+    }
+  }, [video.id, ytReady]);
+
+  const title = fullMetadata?.title || video.title;
+  const channelTitle = fullMetadata?.channelTitle || video.channelTitle || 'Canal de YouTube';
+  const viewsText = formatViewsCompact(fullMetadata?.viewCount, video.viewCountText);
+  const publishedText =
+    fullMetadata?.publishedAt ||
+    (video.publishedAt && video.publishedAt !== 'Reciente' ? video.publishedAt : '');
+  const durationText =
+    video.durationText && video.durationText !== '0:00'
+      ? video.durationText
+      : fullMetadata?.duration || '';
+  const descriptionText =
+    fullMetadata?.description?.trim() ||
+    video.description?.trim() ||
+    (isLoadingMetadata ? 'Cargando descripción...' : 'Este video no tiene descripción.');
+  const displayTags =
+    fullMetadata?.tags && fullMetadata.tags.length > 0
+      ? fullMetadata.tags
+      : video.badges && video.badges.length > 0
+      ? video.badges
+      : [];
+
+  const displayedCommentCount =
+    officialCommentTotal > 0 ? officialCommentTotal : comments.length;
+  const topPreviewComment = sortedComments[0];
+
+  const handleChannelClick = () => {
+    if (!onOpenChannel) return;
+    const target =
+      fullMetadata?.channelUrl ||
+      fullMetadata?.channelId ||
+      video.channelUrl ||
+      video.channelId ||
+      channelTitle;
+    onOpenChannel(target);
+  };
+
+  return (
+    <div
+      ref={scrollContainerRef}
+      className={
+        isLandscape
+          ? 'fixed inset-0 z-40 bg-black flex items-center justify-center overflow-hidden'
+          : 'fixed inset-0 z-40 bg-[#0F0F0F] text-white overflow-y-auto overscroll-y-contain'
+      }
+    >
+      {/* 1. REPRODUCTOR EDGE-TO-EDGE (0px margen / padding; fullscreen en horizontal) */}
+      <div
+        className={
+          isLandscape
+            ? 'w-full h-full bg-black'
+            : 'sticky top-0 z-20 w-full aspect-video bg-black shrink-0'
+        }
+      >
+        <div
+          ref={playerWrapperRef}
+          className="w-full h-full [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0"
+        />
+      </div>
+
+      {/* CONTENIDO EN MODO VERTICAL (OCULTO EN HORIZONTAL FULLSCREEN) */}
+      <div className={isLandscape ? 'hidden' : 'pb-28'}>
+        {/* 2. TÍTULO + METADATA COMPACTA + "...más" DESPLEGABLE */}
+        <div className="px-3.5 pt-3 pb-2 space-y-2">
+          <button
+            type="button"
+            onClick={() => setIsDescExpanded((prev) => !prev)}
+            className="w-full text-left cursor-pointer"
+          >
+            <h1 className="text-[18px] font-bold text-white leading-[1.3] tracking-tight">
+              {title}
+            </h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#AAAAAA]">
+              <span className="font-medium text-[#E5E5E5] truncate max-w-[160px]">
+                {channelTitle}
+              </span>
+              {viewsText && (
+                <>
+                  <span>·</span>
+                  <span>{viewsText}</span>
+                </>
+              )}
+              {publishedText && (
+                <>
+                  <span>·</span>
+                  <span>{publishedText}</span>
+                </>
+              )}
+              <span className="font-semibold text-white ml-1">
+                {isDescExpanded ? 'menos' : '...más'}
+              </span>
+            </div>
+          </button>
+
+          {/* DESCRIPCIÓN Y ETIQUETAS EXPANDIBLES */}
+          {isDescExpanded && (
+            <div className="mt-2 rounded-xl bg-[#212121] p-3.5 space-y-3 border border-white/10">
+              <div className="flex items-center justify-between text-xs text-[#AAAAAA] border-b border-white/10 pb-2">
+                <div className="flex items-center gap-3">
+                  {durationText && <span>Duración: {durationText}</span>}
+                  {publishedText && <span>Publicado: {publishedText}</span>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDescExpanded(false)}
+                  className="font-semibold text-white cursor-pointer"
+                >
+                  Ocultar
+                </button>
+              </div>
+
+              {renderMobileDescription(descriptionText)}
+
+              {displayTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/10">
+                  {displayTags.slice(0, 12).map((t, idx) => (
+                    <span
+                      key={`${t}-${idx}`}
+                      className="rounded-md bg-[#2F2F2F] px-2 py-0.5 text-[11px] text-[#E5E5E5]"
+                    >
+                      #{t}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 3. CANAL (CLICKABLE) + FILA DE ACCIONES (SOLO Favorito, Añadir a lista, Copiar enlace) */}
+        <div className="px-3.5 py-2 space-y-3">
+          <div
+            onClick={handleChannelClick}
+            className={`flex items-center gap-2.5 ${onOpenChannel ? 'cursor-pointer' : ''}`}
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#272727] text-white font-bold text-sm border border-white/10">
+              <User className="h-4 w-4 text-[#E5E5E5]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-white truncate">{channelTitle}</p>
+              {onOpenChannel && (
+                <p className="text-[11px] text-[#AAAAAA]">Toca para ver videos del canal</p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <button
+              type="button"
+              onClick={onToggleFavorite}
+              disabled={isSavingFavorite}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+                isFavorite
+                  ? 'bg-amber-500 text-black font-semibold'
+                  : 'bg-[#272727] hover:bg-[#333333] text-white'
+              }`}
+            >
+              <Star className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current text-black' : 'text-amber-400'}`} />
+              <span>{isFavorite ? 'En Favoritos' : 'Favorito'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenPlaylistModal}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#272727] hover:bg-[#333333] px-3.5 py-2 text-xs font-medium text-white shrink-0 transition-colors cursor-pointer"
+            >
+              <ListPlus className="h-3.5 w-3.5 text-[#3EA6FF]" />
+              <span>Añadir a lista</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onCopyVideoLink}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#272727] hover:bg-[#333333] px-3.5 py-2 text-xs font-medium text-white shrink-0 transition-colors cursor-pointer"
+            >
+              {copiedVideoLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <span className="text-emerald-400">¡Enlace copiado!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5 text-[#E5E5E5]" />
+                  <span>Copiar enlace</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Avisos rápidos de favorito o lista */}
+          {favoriteToast && (
+            <div className="rounded-xl bg-[#212121] border border-amber-500/40 px-3 py-2 text-xs text-amber-300 flex items-center gap-2">
+              <Star className="h-3.5 w-3.5 fill-current shrink-0" />
+              <span>{favoriteToast}</span>
+            </div>
+          )}
+          {playlistToast && (
+            <div className="rounded-xl bg-[#212121] border border-indigo-500/40 px-3 py-2 text-xs text-indigo-300 flex items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <span>{playlistToast}</span>
+            </div>
+          )}
+        </div>
+
+        {/* 4. COMENTARIOS MINIMIZADOS (SE DESPLIEGAN AL TOCAR) */}
+        <div className="px-3.5 py-2">
+          {!isCommentsExpanded ? (
+            <button
+              type="button"
+              onClick={() => setIsCommentsExpanded(true)}
+              className="w-full text-left rounded-xl bg-[#212121] hover:bg-[#2A2A2A] p-3.5 space-y-2 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-white">Comentarios</span>
+                  <span className="text-xs font-medium text-[#AAAAAA]">
+                    {isLoadingComments ? '...' : displayedCommentCount.toLocaleString('es-ES')}
+                  </span>
+                </div>
+                <ChevronDown className="h-4 w-4 text-[#AAAAAA]" />
+              </div>
+
+              {isLoadingComments ? (
+                <div className="flex items-center gap-2 text-xs text-[#AAAAAA]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Sincronizando comentarios...</span>
+                </div>
+              ) : topPreviewComment ? (
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#333333] text-[10px] font-bold text-white overflow-hidden">
+                    {topPreviewComment.authorProfileImageUrl ? (
+                      <img
+                        src={topPreviewComment.authorProfileImageUrl}
+                        alt={topPreviewComment.authorName}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      topPreviewComment.authorName.slice(0, 1).toUpperCase()
+                    )}
+                  </div>
+                  <p className="text-xs text-[#E5E5E5] line-clamp-2 leading-snug flex-1">
+                    {topPreviewComment.text}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-[#AAAAAA]">
+                  {commentsDisabled
+                    ? 'Comentarios deshabilitados en este video · Toca para abrir chat Live'
+                    : 'Toca para ver los comentarios o el chat en vivo'}
+                </p>
+              )}
+            </button>
+          ) : (
+            <div className="rounded-xl bg-[#1A1A1A] border border-white/10 overflow-hidden">
+              {/* Cabecera del panel desplegado */}
+              <div className="flex items-center justify-between px-3.5 py-3 border-b border-white/10 bg-[#212121]">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-white">Comentarios</span>
+                  <span className="text-xs text-[#AAAAAA]">
+                    ({displayedCommentCount.toLocaleString('es-ES')})
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsCommentsExpanded(false)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#2F2F2F] px-2.5 py-1 text-xs font-medium text-white cursor-pointer"
+                >
+                  <span>Minimizar</span>
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {/* Pestañas Normales vs Live + Orden */}
+              <div className="px-3.5 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onChangeCommentsViewMode('normal')}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
+                      commentsViewMode === 'normal'
+                        ? 'bg-white text-black'
+                        : 'bg-[#272727] text-[#E5E5E5]'
+                    }`}
+                  >
+                    <MessageSquare className="h-3 w-3" />
+                    <span>Normales</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onChangeCommentsViewMode('live')}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
+                      commentsViewMode === 'live'
+                        ? 'bg-red-600 text-white'
+                        : 'bg-[#272727] text-[#E5E5E5]'
+                    }`}
+                  >
+                    <Radio className="h-3 w-3" />
+                    <span>En Live</span>
+                  </button>
+                </div>
+
+                {commentsViewMode === 'normal' && comments.length > 0 && (
+                  <select
+                    value={commentsSortBy}
+                    onChange={(e) =>
+                      onChangeCommentsSortBy(e.target.value as 'top' | 'newest' | 'oldest')
+                    }
+                    className="rounded-lg bg-[#272727] border border-white/10 px-2.5 py-1 text-xs text-white focus:outline-none"
+                  >
+                    <option value="top">Principales</option>
+                    <option value="newest">Más recientes</option>
+                    <option value="oldest">Más antiguos</option>
+                  </select>
+                )}
+              </div>
+
+              {/* Contenido de Comentarios */}
+              <div className="p-3.5 max-h-[60vh] overflow-y-auto space-y-4">
+                {commentsViewMode === 'live' ? (
+                  <div className="text-[#121111] dark:text-white rounded-xl overflow-hidden">
+                    <LiveChatDownloader
+                      metadata={fullMetadata || fallbackMetadata}
+                      autoLoad={true}
+                    />
+                  </div>
+                ) : isLoadingComments ? (
+                  <div className="flex flex-col items-center justify-center py-8 gap-2 text-xs text-[#AAAAAA]">
+                    <Loader2 className="h-5 w-5 animate-spin text-white" />
+                    <span>Cargando comentarios sincronizados...</span>
+                  </div>
+                ) : sortedComments.length > 0 ? (
+                  sortedComments.map((comment) => {
+                    const hasReplies = comment.replies && comment.replies.length > 0;
+                    const replyCount = comment.replyCount || comment.replies?.length || 0;
+                    const isRepliesExpanded = expandedReplyThreads.has(comment.id);
+
+                    return (
+                      <div
+                        key={comment.id}
+                        className="border-b border-white/5 pb-3.5 last:border-b-0 last:pb-0"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#333333] text-[11px] font-bold text-white overflow-hidden">
+                            {comment.authorProfileImageUrl ? (
+                              <img
+                                src={comment.authorProfileImageUrl}
+                                alt={comment.authorName}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              comment.authorName.slice(0, 1).toUpperCase()
+                            )}
+                          </div>
+
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex items-center gap-2 text-[11px] text-[#AAAAAA]">
+                              <span className="font-semibold text-[#E5E5E5] truncate">
+                                {comment.authorName}
+                              </span>
+                              <span>·</span>
+                              <span className="shrink-0">{comment.publishedAt}</span>
+                            </div>
+
+                            <p className="text-xs text-white leading-relaxed whitespace-pre-wrap break-words">
+                              {comment.text}
+                            </p>
+
+                            <div className="flex items-center gap-4 pt-1 text-[11px] text-[#AAAAAA]">
+                              <span className="inline-flex items-center gap-1">
+                                <ThumbsUp className="h-3 w-3" />
+                                <span>{comment.likeCount}</span>
+                              </span>
+
+                              {replyCount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => onToggleReplies(comment.id, e)}
+                                  className="inline-flex items-center gap-1 font-semibold text-[#3EA6FF] cursor-pointer"
+                                >
+                                  <CornerDownRight className="h-3 w-3" />
+                                  <span>
+                                    {isRepliesExpanded
+                                      ? 'Ocultar respuestas'
+                                      : `${replyCount} ${replyCount === 1 ? 'respuesta' : 'respuestas'}`}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+
+                            {isRepliesExpanded && hasReplies && (
+                              <div className="mt-2.5 pl-3 border-l border-white/15 space-y-2.5">
+                                {comment.replies!.map((reply) => (
+                                  <div key={reply.id} className="flex items-start gap-2">
+                                    <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#333333] text-[9px] font-bold text-white overflow-hidden">
+                                      {reply.authorProfileImageUrl ? (
+                                        <img
+                                          src={reply.authorProfileImageUrl}
+                                          alt={reply.authorName}
+                                          referrerPolicy="no-referrer"
+                                          className="h-full w-full object-cover"
+                                        />
+                                      ) : (
+                                        reply.authorName.slice(0, 1).toUpperCase()
+                                      )}
+                                    </div>
+                                    <div className="flex-1 min-w-0 space-y-0.5">
+                                      <div className="flex items-center gap-1.5 text-[10px] text-[#AAAAAA]">
+                                        <span className="font-semibold text-[#E5E5E5] truncate">
+                                          {reply.authorName}
+                                        </span>
+                                        <span>·</span>
+                                        <span>{reply.publishedAt}</span>
+                                      </div>
+                                      <p className="text-[11px] text-[#E5E5E5] leading-relaxed whitespace-pre-wrap break-words">
+                                        {reply.text}
+                                      </p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="py-6 text-center space-y-2">
+                    {commentsError ? (
+                      <>
+                        <p className="text-xs text-rose-400">{commentsError}</p>
+                        <button
+                          type="button"
+                          onClick={onRetryComments}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#272727] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          <span>Reintentar</span>
+                        </button>
+                      </>
+                    ) : (
+                      <p className="text-xs text-[#AAAAAA]">
+                        {commentsDisabled
+                          ? 'Los comentarios están deshabilitados por el creador.'
+                          : 'Este video aún no tiene comentarios.'}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 5. SIGUIENTE + REPRODUCIR AUTOMÁTICAMENTE + LISTA COMPACTA DE RELACIONADOS */}
+        <div className="mt-2 border-t border-white/10 px-3.5 pt-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-white">Siguiente</span>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoplayNext}
+              onClick={() => onToggleAutoplayNext(!autoplayNext)}
+              className="flex items-center gap-2.5 cursor-pointer"
+            >
+              <span className="text-xs text-[#AAAAAA]">Reproducir automáticamente</span>
+              <span
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  autoplayNext ? 'bg-red-600' : 'bg-[#3F3F3F]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    autoplayNext ? 'translate-x-4.5' : 'translate-x-0.5'
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
+
+          {isLoadingRelated ? (
+            <div className="space-y-3">
+              {[0, 1, 2, 3].map((idx) => (
+                <div key={idx} className="flex gap-3 animate-pulse">
+                  <div className="w-40 aspect-video rounded-lg bg-[#212121] shrink-0" />
+                  <div className="flex-1 space-y-2 py-1">
+                    <div className="h-3.5 bg-[#212121] rounded w-11/12" />
+                    <div className="h-3.5 bg-[#212121] rounded w-3/4" />
+                    <div className="h-3 bg-[#212121] rounded w-1/2" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : relatedVideos.length === 0 ? (
+            <div className="rounded-xl bg-[#1A1A1A] p-4 text-center text-xs text-[#AAAAAA]">
+              No hay videos relacionados disponibles para este elemento.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {relatedVideos.map((rel) => (
+                <button
+                  key={rel.id}
+                  type="button"
+                  onClick={() => onSelectVideo(rel)}
+                  className="w-full flex items-start gap-3 text-left group cursor-pointer active:opacity-80 transition-opacity"
+                >
+                  {/* Miniatura compacta izquierda 16:9 con badge duración */}
+                  <div className="relative w-40 aspect-video rounded-lg overflow-hidden bg-[#212121] shrink-0">
+                    <img
+                      src={rel.thumbnailUrl || `https://i.ytimg.com/vi/${rel.id}/hqdefault.jpg`}
+                      alt={rel.title}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                    {rel.durationText && rel.durationText !== '0:00' && (
+                      <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-semibold text-white font-mono">
+                        {rel.durationText}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Info derecha compacta */}
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <h3 className="text-[13px] font-medium text-white leading-snug line-clamp-2">
+                      {rel.title}
+                    </h3>
+                    <p className="text-xs text-[#AAAAAA] truncate">{rel.channelTitle}</p>
+                    {(rel.viewCountText || rel.publishedAt) && (
+                      <p className="text-[11px] text-[#AAAAAA] truncate">
+                        {[rel.viewCountText, rel.publishedAt].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 6. BOTÓN FLOTANTE INFERIOR DERECHO ESTILO WORDPRESS (Hamburguesa -> Atrás arriba + Buscar a la izquierda) */}
+      <div className="fixed bottom-5 right-5 z-[45]">
+        {isFabOpen && (
+          <div
+            onClick={() => setIsFabOpen(false)}
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] -z-10"
+          />
+        )}
+
+        <div className="relative flex items-center justify-center">
+          {/* Botón Atrás (Arriba del hamburguesa) */}
+          {isFabOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsFabOpen(false);
+                onBackToResults();
+              }}
+              aria-label="Volver atrás"
+              className="absolute bottom-16 right-0 flex items-center gap-2 group cursor-pointer animate-in fade-in slide-in-from-bottom-2 duration-150"
+            >
+              <span className="rounded-full bg-[#212121] border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white shadow-md whitespace-nowrap">
+                Atrás
+              </span>
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#272727] hover:bg-[#383838] border border-white/20 text-white shadow-xl">
+                <ArrowLeft className="h-5 w-5" />
+              </span>
+            </button>
+          )}
+
+          {/* Botón Lupita / Buscador (A la izquierda del hamburguesa) */}
+          {isFabOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsFabOpen(false);
+                onNavigateToSearch();
+              }}
+              aria-label="Ir al buscador"
+              className="absolute right-16 bottom-0.5 flex flex-col items-center gap-1 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-150"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#2848F0] hover:bg-[#1E3AC7] border border-white/20 text-white shadow-xl">
+                <Search className="h-5 w-5" />
+              </span>
+              <span className="rounded-full bg-[#212121] border border-white/15 px-2 py-0.5 text-[10px] font-semibold text-white shadow-md whitespace-nowrap">
+                Buscar
+              </span>
+            </button>
+          )}
+
+          {/* Botón Hamburguesa Discreto Principal */}
+          <button
+            type="button"
+            onClick={() => setIsFabOpen((prev) => !prev)}
+            aria-label={isFabOpen ? 'Cerrar menú flotante' : 'Abrir menú rápido'}
+            className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-2xl transition-all cursor-pointer ${
+              isFabOpen
+                ? 'bg-white text-black border-white'
+                : isLandscape
+                ? 'bg-[#212121]/60 hover:bg-[#212121]/90 text-white/85 border-white/15 backdrop-blur-md'
+                : 'bg-[#212121]/90 hover:bg-[#2F2F2F] text-white border-white/20 backdrop-blur-md'
+            }`}
+          >
+            {isFabOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
