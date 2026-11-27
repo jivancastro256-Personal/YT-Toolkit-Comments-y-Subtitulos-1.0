@@ -68,9 +68,11 @@ export default function HomePage() {
   const [isChannelLoading, setIsChannelLoading] = useState(false);
   const [channelError, setChannelError] = useState<string | null>(null);
 
-  // Preferencias persistentes en Supabase (app_settings)
+  // Preferencias persistentes en Supabase (app_settings) y localStorage (sin parpadeo inicial)
   const [apiKey, setApiKey] = useSupabaseSettingString('yt_api_key', '');
-  const [theme, setTheme] = useSupabaseSettingString('yt_theme', 'dark');
+  const [mobileTheme, setMobileTheme] = useSupabaseSettingString('yt_theme_mobile', 'dark');
+  const [desktopTheme, setDesktopTheme] = useSupabaseSettingString('yt_theme_desktop', 'light');
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [autoAnalyze, setAutoAnalyze] = useSupabaseSettingBoolean('yt_auto_analyze', true);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useSupabaseSettingBoolean(
     'yt_sidebar_collapsed',
@@ -79,14 +81,25 @@ export default function HomePage() {
 
   const repository = getContentRepository();
 
-  // Sincronizar tema oscuro
+  // Sincronizar tema según dispositivo (móvil <= 767px vs escritorio >= 768px)
   useEffect(() => {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [theme]);
+    const mql = window.matchMedia('(max-width: 767px)');
+    const syncViewportAndTheme = () => {
+      const isMobile = mql.matches;
+      setIsMobileViewport(isMobile);
+      const resolved = isMobile ? mobileTheme : desktopTheme;
+      if (resolved === 'dark') {
+        document.documentElement.classList.add('dark');
+        document.documentElement.style.colorScheme = 'dark';
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.style.colorScheme = 'light';
+      }
+    };
+    syncViewportAndTheme();
+    mql.addEventListener('change', syncViewportAndTheme);
+    return () => mql.removeEventListener('change', syncViewportAndTheme);
+  }, [mobileTheme, desktopTheme]);
 
   // Capturar errores globales de ejecución y promesas no controladas para Registro de errores
   useEffect(() => {
@@ -164,8 +177,18 @@ export default function HomePage() {
     };
   }, [repository]);
 
-  const handleChangeTheme = (newTheme: string) => {
-    setTheme(newTheme);
+  const activeTheme = isMobileViewport ? mobileTheme : desktopTheme;
+
+  const handleToggleCurrentDeviceTheme = () => {
+    const isMobile =
+      typeof window !== 'undefined'
+        ? window.matchMedia('(max-width: 767px)').matches
+        : isMobileViewport;
+    if (isMobile) {
+      setMobileTheme(mobileTheme === 'dark' ? 'light' : 'dark');
+    } else {
+      setDesktopTheme(desktopTheme === 'dark' ? 'light' : 'dark');
+    }
   };
 
   const handleSaveApiKey = (newKey: string) => {
@@ -380,8 +403,8 @@ export default function HomePage() {
         metadata={metadata}
         savedVideosCount={savedVideos.length}
         storageUsageFormatted={storageInfo.usageFormatted}
-        theme={theme}
-        onToggleTheme={() => handleChangeTheme(theme === 'dark' ? 'light' : 'dark')}
+        theme={activeTheme}
+        onToggleTheme={handleToggleCurrentDeviceTheme}
         onOpenSettings={() => handleSelectTab('settings')}
         onResetDashboard={handleResetDashboard}
         isCollapsed={isSidebarCollapsed}
@@ -579,8 +602,10 @@ export default function HomePage() {
             <SettingsDashboardView
               apiKey={apiKey}
               onSaveApiKey={handleSaveApiKey}
-              theme={theme}
-              onChangeTheme={handleChangeTheme}
+              mobileTheme={mobileTheme}
+              onChangeMobileTheme={setMobileTheme}
+              desktopTheme={desktopTheme}
+              onChangeDesktopTheme={setDesktopTheme}
               autoAnalyze={autoAnalyze}
               onToggleAutoAnalyze={setAutoAnalyze}
               isSidebarCollapsed={isSidebarCollapsed}

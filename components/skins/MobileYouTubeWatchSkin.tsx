@@ -1056,7 +1056,7 @@ export function MobileYouTubeWatchSkin({
               aria-label="Abrir buscador rápido"
               className="absolute right-16 bottom-0.5 flex flex-col items-center gap-1 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-150"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#2848F0] hover:bg-[#1E3AC7] border border-white/20 text-white shadow-xl">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-red-600 hover:bg-red-500 border border-white/20 text-white shadow-xl">
                 <Search className="h-5 w-5" />
               </span>
               <span className="rounded-full bg-[#212121] border border-white/15 px-2 py-0.5 text-[10px] font-semibold text-white shadow-md whitespace-nowrap">
@@ -1091,11 +1091,11 @@ export function MobileYouTubeWatchSkin({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-[#1A1A1D]/95 border border-white/15 p-5 shadow-2xl space-y-4"
+            className="w-full max-w-sm rounded-2xl bg-[#141414]/95 border border-white/15 p-5 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#2848F0]/20 text-[#3EA6FF]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-600/20 text-red-500">
                   <Search className="h-4 w-4" />
                 </span>
                 <h2 className="text-sm font-bold text-white font-heading">
@@ -1106,7 +1106,7 @@ export function MobileYouTubeWatchSkin({
                 type="button"
                 onClick={() => setIsQuickSearchOpen(false)}
                 aria-label="Cerrar buscador rápido"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2A2A2E] text-[#CCCCCC] hover:text-white cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#272727] hover:bg-[#333333] text-[#CCCCCC] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1137,7 +1137,7 @@ export function MobileYouTubeWatchSkin({
                   value={quickSearchText}
                   onChange={(e) => setQuickSearchText(e.target.value)}
                   placeholder="Escribe un tema, título o canal..."
-                  className="w-full rounded-xl bg-[#27272B] border border-white/15 px-3.5 py-3 pr-9 text-sm text-white placeholder-[#9999A1] focus:border-[#3EA6FF] focus:outline-none"
+                  className="w-full rounded-xl bg-[#212121] border border-white/15 px-3.5 py-3 pr-9 text-sm text-white placeholder-[#9999A1] focus:border-red-500 focus:outline-none"
                 />
                 {quickSearchText && (
                   <button
@@ -1158,7 +1158,7 @@ export function MobileYouTubeWatchSkin({
                 type="submit"
                 disabled={!quickSearchText.trim()}
                 aria-label="Buscar ahora"
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] disabled:opacity-40 py-2.5 px-4 text-sm font-semibold text-white shadow-lg transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 py-2.5 px-4 text-sm font-semibold text-white shadow-lg transition-colors cursor-pointer"
               >
                 <span>Buscar</span>
                 <ArrowRight className="h-4 w-4" />

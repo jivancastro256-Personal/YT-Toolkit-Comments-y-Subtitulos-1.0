@@ -6,6 +6,16 @@
   --font-poppins: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
+html {
+  color-scheme: light;
+  background-color: #ffffff;
+}
+
+html.dark {
+  color-scheme: dark;
+  background-color: #020617;
+}
+
 body {
   font-family: var(--font-inter), sans-serif;
 }
