@@ -214,20 +214,20 @@ export function Phase2PersuaderPanel({
               <button
                 type="button"
                 onClick={onSwitchToEditorial}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-white cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5" />
                 <span>Editorial (2.1)</span>
               </button>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-[#2848F0] dark:text-rose-400 shadow-2xs whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-[#CC0000] dark:text-rose-400 shadow-2xs whitespace-nowrap">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Persuasiva (2.2)</span>
               </span>
             </div>
           )}
 
-          <div className="text-xs text-[#5B5B66] dark:text-slate-400">
-            <span className="font-bold text-[#121111] dark:text-white">
+          <div className="text-xs text-[#606060] dark:text-slate-400">
+            <span className="font-bold text-[#0F0F0F] dark:text-white">
               Script Persuader (Prompt 2.2)
             </span>
             <span className="mx-1.5">·</span>
@@ -240,9 +240,9 @@ export function Phase2PersuaderPanel({
             <button
               type="button"
               onClick={() => setShowRunHistory((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <History className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
+              <History className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
               <span className="font-mono tabular-nums">
                 Versiones ({historyRuns.length})
               </span>
@@ -252,7 +252,7 @@ export function Phase2PersuaderPanel({
           <button
             type="button"
             onClick={() => setShowInputBox((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#5B5B66] dark:text-slate-300 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#606060] dark:text-slate-300 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
           >
             {showInputBox ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             <span>{showInputBox ? 'Ocultar entrada y opciones' : 'Entrada, archivo .md/.txt y opciones'}</span>
@@ -264,13 +264,13 @@ export function Phase2PersuaderPanel({
       {showRunHistory && historyRuns.length > 0 && (
         <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2.5">
           <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
               Historial de versiones persuasivas vinculadas
             </h4>
             <button
               type="button"
               onClick={() => setShowRunHistory(false)}
-              className="text-xs font-semibold text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+              className="text-xs font-semibold text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white cursor-pointer"
             >
               Cerrar
             </button>
@@ -284,13 +284,13 @@ export function Phase2PersuaderPanel({
                   className="py-2 flex flex-wrap items-center justify-between gap-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className="font-mono tabular-nums text-[11px] text-[#5B5B66] dark:text-slate-400">
+                    <span className="font-mono tabular-nums text-[11px] text-[#606060] dark:text-slate-400">
                       {formatDateSafe(run.createdAt)}
                     </span>
-                    <span className="font-mono text-[11px] font-semibold text-[#121111] dark:text-slate-200">
+                    <span className="font-mono text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200">
                       {run.providerUsed} / {run.modelUsed}
                     </span>
-                    <span className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                    <span className="text-[11px] text-[#606060] dark:text-slate-400">
                       Subrayado: {run.underlineEnabled ? 'sí' : 'no'}
                     </span>
                     {run.truncated && (
@@ -308,8 +308,8 @@ export function Phase2PersuaderPanel({
                     }}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
                       isCurrent
-                        ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800 dark:text-rose-400 cursor-default'
-                        : 'border border-neutral-200 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800 text-[#121111] dark:text-slate-200'
+                        ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-rose-400 cursor-default'
+                        : 'border border-neutral-200 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800 text-[#0F0F0F] dark:text-slate-200'
                     }`}
                   >
                     {isCurrent ? 'Activa' : 'Restaurar esta versión'}
@@ -349,14 +349,14 @@ export function Phase2PersuaderPanel({
 
       {/* Estado de carga visible + Botón Cancelar */}
       {isRunning && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#2848F0]/40 bg-[#EEF1F8]/60 dark:border-rose-500/40 dark:bg-rose-950/20 px-4 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#CC0000]/40 bg-[#FFF1F1]/60 dark:border-rose-500/40 dark:bg-rose-950/20 px-4 py-3.5">
           <div className="flex items-center gap-3 text-xs">
-            <Loader2 className="h-4 w-4 animate-spin text-[#2848F0] dark:text-rose-400 shrink-0" />
+            <Loader2 className="h-4 w-4 animate-spin text-[#CC0000] dark:text-rose-400 shrink-0" />
             <div>
-              <p className="font-bold text-[#121111] dark:text-white">
+              <p className="font-bold text-[#0F0F0F] dark:text-white">
                 Puliendo línea por línea con Prompt 2.2 ({provider} / {model || 'predeterminado'})...
               </p>
-              <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+              <p className="text-[11px] text-[#606060] dark:text-slate-400">
                 Subrayado: {underlineEnabled ? 'sí' : 'no'} · Prompt Maestro:{' '}
                 {includeMaestroSystem ? 'incluido' : 'solo Prompt 2.2'}
               </p>
@@ -394,7 +394,7 @@ export function Phase2PersuaderPanel({
               onClick={() => fileInputRef.current?.click()}
               className={`rounded-xl border border-dashed p-3.5 flex items-center gap-3 cursor-pointer transition-colors ${
                 isDragging
-                  ? 'border-[#2848F0] bg-[#EEF1F8]/60 dark:border-rose-500 dark:bg-rose-950/20'
+                  ? 'border-[#CC0000] bg-[#FFF1F1]/60 dark:border-rose-500 dark:bg-rose-950/20'
                   : 'border-neutral-300 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800/40'
               }`}
             >
@@ -410,13 +410,13 @@ export function Phase2PersuaderPanel({
                 }}
               />
               <div className="h-9 w-9 rounded-lg bg-neutral-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                <UploadCloud className="h-4 w-4 text-[#2848F0] dark:text-rose-400" />
+                <UploadCloud className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[#121111] dark:text-white">
+                <p className="text-xs font-bold text-[#0F0F0F] dark:text-white">
                   Subir borrador (.md o .txt)
                 </p>
-                <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 truncate">
+                <p className="text-[11px] text-[#606060] dark:text-slate-400 truncate">
                   {localUploadInfo || 'O pega el texto limpio directamente abajo'}
                 </p>
               </div>
@@ -425,11 +425,11 @@ export function Phase2PersuaderPanel({
             {/* Control Subrayado (sí/no) */}
             <div className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/40 p-3.5 flex items-center justify-between gap-3">
               <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#121111] dark:text-white">
-                  <Underline className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F0F0F] dark:text-white">
+                  <Underline className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
                   <span>Subrayado (&lt;u&gt;)</span>
                 </div>
-                <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                <p className="text-[11px] text-[#606060] dark:text-slate-400">
                   Envía <code className="font-mono">Subrayado: {underlineEnabled ? 'sí' : 'no'}</code>
                 </p>
               </div>
@@ -441,7 +441,7 @@ export function Phase2PersuaderPanel({
                 disabled={isRunning}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none ${
                   underlineEnabled
-                    ? 'bg-[#2848F0] dark:bg-rose-600'
+                    ? 'bg-[#CC0000] dark:bg-rose-600'
                     : 'bg-neutral-300 dark:bg-slate-700'
                 }`}
               >
@@ -460,13 +460,13 @@ export function Phase2PersuaderPanel({
                 checked={includeMaestroSystem}
                 disabled={isRunning}
                 onChange={(e) => onChangeIncludeMaestroSystem(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#2848F0] focus:ring-[#2848F0]"
+                className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#CC0000] focus:ring-[#CC0000]"
               />
               <div className="space-y-0.5">
-                <span className="block text-xs font-bold text-[#121111] dark:text-white">
+                <span className="block text-xs font-bold text-[#0F0F0F] dark:text-white">
                   Enviar el Prompt Maestro Central como sistema
                 </span>
-                <span className="block text-[11px] text-[#5B5B66] dark:text-slate-400">
+                <span className="block text-[11px] text-[#606060] dark:text-slate-400">
                   Apagada por defecto (Prompt 2.2 es autosuficiente).
                 </span>
               </div>
@@ -476,10 +476,10 @@ export function Phase2PersuaderPanel({
           {/* Título + Textarea de entrada */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-bold text-[#121111] dark:text-slate-200">
+              <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200">
                 Texto limpio de entrada (normalmente salida del Refiner 2.1 o borrador propio)
               </label>
-              <span className="text-[11px] font-mono tabular-nums text-[#5B5B66] dark:text-slate-400">
+              <span className="text-[11px] font-mono tabular-nums text-[#606060] dark:text-slate-400">
                 {inputWordCount.toLocaleString()} palabras · {inputCharCount.toLocaleString()} caracteres
                 {preflight ? ` · ~${preflight.estimatedInputTokens.toLocaleString()} tokens` : ''}
               </span>
@@ -491,7 +491,7 @@ export function Phase2PersuaderPanel({
               rows={9}
               disabled={isRunning}
               placeholder="Pega aquí un texto en Markdown o texto limpio (o pulsa «Convertir a versión persuasiva» desde la pestaña Refinado 2.1)..."
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs font-mono leading-relaxed text-[#121111] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
             />
           </div>
 
@@ -538,7 +538,7 @@ export function Phase2PersuaderPanel({
                   }
                 }}
                 disabled={isRunning || !inputText.trim() || Boolean(preflight && !preflight.ok)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {isRunning ? (
                   <>
@@ -673,9 +673,9 @@ export function Phase2PersuaderPanel({
                   value={documentTitle}
                   onChange={(e) => onChangeTitle(e.target.value)}
                   placeholder="Título del documento..."
-                  className="w-full bg-transparent text-base font-bold text-[#121111] dark:text-white font-heading focus:outline-none border-b border-transparent focus:border-[#2848F0] dark:focus:border-rose-500"
+                  className="w-full bg-transparent text-base font-bold text-[#0F0F0F] dark:text-white font-heading focus:outline-none border-b border-transparent focus:border-[#CC0000] dark:focus:border-rose-500"
                 />
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-[#5B5B66] dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-[#606060] dark:text-slate-400">
                   <span>Prompt 2.2</span>
                   <span>·</span>
                   <span>
@@ -693,7 +693,7 @@ export function Phase2PersuaderPanel({
                   type="button"
                   onClick={() => void handleCopyPlainText()}
                   title="Copiar únicamente el texto persuasivo en texto plano (sin Markdown ni observaciones)"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {copiedMain ? (
                     <>
@@ -712,7 +712,7 @@ export function Phase2PersuaderPanel({
                   type="button"
                   onClick={() => handleDownloadMarkdown('txt')}
                   title="Descargar versión persuasiva en .txt con formato Markdown (sin observaciones)"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   <span>Descargar .txt</span>
@@ -722,7 +722,7 @@ export function Phase2PersuaderPanel({
                   type="button"
                   onClick={() => handleDownloadMarkdown('md')}
                   title="Descargar versión persuasiva en .md con formato Markdown (sin observaciones)"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Descargar .md</span>
@@ -732,7 +732,7 @@ export function Phase2PersuaderPanel({
 
             {/* Sub-barra Lectura / Editar */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/50 px-4 py-2">
-              <span className="text-xs font-semibold text-[#5B5B66] dark:text-slate-400">
+              <span className="text-xs font-semibold text-[#606060] dark:text-slate-400">
                 Texto persuasivo (sin observaciones)
               </span>
 
@@ -742,8 +742,8 @@ export function Phase2PersuaderPanel({
                   onClick={() => setIsEditingOutput(false)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                     !isEditingOutput
-                      ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800 dark:text-white'
-                      : 'text-[#5B5B66] dark:text-slate-400'
+                      ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-white'
+                      : 'text-[#606060] dark:text-slate-400'
                   }`}
                 >
                   <Eye className="h-3.5 w-3.5" />
@@ -754,8 +754,8 @@ export function Phase2PersuaderPanel({
                   onClick={() => setIsEditingOutput(true)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                     isEditingOutput
-                      ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800 dark:text-white'
-                      : 'text-[#5B5B66] dark:text-slate-400'
+                      ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-white'
+                      : 'text-[#606060] dark:text-slate-400'
                   }`}
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -772,7 +772,7 @@ export function Phase2PersuaderPanel({
                     value={currentRun.persuasiveText}
                     onChange={(e) => onUpdatePersuasiveText(e.target.value)}
                     rows={20}
-                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#121111] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
                   />
                   <div className="flex justify-end">
                     <button
@@ -798,7 +798,7 @@ export function Phase2PersuaderPanel({
                 <button
                   type="button"
                   onClick={() => setShowObservations((v) => !v)}
-                  className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-300 cursor-pointer"
+                  className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-300 cursor-pointer"
                 >
                   {showObservations ? (
                     <ChevronUp className="h-4 w-4" />
@@ -814,7 +814,7 @@ export function Phase2PersuaderPanel({
                 <button
                   type="button"
                   onClick={() => void handleCopyObservations()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   {copiedObs ? (
                     <>

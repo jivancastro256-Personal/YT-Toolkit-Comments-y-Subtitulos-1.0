@@ -93,13 +93,13 @@ export function StructuresLibraryView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="h-3.5 w-3.5 text-[#5B5B66] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="h-3.5 w-3.5 text-[#606060] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar por nombre, origen o etiqueta..."
-              className="pl-8 pr-3 py-2 w-64 sm:w-72 rounded-xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-[#121111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+              className="pl-8 pr-3 py-2 w-64 sm:w-72 rounded-xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
             />
           </div>
 
@@ -120,8 +120,8 @@ export function StructuresLibraryView({
                   onClick={() => setStatusFilter(tab.id)}
                   className={`px-2.5 py-1.5 rounded-lg font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-white dark:bg-slate-800 text-[#121111] dark:text-white shadow-2xs'
-                      : 'text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-slate-200'
+                      ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-2xs'
+                      : 'text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
                   }`}
                 >
                   {tab.label}
@@ -134,7 +134,7 @@ export function StructuresLibraryView({
         <button
           type="button"
           onClick={onCreateNew}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>Analizar nuevo guion (Fase 1)</span>
@@ -144,14 +144,14 @@ export function StructuresLibraryView({
       {/* Tabla limpia de biblioteca */}
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-neutral-200 dark:border-slate-800 bg-neutral-50/50 dark:bg-slate-900/30 p-10 text-center space-y-3">
-          <FileText className="h-8 w-8 mx-auto text-[#5B5B66] dark:text-slate-500" />
+          <FileText className="h-8 w-8 mx-auto text-[#606060] dark:text-slate-500" />
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
               {structures.length === 0
                 ? 'Todavía no hay estructuras guardadas en la biblioteca'
                 : 'Ninguna estructura coincide con los filtros actuales'}
             </h3>
-            <p className="text-xs text-[#5B5B66] dark:text-slate-400 max-w-md mx-auto">
+            <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md mx-auto">
               Analiza un guion de referencia en la Fase 1 y guárdalo o valídalo para reutilizar su Ficha de Estructura en la Fase 3.
             </p>
           </div>
@@ -159,7 +159,7 @@ export function StructuresLibraryView({
             <button
               type="button"
               onClick={onCreateNew}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2848F0] dark:bg-rose-600 px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#CC0000] dark:bg-rose-600 px-4 py-2 text-xs font-bold text-white cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Crear primera estructura</span>
@@ -170,7 +170,7 @@ export function StructuresLibraryView({
         <div className="overflow-x-auto rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/40 text-[#5B5B66] dark:text-slate-400">
+              <tr className="border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/40 text-[#606060] dark:text-slate-400">
                 <th className="py-3 px-4 font-semibold">Nombre</th>
                 <th className="py-3 px-3 font-semibold">Origen</th>
                 <th className="py-3 px-3 font-semibold">Estado</th>
@@ -192,14 +192,14 @@ export function StructuresLibraryView({
                       <button
                         type="button"
                         onClick={() => onOpenStructure(item)}
-                        className="font-bold text-[#121111] dark:text-white hover:text-[#2848F0] dark:hover:text-rose-400 text-left cursor-pointer"
+                        className="font-bold text-[#0F0F0F] dark:text-white hover:text-[#CC0000] dark:hover:text-rose-400 text-left cursor-pointer"
                       >
                         {item.name}
                       </button>
                     </td>
                     <td className="py-3 px-3 max-w-[220px]">
                       <span
-                        className="block truncate text-[#5B5B66] dark:text-slate-400"
+                        className="block truncate text-[#606060] dark:text-slate-400"
                         title={item.sourceTitleOrUrl}
                       >
                         {item.sourceTitleOrUrl || 'Entrada manual'}
@@ -219,20 +219,20 @@ export function StructuresLibraryView({
                         </span>
                       )}
                       {item.status === 'archived' && (
-                        <span className="inline-flex items-center gap-1 font-medium text-[#5B5B66] dark:text-slate-500">
+                        <span className="inline-flex items-center gap-1 font-medium text-[#606060] dark:text-slate-500">
                           <Archive className="h-3.5 w-3.5" />
                           <span>Archivada</span>
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-3 font-mono tabular-nums text-[#121111] dark:text-slate-200 whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono tabular-nums text-[#0F0F0F] dark:text-slate-200 whitespace-nowrap">
                       {item.versionLabel}
                     </td>
-                    <td className="py-3 px-3 font-mono tabular-nums text-[#5B5B66] dark:text-slate-400 whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono tabular-nums text-[#606060] dark:text-slate-400 whitespace-nowrap">
                       {formatDateSafe(item.updatedAt)}
                     </td>
                     <td className="py-3 px-3 max-w-[180px]">
-                      <span className="text-[#5B5B66] dark:text-slate-400 truncate block">
+                      <span className="text-[#606060] dark:text-slate-400 truncate block">
                         {item.tags.length > 0 ? item.tags.join(' · ') : '—'}
                       </span>
                     </td>
@@ -242,7 +242,7 @@ export function StructuresLibraryView({
                           <button
                             type="button"
                             onClick={() => onUseInPhase3(item)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EEF1F8] hover:bg-[#DFE6FA] text-[#2848F0] dark:bg-rose-950/40 dark:hover:bg-rose-950/70 dark:text-rose-300 text-[11px] font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FFF1F1] hover:bg-red-100 text-[#CC0000] dark:bg-rose-950/40 dark:hover:bg-rose-950/70 dark:text-rose-300 text-[11px] font-bold cursor-pointer"
                             title="Usar esta estructura para crear un guion nuevo en Fase 3"
                           >
                             <PenTool className="h-3 w-3" />
@@ -252,7 +252,7 @@ export function StructuresLibraryView({
                         <button
                           type="button"
                           onClick={() => onOpenStructure(item)}
-                          className="p-1.5 rounded-lg text-[#5B5B66] hover:text-[#2848F0] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#606060] hover:text-[#CC0000] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
                           title="Ver y editar"
                         >
                           <Eye className="h-3.5 w-3.5" />
@@ -260,7 +260,7 @@ export function StructuresLibraryView({
                         <button
                           type="button"
                           onClick={() => onDuplicateStructure(item)}
-                          className="p-1.5 rounded-lg text-[#5B5B66] hover:text-[#121111] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
                           title="Duplicar estructura"
                         >
                           <Copy className="h-3.5 w-3.5" />
@@ -268,7 +268,7 @@ export function StructuresLibraryView({
                         <button
                           type="button"
                           onClick={() => onToggleArchiveStructure(item)}
-                          className="p-1.5 rounded-lg text-[#5B5B66] hover:text-[#121111] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
                           title={item.status === 'archived' ? 'Restaurar' : 'Archivar'}
                         >
                           {item.status === 'archived' ? (
@@ -280,7 +280,7 @@ export function StructuresLibraryView({
                         <button
                           type="button"
                           onClick={() => handleExportMd(item)}
-                          className="p-1.5 rounded-lg text-[#5B5B66] hover:text-[#121111] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
                           title="Exportar .md"
                         >
                           <Download className="h-3.5 w-3.5" />
@@ -300,7 +300,7 @@ export function StructuresLibraryView({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="px-1.5 py-0.5 rounded border border-neutral-200 dark:border-slate-700 text-[11px] text-[#5B5B66] dark:text-slate-300 cursor-pointer"
+                              className="px-1.5 py-0.5 rounded border border-neutral-200 dark:border-slate-700 text-[11px] text-[#606060] dark:text-slate-300 cursor-pointer"
                             >
                               No
                             </button>
@@ -309,7 +309,7 @@ export function StructuresLibraryView({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(item.id)}
-                            className="p-1.5 rounded-lg text-[#5B5B66] hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/30 cursor-pointer"
+                            className="p-1.5 rounded-lg text-[#606060] hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/30 cursor-pointer"
                             title="Eliminar"
                           >
                             <Trash2 className="h-3.5 w-3.5" />

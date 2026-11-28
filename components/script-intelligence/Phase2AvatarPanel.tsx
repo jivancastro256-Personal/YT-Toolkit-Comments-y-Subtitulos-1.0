@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   ChevronDown,
   ChevronUp,
+  FileDown,
 } from 'lucide-react';
 import {
   ScriptAiProvider,
@@ -24,6 +25,7 @@ import {
 } from '@/lib/types';
 import { formatDateSafe } from '@/lib/youtube';
 import { markdownToPlainText } from '@/lib/markdown-to-plain-text';
+import { downloadMarkdownAsPdf } from '@/lib/markdown-pdf';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { ModelExecutionSelector } from './ModelExecutionSelector';
 
@@ -107,6 +109,21 @@ export function Phase2AvatarPanel({
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadPdf = () => {
+    if (!currentRun?.avatarMarkdown) return;
+    const slug =
+      (documentTitle || 'guion')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/(^-|-$)/g, '') || 'guion';
+    downloadMarkdownAsPdf({
+      title: `Radiografía de Avatar · ${documentTitle || 'Cliente Ideal'}`,
+      subtitle: `Extractor de Avatar (Prompt 2.3) · ${currentRun.providerUsed} / ${currentRun.modelUsed} · ${formatDateSafe(currentRun.createdAt)}`,
+      markdown: currentRun.avatarMarkdown,
+      filename: `${slug}-avatar.pdf`,
+    });
+  };
+
   const handleSaveEdits = async () => {
     setIsSavingManual(true);
     try {
@@ -123,12 +140,12 @@ export function Phase2AvatarPanel({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1 flex-1 min-w-[260px]">
             <div className="flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-[#2848F0] dark:text-rose-400 shrink-0" />
-              <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+              <UserCheck className="h-4 w-4 text-[#CC0000] dark:text-rose-400 shrink-0" />
+              <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                 Extractor de Avatar y Cliente Ideal (Prompt 2.3)
               </h3>
             </div>
-            <p className="text-xs text-[#5B5B66] dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
               Analiza este guion ({sourceLabel}) para extraer nicho, subnicho, avatar principal, 2 avatares secundarios, perfiles alternativos, mapa de empatía, los 8 motivadores de <em>Cashvertising</em> y voz del usuario.
             </p>
           </div>
@@ -138,9 +155,9 @@ export function Phase2AvatarPanel({
               <button
                 type="button"
                 onClick={() => setShowHistory((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
               >
-                <History className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
+                <History className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
                 <span className="font-mono tabular-nums">Versiones ({historyRuns.length})</span>
               </button>
             )}
@@ -160,7 +177,7 @@ export function Phase2AvatarPanel({
               type="button"
               onClick={() => void onExecute()}
               disabled={isRunning || !hasSourceText}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isRunning ? (
                 <>
@@ -191,7 +208,7 @@ export function Phase2AvatarPanel({
           <button
             type="button"
             onClick={() => setShowOptions((v) => !v)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
           >
             {showOptions ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             <span>Opciones del Prompt 2.3</span>
@@ -206,13 +223,13 @@ export function Phase2AvatarPanel({
                 checked={includeMaestroSystem}
                 disabled={isRunning}
                 onChange={(e) => onChangeIncludeMaestroSystem(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#2848F0] focus:ring-[#2848F0]"
+                className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#CC0000] focus:ring-[#CC0000]"
               />
               <div>
-                <span className="font-bold text-[#121111] dark:text-white block">
+                <span className="font-bold text-[#0F0F0F] dark:text-white block">
                   Enviar el Prompt Maestro Central como sistema
                 </span>
-                <span className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                <span className="text-[11px] text-[#606060] dark:text-slate-400">
                   Apagada por defecto (Prompt 2.3 es autosuficiente y editable desde Configuración).
                 </span>
               </div>
@@ -221,7 +238,7 @@ export function Phase2AvatarPanel({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="text-[11px] font-semibold text-[#2848F0] dark:text-rose-400 hover:underline cursor-pointer"
+              className="text-[11px] font-semibold text-[#CC0000] dark:text-rose-400 hover:underline cursor-pointer"
             >
               Editar Prompt 2.3 en Configuración
             </button>
@@ -259,13 +276,13 @@ export function Phase2AvatarPanel({
       {showHistory && historyRuns.length > 0 && (
         <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2.5">
           <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
               Historial de análisis de Avatar vinculados a este guion
             </h4>
             <button
               type="button"
               onClick={() => setShowHistory(false)}
-              className="text-xs font-semibold text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+              className="text-xs font-semibold text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white cursor-pointer"
             >
               Cerrar
             </button>
@@ -279,13 +296,13 @@ export function Phase2AvatarPanel({
                   className="py-2 flex flex-wrap items-center justify-between gap-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className="font-mono tabular-nums text-[11px] text-[#5B5B66] dark:text-slate-400">
+                    <span className="font-mono tabular-nums text-[11px] text-[#606060] dark:text-slate-400">
                       {formatDateSafe(run.createdAt)}
                     </span>
-                    <span className="font-mono text-[11px] font-semibold text-[#121111] dark:text-slate-200">
+                    <span className="font-mono text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200">
                       {run.providerUsed} / {run.modelUsed}
                     </span>
-                    <span className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                    <span className="text-[11px] text-[#606060] dark:text-slate-400">
                       Base: {run.sourceTab === 'refined' ? 'Refinado 2.1' : 'Formateado 2'}
                     </span>
                   </div>
@@ -298,8 +315,8 @@ export function Phase2AvatarPanel({
                     }}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
                       isCurrent
-                        ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800 dark:text-rose-400 cursor-default'
-                        : 'border border-neutral-200 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800 text-[#121111] dark:text-slate-200'
+                        ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-rose-400 cursor-default'
+                        : 'border border-neutral-200 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800 text-[#0F0F0F] dark:text-slate-200'
                     }`}
                   >
                     {isCurrent ? 'Activo' : 'Ver este análisis'}
@@ -326,10 +343,10 @@ export function Phase2AvatarPanel({
           {/* Cabecera del resultado */}
           <div className="p-5 border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/40 dark:bg-slate-950/30 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1 min-w-[220px]">
-              <h4 className="text-base font-bold text-[#121111] dark:text-white font-heading">
+              <h4 className="text-base font-bold text-[#0F0F0F] dark:text-white font-heading">
                 Radiografía de Avatar y Psicología del Cliente Ideal
               </h4>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-[#5B5B66] dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-[#606060] dark:text-slate-400">
                 <span>Prompt 2.3</span>
                 <span>·</span>
                 <span>
@@ -349,7 +366,7 @@ export function Phase2AvatarPanel({
                 type="button"
                 onClick={() => void handleCopyPlainText()}
                 title="Copiar el análisis de avatar en texto plano"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {copiedText ? (
                   <>
@@ -367,7 +384,7 @@ export function Phase2AvatarPanel({
               <button
                 type="button"
                 onClick={() => handleDownload('txt')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <FileText className="h-3.5 w-3.5" />
                 <span>Descargar .txt</span>
@@ -375,8 +392,18 @@ export function Phase2AvatarPanel({
 
               <button
                 type="button"
+                onClick={handleDownloadPdf}
+                title="Descargar Radiografía de Avatar en formato PDF"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <FileDown className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+                <span>Descargar PDF</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => handleDownload('md')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Descargar .md</span>
@@ -386,7 +413,7 @@ export function Phase2AvatarPanel({
 
           {/* Sub-barra Lectura / Editar */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/50 px-4 py-2">
-            <span className="text-xs font-semibold text-[#5B5B66] dark:text-slate-400">
+            <span className="text-xs font-semibold text-[#606060] dark:text-slate-400">
               Perfil completo · Nicho, Avatares, Mapa de Empatía, Life-Force 8 y Voz del Usuario
             </span>
 
@@ -396,8 +423,8 @@ export function Phase2AvatarPanel({
                 onClick={() => setIsEditing(false)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                   !isEditing
-                    ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800 dark:text-white'
-                    : 'text-[#5B5B66] dark:text-slate-400'
+                    ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-white'
+                    : 'text-[#606060] dark:text-slate-400'
                 }`}
               >
                 <Eye className="h-3.5 w-3.5" />
@@ -408,8 +435,8 @@ export function Phase2AvatarPanel({
                 onClick={() => setIsEditing(true)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                   isEditing
-                    ? 'bg-[#EEF1F8] text-[#2848F0] dark:bg-slate-800 dark:text-white'
-                    : 'text-[#5B5B66] dark:text-slate-400'
+                    ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-white'
+                    : 'text-[#606060] dark:text-slate-400'
                 }`}
               >
                 <Pencil className="h-3.5 w-3.5" />
@@ -426,7 +453,7 @@ export function Phase2AvatarPanel({
                   value={currentRun.avatarMarkdown}
                   onChange={(e) => onUpdateAvatarMarkdown(e.target.value)}
                   rows={22}
-                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#121111] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
                 />
                 <div className="flex justify-end">
                   <button

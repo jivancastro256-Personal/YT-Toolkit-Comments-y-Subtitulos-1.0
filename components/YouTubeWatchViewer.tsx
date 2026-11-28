@@ -33,6 +33,18 @@ import {
   AlertTriangle,
   Cpu,
   Radio,
+  Play,
+  SkipBack,
+  SkipForward,
+  Shuffle,
+  Repeat,
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
+  Captions,
+  Settings,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -41,6 +53,7 @@ import {
   YouTubeVideoMetadata,
   UserPlaylist,
   PlaylistItem,
+  WatchPlaylistContext,
   PauAnalysisResult,
   PauCommentsLimit,
   PromptExecutionRecord,
@@ -58,6 +71,7 @@ import {
 } from '@/lib/prompt-library';
 import { useMobilePlayerSkin } from '@/lib/useMobilePlayerSkin';
 import { MobileYouTubeWatchSkin } from '@/components/skins/MobileYouTubeWatchSkin';
+import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 
 interface YouTubeWatchViewerProps {
   video: YouTubeSearchResultItem;
@@ -66,6 +80,20 @@ interface YouTubeWatchViewerProps {
   onOpenChannel?: (channelQuery: string) => void;
   onFavoriteChanged?: () => void;
   onNavigateToSearch?: (searchTerm?: string) => void;
+  playlistContext?: WatchPlaylistContext | null;
+}
+
+function playlistItemToSearchResult(item: PlaylistItem): YouTubeSearchResultItem {
+  return {
+    id: item.id,
+    title: item.title,
+    description: '',
+    channelTitle: item.channelTitle || 'YouTube',
+    publishedAt: 'Reciente',
+    thumbnailUrl: item.thumbnailUrl || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+    itemType: 'video',
+    durationText: item.durationText,
+  };
 }
 
 // Función auxiliar para formatear texto de descripción con enlaces interactivos
@@ -78,7 +106,7 @@ function renderFormattedDescription(text: string) {
   const lines = text.split('\n');
 
   return (
-    <div className="space-y-1.5 font-sans leading-relaxed text-xs text-[#5B5B66] dark:text-slate-300 select-text">
+    <div className="space-y-1.5 font-sans leading-relaxed text-xs text-[#606060] dark:text-slate-300 select-text">
       {lines.map((line, lineIdx) => {
         if (!line.trim()) {
           return <div key={lineIdx} className="h-2" />;
@@ -97,7 +125,7 @@ function renderFormattedDescription(text: string) {
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#2848F0] dark:text-rose-400 font-medium hover:underline inline-flex items-center gap-0.5 mx-0.5 cursor-pointer"
+                    className="text-[#CC0000] dark:text-rose-400 font-medium hover:underline inline-flex items-center gap-0.5 mx-0.5 cursor-pointer"
                   >
                     <span>{part}</span>
                     <ExternalLink className="h-2.5 w-2.5 inline-block opacity-70" />
@@ -116,7 +144,7 @@ function renderFormattedDescription(text: string) {
                         return (
                           <span
                             key={sIdx}
-                            className="text-[#2848F0] dark:text-rose-400 font-mono font-semibold mx-0.5"
+                            className="text-[#CC0000] dark:text-rose-400 font-mono font-semibold mx-0.5"
                           >
                             {sub}
                           </span>
@@ -144,12 +172,42 @@ export function YouTubeWatchViewer({
   onOpenChannel,
   onFavoriteChanged,
   onNavigateToSearch,
+  playlistContext = null,
 }: YouTubeWatchViewerProps) {
   const [currentVideo, setCurrentVideo] = useState<YouTubeSearchResultItem>(video);
   const [prevPropVideoId, setPrevPropVideoId] = useState<string>(video.id);
   if (video.id !== prevPropVideoId) {
     setPrevPropVideoId(video.id);
     setCurrentVideo(video);
+  }
+
+  // Estado de lista de reproducción activa (si el video se abrió desde una playlist)
+  const playlistCtxKey = playlistContext
+    ? `${playlistContext.playlist.id}:${playlistContext.initialIndex}`
+    : 'none';
+  const [prevPlaylistCtxKey, setPrevPlaylistCtxKey] = useState<string>(playlistCtxKey);
+  const [activePlaylist, setActivePlaylist] = useState<UserPlaylist | null>(
+    playlistContext?.playlist ?? null
+  );
+  const [playlistIndex, setPlaylistIndex] = useState<number>(
+    playlistContext?.initialIndex ?? -1
+  );
+  const [isPlaylistShuffle, setIsPlaylistShuffle] = useState<boolean>(
+    playlistContext?.shuffle ?? false
+  );
+  const [isPlaylistAutoplay, setIsPlaylistAutoplay] = useState<boolean>(
+    playlistContext?.autoplayNext ?? true
+  );
+  const [isReorderingPlaylist, setIsReorderingPlaylist] = useState(false);
+  const [draggedPlaylistIdx, setDraggedPlaylistIdx] = useState<number | null>(null);
+  const [dragOverPlaylistIdx, setDragOverPlaylistIdx] = useState<number | null>(null);
+
+  if (playlistCtxKey !== prevPlaylistCtxKey) {
+    setPrevPlaylistCtxKey(playlistCtxKey);
+    setActivePlaylist(playlistContext?.playlist ?? null);
+    setPlaylistIndex(playlistContext?.initialIndex ?? -1);
+    setIsPlaylistShuffle(playlistContext?.shuffle ?? false);
+    setIsPlaylistAutoplay(playlistContext?.autoplayNext ?? true);
   }
 
   const { activeSkin, isLandscape, isYoutubeMobileSkinActive } = useMobilePlayerSkin();
@@ -162,6 +220,276 @@ export function YouTubeWatchViewer({
   useEffect(() => {
     currentVideoIdRef.current = currentVideo.id;
   }, [currentVideo.id]);
+
+  // Índice efectivo del video actual dentro de la lista de reproducción
+  const effectivePlaylistIndex = useMemo(() => {
+    if (!activePlaylist || activePlaylist.items.length === 0) return -1;
+    if (
+      playlistIndex >= 0 &&
+      playlistIndex < activePlaylist.items.length &&
+      activePlaylist.items[playlistIndex]?.id === currentVideo.id
+    ) {
+      return playlistIndex;
+    }
+    return activePlaylist.items.findIndex((item) => item.id === currentVideo.id);
+  }, [activePlaylist, playlistIndex, currentVideo.id]);
+
+  // Refs para acceso siempre actualizado dentro de YT.Player onStateChange
+  const activePlaylistRef = useRef<UserPlaylist | null>(activePlaylist);
+  const effectivePlaylistIndexRef = useRef<number>(effectivePlaylistIndex);
+  const isPlaylistShuffleRef = useRef<boolean>(isPlaylistShuffle);
+  const isPlaylistAutoplayRef = useRef<boolean>(isPlaylistAutoplay);
+
+  useEffect(() => {
+    activePlaylistRef.current = activePlaylist;
+  }, [activePlaylist]);
+
+  useEffect(() => {
+    effectivePlaylistIndexRef.current = effectivePlaylistIndex;
+  }, [effectivePlaylistIndex]);
+
+  useEffect(() => {
+    isPlaylistShuffleRef.current = isPlaylistShuffle;
+  }, [isPlaylistShuffle]);
+
+  useEffect(() => {
+    isPlaylistAutoplayRef.current = isPlaylistAutoplay;
+  }, [isPlaylistAutoplay]);
+
+  const handleSelectPlaylistIndex = (idx: number) => {
+    const pl = activePlaylistRef.current;
+    if (!pl || idx < 0 || idx >= pl.items.length) return;
+    const item = pl.items[idx];
+    if (!item) return;
+    setPlaylistIndex(idx);
+    setCurrentVideo(playlistItemToSearchResult(item));
+  };
+
+  const handlePlaylistNext = () => {
+    const pl = activePlaylistRef.current;
+    if (!pl || pl.items.length <= 1) return;
+    const currIdx = effectivePlaylistIndexRef.current;
+    let nextIdx: number;
+    if (isPlaylistShuffleRef.current) {
+      nextIdx = Math.floor(Math.random() * pl.items.length);
+      if (nextIdx === currIdx) {
+        nextIdx = (nextIdx + 1) % pl.items.length;
+      }
+    } else {
+      nextIdx = (Math.max(0, currIdx) + 1) % pl.items.length;
+    }
+    handleSelectPlaylistIndex(nextIdx);
+  };
+
+  const handlePlaylistPrev = () => {
+    const pl = activePlaylistRef.current;
+    if (!pl || pl.items.length <= 1) return;
+    const currIdx = effectivePlaylistIndexRef.current;
+    const prevIdx = currIdx <= 0 ? pl.items.length - 1 : currIdx - 1;
+    handleSelectPlaylistIndex(prevIdx);
+  };
+
+  const handlePlaylistEndedNext = (): boolean => {
+    const pl = activePlaylistRef.current;
+    const currIdx = effectivePlaylistIndexRef.current;
+    if (!pl || pl.items.length === 0 || currIdx < 0 || !isPlaylistAutoplayRef.current) {
+      return false;
+    }
+    if (pl.items.length === 1) {
+      return true;
+    }
+    let nextIdx: number;
+    if (isPlaylistShuffleRef.current) {
+      nextIdx = Math.floor(Math.random() * pl.items.length);
+      if (nextIdx === currIdx) {
+        nextIdx = (nextIdx + 1) % pl.items.length;
+      }
+    } else {
+      nextIdx = (currIdx + 1) % pl.items.length;
+    }
+    handleSelectPlaylistIndex(nextIdx);
+    return true;
+  };
+
+  const handleReorderPlaylistItems = async (fromIndex: number, toIndex: number) => {
+    if (!activePlaylist) return;
+    const total = activePlaylist.items.length;
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= total ||
+      toIndex >= total
+    ) {
+      return;
+    }
+
+    const previousItems = activePlaylist.items;
+    const nextItems = [...previousItems];
+    const [moved] = nextItems.splice(fromIndex, 1);
+    nextItems.splice(toIndex, 0, moved);
+
+    setPlaylistIndex((prev) => {
+      if (prev === fromIndex) return toIndex;
+      if (fromIndex < prev && toIndex >= prev) return prev - 1;
+      if (fromIndex > prev && toIndex <= prev) return prev + 1;
+      return prev;
+    });
+
+    setActivePlaylist((prev) =>
+      prev ? { ...prev, items: nextItems, updatedAt: Date.now() } : prev
+    );
+
+    setIsReorderingPlaylist(true);
+    try {
+      await getContentRepository().reorderPlaylistItems(activePlaylist.id, nextItems);
+    } catch {
+      setActivePlaylist((prev) => (prev ? { ...prev, items: previousItems } : prev));
+    } finally {
+      setIsReorderingPlaylist(false);
+    }
+  };
+
+  const [isViewingPauResults, setIsViewingPauResults] = useState(false);
+
+  // Reproductor YT.Player para Skin Predeterminada (soporta detección de ENDED -> siguiente video de playlist)
+  const desktopPlayerContainerRef = useRef<HTMLDivElement | null>(null);
+  const desktopPlayerWrapperRef = useRef<HTMLDivElement | null>(null);
+  const desktopYtPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const desktopLoadedVideoIdRef = useRef<string | null>(null);
+  const [desktopYtReady, setDesktopYtReady] = useState(false);
+  const [ccEnabled, setCcEnabled] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [isPlayerSettingsOpen, setIsPlayerSettingsOpen] = useState(false);
+  const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
+  const [relatedFilter, setRelatedFilter] = useState<'all' | 'channel'>('all');
+  const handlePlaylistEndedNextRef = useRef(handlePlaylistEndedNext);
+  handlePlaylistEndedNextRef.current = handlePlaylistEndedNext;
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsPlayerFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleToggleCaptions = () => {
+    const next = !ccEnabled;
+    setCcEnabled(next);
+    const player = desktopYtPlayerRef.current;
+    if (player) {
+      try {
+        if (next) {
+          player.loadModule?.('captions');
+          player.setOption?.('captions', 'track', { languageCode: 'es' });
+        } else {
+          player.unloadModule?.('captions');
+        }
+      } catch {
+        // ignore if player module not yet available
+      }
+    }
+  };
+
+  const handleChangePlaybackRate = (rate: number) => {
+    setPlaybackRate(rate);
+    setIsPlayerSettingsOpen(false);
+    try {
+      desktopYtPlayerRef.current?.setPlaybackRate?.(rate);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleTogglePlayerFullscreen = async () => {
+    const el = desktopPlayerContainerRef.current;
+    if (!el) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await el.requestFullscreen();
+      }
+    } catch {
+      // ignore fullscreen restrictions in iframe
+    }
+  };
+
+  useEffect(() => {
+    if (isYoutubeMobileSkinActive || isViewingPauResults) return;
+    let active = true;
+    const host = desktopPlayerWrapperRef.current;
+    if (!host) return;
+
+    ensureYouTubeIframeApi(() => {
+      if (!active || !desktopPlayerWrapperRef.current || !window.YT?.Player) return;
+      if (desktopYtPlayerRef.current) return;
+
+      desktopPlayerWrapperRef.current.innerHTML = '';
+      const mountNode = document.createElement('div');
+      mountNode.className = 'w-full h-full';
+      desktopPlayerWrapperRef.current.appendChild(mountNode);
+
+      const initialId = desktopLoadedVideoIdRef.current || currentVideoIdRef.current;
+      desktopLoadedVideoIdRef.current = initialId;
+
+      desktopYtPlayerRef.current = new window.YT.Player(mountNode, {
+        videoId: initialId,
+        width: '100%',
+        height: '100%',
+        playerVars: {
+          autoplay: 1,
+          rel: 0,
+          playsinline: 1,
+          modestbranding: 1,
+          enablejsapi: 1,
+          cc_load_policy: 0,
+        },
+        events: {
+          onReady: () => {
+            if (!active) return;
+            setDesktopYtReady(true);
+            if (
+              desktopLoadedVideoIdRef.current &&
+              desktopLoadedVideoIdRef.current !== initialId
+            ) {
+              desktopYtPlayerRef.current?.loadVideoById?.(desktopLoadedVideoIdRef.current);
+            }
+          },
+          onStateChange: (event) => {
+            // YT.PlayerState.ENDED === 0
+            if (event.data === 0) {
+              handlePlaylistEndedNextRef.current();
+            }
+          },
+        },
+      });
+    });
+
+    return () => {
+      active = false;
+      setDesktopYtReady(false);
+      if (desktopYtPlayerRef.current?.destroy) {
+        try {
+          desktopYtPlayerRef.current.destroy();
+        } catch {
+          // ignore
+        }
+      }
+      desktopYtPlayerRef.current = null;
+      desktopLoadedVideoIdRef.current = null;
+    };
+  }, [isYoutubeMobileSkinActive, isViewingPauResults]);
+
+  useEffect(() => {
+    if (isYoutubeMobileSkinActive) return;
+    if (desktopLoadedVideoIdRef.current === currentVideo.id) return;
+    desktopLoadedVideoIdRef.current = currentVideo.id;
+    if (desktopYtReady && desktopYtPlayerRef.current?.loadVideoById) {
+      desktopYtPlayerRef.current.loadVideoById(currentVideo.id);
+    }
+  }, [currentVideo.id, desktopYtReady, isYoutubeMobileSkinActive]);
 
   const [isDescExpanded, setIsDescExpanded] = useState(false);
   const [copiedTags, setCopiedTags] = useState(false);
@@ -315,7 +643,6 @@ export function YouTubeWatchViewer({
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [previousAnalysisInfo, setPreviousAnalysisInfo] = useState<{ dateText: string } | null>(null);
   const [showPostAnalysisModal, setShowPostAnalysisModal] = useState(false);
-  const [isViewingPauResults, setIsViewingPauResults] = useState(false);
   const [pauToastMessage, setPauToastMessage] = useState<string | null>(null);
 
   const showPauToast = (msg: string) => {
@@ -700,8 +1027,9 @@ export function YouTubeWatchViewer({
     setIsLoadingComments(true);
     setRelatedVideos([]);
     setHasMoreRelated(false);
-    setIsLoadingRelated(isYoutubeMobileSkinActive);
+    setIsLoadingRelated(true);
     setIsLoadingMoreRelated(false);
+    setRelatedFilter('all');
   }
 
   // 2. Cargar comentarios reales del video garantizando aislamiento por video.id (NUNCA inventar comentarios falsos)
@@ -756,9 +1084,8 @@ export function YouTubeWatchViewer({
     };
   }, [currentVideo.id, apiKey, commentsReloadTick]);
 
-  // 3. Cargar videos relacionados reales para la skin YouTube Móvil
+  // 3. Cargar videos relacionados reales SIEMPRE (para la columna derecha en escritorio/tablet y para la skin móvil)
   useEffect(() => {
-    if (!isYoutubeMobileSkinActive) return;
     let isMounted = true;
 
     const loadRelated = async () => {
@@ -767,7 +1094,7 @@ export function YouTubeWatchViewer({
         const q = new URLSearchParams({
           videoId: currentVideo.id,
           q: currentVideo.title || '',
-          limit: '10',
+          limit: '12',
         });
         const res = await fetch(`/api/youtube/related?${q.toString()}`, { cache: 'no-store' });
         const data = await res.json();
@@ -790,7 +1117,7 @@ export function YouTubeWatchViewer({
     return () => {
       isMounted = false;
     };
-  }, [currentVideo.id, currentVideo.title, isYoutubeMobileSkinActive]);
+  }, [currentVideo.id, currentVideo.title]);
 
   const handleLoadMoreRelated = async () => {
     if (isLoadingMoreRelated || !hasMoreRelated) return;
@@ -971,14 +1298,14 @@ export function YouTubeWatchViewer({
       <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl dark:bg-slate-900 border border-neutral-200 dark:border-slate-800 space-y-5 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between border-b border-neutral-100 pb-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-[#CC0000] dark:bg-rose-950/60 dark:text-rose-400">
               <ListPlus className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+              <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                 Añadir a Lista de Reproducción
               </h3>
-              <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+              <p className="text-[11px] text-[#606060] dark:text-slate-400">
                 Reproduce en bucle o de forma continua
               </p>
             </div>
@@ -986,7 +1313,7 @@ export function YouTubeWatchViewer({
           <button
             type="button"
             onClick={() => setIsPlaylistModalOpen(false)}
-            className="rounded-lg p-1 text-[#5B5B66] hover:bg-neutral-100 hover:text-[#121111] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+            className="rounded-lg p-1 text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -994,12 +1321,12 @@ export function YouTubeWatchViewer({
 
         {/* Listas existentes */}
         <div className="space-y-2">
-          <label className="text-xs font-bold text-[#121111] dark:text-slate-300 font-heading">
+          <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-300 font-heading">
             Selecciona una lista existente:
           </label>
 
           {userPlaylists.length === 0 ? (
-            <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-slate-800/50 text-center text-xs text-[#5B5B66] dark:text-slate-400">
+            <div className="p-4 rounded-2xl bg-[#F8F8F8] dark:bg-slate-800/50 text-center text-xs text-[#606060] dark:text-slate-400">
               No tienes listas creadas aún. Crea la primera abajo:
             </div>
           ) : (
@@ -1009,18 +1336,18 @@ export function YouTubeWatchViewer({
                 return (
                   <div
                     key={pl.id}
-                    className="flex items-center justify-between p-3 rounded-2xl border border-neutral-200/80 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-800/40 hover:border-indigo-300 dark:hover:border-indigo-600 transition-all"
+                    className="flex items-center justify-between p-3 rounded-2xl border border-black/10 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-800/40 hover:border-[#CC0000]/40 dark:hover:border-rose-500 transition-all"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
                         className="h-3 w-3 rounded-full shrink-0"
-                        style={{ backgroundColor: pl.color || '#2848F0' }}
+                        style={{ backgroundColor: pl.color || '#CC0000' }}
                       />
                       <div className="min-w-0">
-                        <span className="text-xs font-bold text-[#121111] dark:text-slate-100 block truncate">
+                        <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100 block truncate">
                           {pl.name}
                         </span>
-                        <span className="text-[10px] text-[#5B5B66] dark:text-slate-400 font-mono">
+                        <span className="text-[10px] text-[#606060] dark:text-slate-400 font-mono">
                           {pl.items.length} {pl.items.length === 1 ? 'video' : 'videos'}
                         </span>
                       </div>
@@ -1035,7 +1362,7 @@ export function YouTubeWatchViewer({
                       <button
                         type="button"
                         onClick={() => handleAddToPlaylist(pl.id)}
-                        className="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs cursor-pointer transition-colors"
+                        className="px-3 py-1 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white text-xs font-bold shadow-2xs cursor-pointer transition-colors"
                       >
                         Añadir
                       </button>
@@ -1053,7 +1380,7 @@ export function YouTubeWatchViewer({
             <button
               type="button"
               onClick={() => setIsCreatingNewPlaylist(true)}
-              className="w-full py-2.5 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 hover:border-indigo-500 text-xs font-bold text-[#5B5B66] hover:text-indigo-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+              className="w-full py-2.5 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 hover:border-[#CC0000] text-xs font-bold text-[#606060] hover:text-[#CC0000] dark:border-slate-700 dark:text-slate-400 dark:hover:text-rose-400 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>Crear nueva lista para este video</span>
@@ -1066,20 +1393,20 @@ export function YouTubeWatchViewer({
                 onChange={(e) => setNewPlaylistName(e.target.value)}
                 placeholder="Nombre de la nueva lista (ej. Música para programar)"
                 autoFocus
-                className="w-full rounded-xl border border-neutral-200 bg-white p-2.5 text-xs text-[#121111] placeholder-[#5B5B66]/60 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-xl border border-neutral-200 bg-white p-2.5 text-xs text-[#0F0F0F] placeholder-[#606060]/60 focus:border-[#CC0000] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsCreatingNewPlaylist(false)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-medium text-[#5B5B66] hover:bg-neutral-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl text-xs font-medium text-[#606060] hover:bg-[#F2F2F2] dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={!newPlaylistName.trim()}
-                  className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                 >
                   Crear y Añadir
                 </button>
@@ -1152,738 +1479,1157 @@ export function YouTubeWatchViewer({
           onChangeCommentsSortBy={setCommentsSortBy}
           onToggleReplies={handleToggleReplies}
           onRetryComments={() => setCommentsReloadTick((t) => t + 1)}
+          playlist={activePlaylist}
+          playlistIndex={effectivePlaylistIndex}
+          playlistShuffle={isPlaylistShuffle}
+          playlistAutoplay={isPlaylistAutoplay}
+          isReorderingPlaylist={isReorderingPlaylist}
+          onSelectPlaylistItem={handleSelectPlaylistIndex}
+          onPlaylistNext={handlePlaylistNext}
+          onPlaylistPrev={handlePlaylistPrev}
+          onTogglePlaylistShuffle={() => setIsPlaylistShuffle((prev) => !prev)}
+          onTogglePlaylistAutoplay={() => setIsPlaylistAutoplay((prev) => !prev)}
+          onReorderPlaylistItems={(from, to) => void handleReorderPlaylistItems(from, to)}
+          onPlaylistEndedNext={handlePlaylistEndedNext}
         />
         {playlistModalEl}
       </>
     );
   }
 
+  const activeChannelName = fullMetadata?.channelTitle || currentVideo.channelTitle || 'Canal';
+  const filteredRelatedVideos =
+    relatedFilter === 'channel'
+      ? relatedVideos.filter(
+          (r) => r.channelTitle.toLowerCase() === activeChannelName.toLowerCase()
+        )
+      : relatedVideos;
+
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      {/* 1. Barra de Navegación "Atrás a resultados" */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 w-full">
+      {/* 1. Barra superior compacta de retorno */}
+      <div className="flex items-center justify-between gap-2">
         <button
+          type="button"
           onClick={onBackToResults}
-          className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 px-4 py-2 text-xs font-bold text-[#121111] dark:text-slate-100 shadow-2xs hover:shadow-xs transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 transition-colors cursor-pointer"
         >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Volver a los resultados de búsqueda</span>
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>
+            {activePlaylist
+              ? 'Volver a la lista de reproducción'
+              : 'Volver'}
+          </span>
         </button>
 
         <a
           href={`https://www.youtube.com/watch?v=${currentVideo.id}`}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white transition-colors"
         >
           <span>Abrir en YouTube</span>
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
       </div>
 
-      {/* 2. REPRODUCTOR CENTRAL PRINCIPAL (Aspecto 16:9 con soporte fullscreen) */}
-      <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-neutral-200 dark:border-slate-800 shadow-md">
-        <iframe
-          src={`https://www.youtube.com/embed/${currentVideo.id}?autoplay=1&enablejsapi=1&rel=0`}
-          title={fullMetadata?.title || currentVideo.title}
-          className="absolute inset-0 h-full w-full"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowFullScreen
-        />
-      </div>
-
-      {/* 3. INFORMACIÓN DEL VIDEO (Título, Canal, Métricas) */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-[#121111] dark:text-white font-heading leading-tight flex-1">
-            {fullMetadata?.title || currentVideo.title}
-          </h1>
-
-          {/* Botones de acción solicitados: Favorito al costado del nombre y Añadir a Lista */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleToggleFavorite}
-              disabled={isSavingFavorite}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer ${
-                isFavorite
-                  ? 'bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-600 shadow-amber-500/20'
-                  : 'bg-white hover:bg-neutral-50 text-[#121111] border border-neutral-200 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 dark:hover:bg-slate-800'
-              }`}
-              title={isFavorite ? 'Quitar de Favoritos' : 'Agregar a tus videos favoritos'}
-            >
-              <Star className={`h-4 w-4 ${isFavorite ? 'fill-current text-white' : 'text-amber-500'}`} />
-              <span>{isFavorite ? 'En Favoritos' : 'Agregar a Favoritos'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleOpenPlaylistModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 text-xs font-semibold text-[#5B5B66] hover:text-[#121111] dark:text-slate-300 dark:hover:text-white transition-colors shadow-2xs cursor-pointer"
-              title="Añadir este video a una lista de reproducción continua"
-            >
-              <ListPlus className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-              <span>Añadir a Lista</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Notificaciones interactivas de Favorito o Lista */}
-        {favoriteToast && (
-          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2 animate-in fade-in duration-200 shadow-2xs">
-            <Star className="h-4 w-4 fill-current text-amber-500 shrink-0" />
-            <span>{favoriteToast}</span>
-          </div>
-        )}
-
-        {playlistToast && (
-          <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-800 dark:text-indigo-300 flex items-center gap-2 animate-in fade-in duration-200 shadow-2xs">
-            <CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0" />
-            <span>{playlistToast}</span>
-          </div>
-        )}
-
-        {/* Fila del canal y estadísticas */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-neutral-200/80 dark:border-slate-800/80">
+      {/* DISEÑO 2 COLUMNAS ESTILO IMAGEN 3 */}
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/* COLUMNA PRINCIPAL (IZQUIERDA): Reproductor + Título + Canal (sin duplicar) + Descripción + PAU + Comentarios */}
+        <div className="flex-1 min-w-0 w-full space-y-4">
+          {/* 2. REPRODUCTOR CON CONTROLES DE SUBTÍTULOS, CONFIGURACIÓN Y MAXIMIZAR */}
           <div
-            onClick={() => {
-              if (!onOpenChannel) return;
-              const target =
-                fullMetadata?.channelUrl ||
-                fullMetadata?.channelId ||
-                currentVideo.channelUrl ||
-                currentVideo.channelId ||
-                fullMetadata?.channelTitle ||
-                currentVideo.channelTitle;
-              onOpenChannel(target);
-            }}
-            className={`flex items-center gap-3 ${onOpenChannel ? 'cursor-pointer group' : ''}`}
-            title={onOpenChannel ? `Ver canal y todos los videos de ${fullMetadata?.channelTitle || currentVideo.channelTitle}` : undefined}
+            ref={desktopPlayerContainerRef}
+            className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-black/10 dark:border-slate-800 shadow-sm"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#2848F0]/10 text-[#2848F0] dark:bg-rose-500/20 dark:text-rose-400 font-bold text-sm group-hover:scale-105 transition-transform">
-              <User className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-sm font-bold text-[#121111] dark:text-slate-100 block group-hover:text-[#2848F0] dark:group-hover:text-rose-400 transition-colors">
-                {fullMetadata?.channelTitle || currentVideo.channelTitle}
-              </span>
-              <span className="text-xs text-[#5B5B66] dark:text-slate-400 flex items-center gap-1">
-                <span>Canal de YouTube</span>
-                {onOpenChannel && <span className="text-[11px] text-[#2848F0] dark:text-rose-400 font-semibold">· Ver perfil</span>}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-[#5B5B66] dark:text-slate-400">
-            {(fullMetadata?.viewCount || (currentVideo.viewCountText && currentVideo.viewCountText !== 'Vistas no disponibles')) && (
-              <span className="flex items-center gap-1.5 font-medium text-[#121111] dark:text-slate-200">
-                <Eye className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
-                <span>
-                  {fullMetadata?.viewCount && /^\d+$/.test(fullMetadata.viewCount)
-                    ? `${Number(fullMetadata.viewCount).toLocaleString('es-ES')} vistas`
-                    : currentVideo.viewCountText || fullMetadata?.viewCount}
-                </span>
-              </span>
-            )}
-
-            {fullMetadata?.likeCount && Number(fullMetadata.likeCount) > 0 && (
-              <span className="flex items-center gap-1.5 font-medium text-[#121111] dark:text-slate-200" title="Me gusta">
-                <ThumbsUp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>{Number(fullMetadata.likeCount).toLocaleString('es-ES')} likes</span>
-              </span>
-            )}
-
-            {(currentVideo.durationText && currentVideo.durationText !== '0:00' ? currentVideo.durationText : fullMetadata?.duration) && (
-              <span className="flex items-center gap-1.5 font-medium text-[#121111] dark:text-slate-200">
-                <Clock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>
-                  {currentVideo.durationText && currentVideo.durationText !== '0:00'
-                    ? currentVideo.durationText
-                    : fullMetadata?.duration}
-                </span>
-              </span>
-            )}
-
-            {(fullMetadata?.publishedAt || (currentVideo.publishedAt && currentVideo.publishedAt !== 'Reciente')) && (
-              <span className="flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5" />
-                <span>{fullMetadata?.publishedAt || currentVideo.publishedAt}</span>
-              </span>
-            )}
-
-            {/* BOTÓN COPIAR ENLACE INMEDIATAMENTE DESPUÉS DE LA FECHA DE PUBLICACIÓN */}
-            <button
-              type="button"
-              onClick={handleCopyVideoLink}
-              title="Copiar enlace directo de este video"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-800 text-[11px] font-semibold text-[#121111] dark:text-slate-200 hover:border-[#2848F0] dark:hover:border-rose-400 transition-all cursor-pointer shadow-2xs"
-            >
-              {copiedVideoLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
-                  <span className="text-emerald-600 dark:text-emerald-400">¡Enlace copiado!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
-                  <span>Copiar enlace</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* 4. ETIQUETAS O TAGS DEBAJO DEL VIDEO (ANTES DE LA DESCRIPCIÓN) */}
-        {displayTags.length > 0 && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-[#FAFAFA] dark:bg-slate-900/50 border border-neutral-200/90 dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <span className="text-xs font-bold text-[#121111] dark:text-slate-200 flex items-center gap-1.5 mr-1 shrink-0 font-heading">
-                <Tag className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
-                <span>Etiquetas:</span>
-              </span>
-              {displayTags.map((t, idx) => (
-                <span
-                  key={`${t}-${idx}`}
-                  className="rounded-lg bg-white dark:bg-slate-800 border border-neutral-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-medium text-[#121111] dark:text-slate-200 shadow-2xs"
-                >
-                  #{t}
-                </span>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleCopyTags}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-800 text-[11px] font-semibold text-[#5B5B66] hover:text-[#121111] dark:text-slate-300 dark:hover:text-white shrink-0 self-start sm:self-auto cursor-pointer transition-colors shadow-2xs"
-            >
-              {copiedTags ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
-              <span>{copiedTags ? 'Copiadas' : 'Copiar etiquetas'}</span>
-            </button>
-          </div>
-        )}
-
-        {/* 5. DESCRIPCIÓN DEL VIDEO ORIGINAL (DESPUÉS DE LAS ETIQUETAS, CON MOSTRAR MÁS TOTALMENTE FUNCIONAL) */}
-        <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 space-y-3 dark:border-slate-800 dark:bg-slate-900/60 shadow-xs relative">
-          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-slate-800/80 pb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-[#121111] dark:text-slate-200 font-heading">
-                Descripción del video
-              </span>
-              {isLoadingMetadata && (
-                <span className="inline-flex items-center gap-1 text-[10px] text-[#5B5B66] dark:text-slate-400">
-                  <Loader2 className="h-2.5 w-2.5 animate-spin text-[#2848F0]" />
-                  <span>Obteniendo texto completo...</span>
-                </span>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsDescExpanded(!isDescExpanded)}
-              className="flex items-center gap-1 text-xs font-bold text-[#2848F0] dark:text-rose-400 hover:underline cursor-pointer transition-colors"
-            >
-              <span>{isDescExpanded ? 'Mostrar menos' : 'Mostrar más'}</span>
-              {isDescExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            </button>
-          </div>
-
-          {/* Contenedor del texto con formato y enlaces activos */}
-          <div className="relative">
             <div
-              className={`transition-all duration-300 ease-in-out ${
-                isDescExpanded
-                  ? 'max-h-none overflow-visible'
-                  : 'max-h-24 overflow-hidden'
-              }`}
-            >
-              {renderFormattedDescription(descriptionText)}
-            </div>
+              ref={desktopPlayerWrapperRef}
+              className="absolute inset-0 h-full w-full bg-black [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border-0"
+            />
 
-            {/* Máscara de desvanecimiento suave cuando está colapsado */}
-            {!isDescExpanded && (
-              <div
-                onClick={() => setIsDescExpanded(true)}
-                className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-white dark:from-slate-900 via-white/80 dark:via-slate-900/80 to-transparent flex items-end justify-center pb-0.5 cursor-pointer"
-              >
-                <span className="text-[11px] font-semibold text-[#2848F0] dark:text-rose-400 hover:underline">
-                  ... Mostrar descripción completa
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* DETECTOR DE PROBLEMAS URGENTES PAU (IA) - DEBAJO DE LA DESCRIPCIÓN Y ARRIBA DE COMENTARIOS */}
-        <div className="rounded-2xl border-2 border-[#2848F0]/30 bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-white p-5 dark:border-blue-700/50 dark:bg-gradient-to-r dark:from-blue-950/40 dark:via-indigo-950/30 dark:to-slate-900 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5 max-w-xl">
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#2848F0] text-white shadow-xs">
-                <Sparkles className="h-4 w-4" />
-              </span>
-              <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
-                Detector de Problemas Urgentes PAU (IA)
-              </h3>
-              <span className="rounded-full bg-blue-100 dark:bg-blue-950 px-2.5 py-0.5 text-[10px] font-bold text-[#2848F0] dark:text-blue-300">
-                {AVAILABLE_GEMINI_MODELS.find((m) => m.id === selectedGeminiModel)?.shortName || 'Gemini'}
-              </span>
-            </div>
-            <p className="text-xs text-[#5B5B66] dark:text-slate-300 leading-relaxed">
-              Analiza los comentarios de este video para detectar el Avatar, problema urgente, emoción raíz, miedos, deseos, citas textuales y oportunidades PAU ($5 - $47 USD).
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Selector de Prompt y Versión PAU */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
-              <Sparkles className="h-3.5 w-3.5 text-[#2848F0] dark:text-blue-400 shrink-0" />
-              <span className="text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400">Prompt:</span>
-              <select
-                value={selectedPromptId}
-                onChange={(e) => setSelectedPromptId(e.target.value)}
-                disabled={isAnalyzingPau || isLoadingPauPrompts}
-                className="bg-transparent text-xs font-semibold text-[#121111] dark:text-white focus:outline-none cursor-pointer pr-1"
-              >
-                {pauPrompts.map((p) => (
-                  <option key={p.id} value={p.id} className="dark:bg-slate-900 dark:text-white">
-                    {p.title} ({p.version || 'v2.0'}) {p.id === activePauPromptId ? '★' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Desplegable de Modelos Disponibles */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
-              <Cpu className="h-3.5 w-3.5 text-[#2848F0] dark:text-blue-400 shrink-0" />
-              <span className="text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400">Modelo:</span>
-              <select
-                value={selectedGeminiModel}
-                onChange={(e) => handleSelectModel(e.target.value as AvailableGeminiModelId)}
-                disabled={isAnalyzingPau}
-                className="bg-transparent text-xs font-semibold text-[#121111] dark:text-white focus:outline-none cursor-pointer pr-1"
-              >
-                {AVAILABLE_GEMINI_MODELS.map((m) => (
-                  <option key={m.id} value={m.id} className="dark:bg-slate-900 dark:text-white">
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Selector de cantidad: 200, 500, 1000, 3000, 5000 o Todos */}
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-neutral-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
-              <span className="text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400 px-2">
-                Cantidad:
-              </span>
-              {([200, 500, 1000, 3000, 5000, 'all'] as const).map((qty) => (
-                <button
-                  key={qty}
-                  type="button"
-                  onClick={() => setPauLimit(qty)}
-                  disabled={isAnalyzingPau}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                    pauLimit === qty
-                      ? 'bg-[#1C1C1C] text-white shadow-2xs dark:bg-slate-800'
-                      : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-white'
-                  }`}
-                >
-                  {qty === 'all' ? 'Todos' : qty}
-                </button>
-              ))}
-            </div>
-
-            {/* Botón Ver análisis PAU guardado si existe */}
-            {pauResult && (
+            {/* Controles rápidos solicitados: Subtítulos, Tuerca/Configuración y Maximizar */}
+            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setIsViewingPauResults(true)}
-                disabled={isAnalyzingPau}
-                className="flex items-center gap-1.5 rounded-xl border border-[#2848F0]/30 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-[#2848F0] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer"
+                onClick={handleToggleCaptions}
+                title={ccEnabled ? 'Desactivar subtítulos' : 'Activar subtítulos'}
+                aria-label="Subtítulos"
+                className={`flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold backdrop-blur-md transition-colors cursor-pointer ${
+                  ccEnabled
+                    ? 'bg-[#CC0000] text-white'
+                    : 'bg-black/65 hover:bg-black/85 text-white/95'
+                }`}
               >
-                <Eye className="h-3.5 w-3.5" />
-                <span>Ver análisis PAU</span>
-              </button>
-            )}
-
-            {/* Botón Principal Analizar con IA */}
-            <button
-              type="button"
-              onClick={handleRequestPauAnalysis}
-              disabled={isAnalyzingPau}
-              className="flex items-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] text-white px-4.5 py-2 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer disabled:opacity-60"
-            >
-              {isAnalyzingPau ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Analizando con Gemini...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>✨ Analizar comentarios con IA</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Banner de error de análisis si ocurrió */}
-        {pauError && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4 dark:border-rose-900/50 dark:bg-rose-950/30 flex items-start justify-between gap-3 shadow-xs">
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 mt-0.5 shrink-0" />
-              <div className="space-y-0.5">
-                <h4 className="text-xs font-bold text-rose-900 dark:text-rose-200 font-heading">
-                  No se pudo completar el análisis con IA
-                </h4>
-                <p className="text-xs text-rose-800/90 dark:text-rose-300/80 leading-relaxed">
-                  {pauError}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleRunPauAnalysis}
-              className="rounded-xl bg-rose-600 hover:bg-rose-500 text-white px-3.5 py-1.5 text-xs font-semibold transition-colors shrink-0 shadow-2xs"
-            >
-              Reintentar
-            </button>
-          </div>
-        )}
-
-        {/* 6. SECCIÓN DE COMENTARIOS Y AUDIENCIA (FINALMENTE DEBAJO DE LA DESCRIPCIÓN) */}
-        <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 sm:p-6 space-y-4 dark:border-slate-800 dark:bg-slate-900/60 shadow-xs">
-          {/* Header de la sección de comentarios */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-100 dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Selector de modo: Normales vs Live */}
-              <div className="flex items-center gap-1 bg-neutral-100 dark:bg-slate-800 p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setCommentsViewMode('normal')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    commentsViewMode === 'normal'
-                      ? 'bg-white text-[#121111] dark:bg-slate-900 dark:text-white shadow-2xs'
-                      : 'text-[#5B5B66] dark:text-slate-400 hover:text-[#121111]'
-                  }`}
-                >
-                  <MessageSquare className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
-                  <span>
-                    Comentarios Normales ({officialCommentTotal > 0 ? officialCommentTotal : comments.length})
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setCommentsViewMode('live')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    commentsViewMode === 'live'
-                      ? 'bg-red-600 text-white shadow-xs'
-                      : 'text-[#5B5B66] dark:text-slate-400 hover:text-red-600'
-                  }`}
-                >
-                  <Radio className="h-3.5 w-3.5" />
-                  <span>Comentarios en Live</span>
-                </button>
-              </div>
-
-              {/* Selector de ordenamiento de comentarios */}
-              {commentsViewMode === 'normal' && comments.length > 0 && (
-                <div className="flex items-center gap-1.5 text-xs">
-                  <span className="text-[#5B5B66] dark:text-slate-400 font-medium">Ordenar por:</span>
-                  <select
-                    value={commentsSortBy}
-                    onChange={(e) => setCommentsSortBy(e.target.value as 'top' | 'newest' | 'oldest')}
-                    className="rounded-lg border border-neutral-200 bg-white dark:border-slate-700 dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-[#121111] dark:text-slate-200 focus:outline-none cursor-pointer shadow-2xs"
-                  >
-                    <option value="top">Principales (Destacados)</option>
-                    <option value="newest">Más recientes</option>
-                    <option value="oldest">Más antiguos</option>
-                  </select>
-                </div>
-              )}
-            </div>
-
-            {/* Barra de herramientas para selección y descarga */}
-            {commentsViewMode === 'normal' && (
-              <div className="flex items-center gap-2 sm:gap-3">
-                {/* Checkbox para seleccionar todos */}
-                <button
-                  type="button"
-                onClick={handleToggleSelectAll}
-                className="flex items-center gap-1.5 text-xs font-medium text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
-              >
-                {isAllSelected ? (
-                  <CheckSquare className="h-4 w-4 text-[#2848F0] dark:text-rose-500" />
-                ) : (
-                  <Square className="h-4 w-4 text-neutral-400" />
-                )}
-                <span>
-                  {isAllSelected
-                    ? 'Deseleccionar todos'
-                    : `Seleccionar todos (${selectedCommentIds.size})`}
-                </span>
+                <Captions className="h-4 w-4" />
+                <span className="hidden sm:inline text-[11px]">CC</span>
               </button>
 
-              {/* Botón con Menú de Descarga (TXT, CSV, JSON) */}
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setIsDownloadMenuOpen(!isDownloadMenuOpen)}
-                  disabled={selectedCommentIds.size === 0}
-                  className="flex items-center gap-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-3.5 py-1.5 text-xs font-bold shadow-xs transition-all disabled:opacity-40 cursor-pointer"
+                  onClick={() => setIsPlayerSettingsOpen((prev) => !prev)}
+                  title="Configuración del reproductor"
+                  aria-label="Configuración del reproductor"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/65 hover:bg-black/85 text-white/95 backdrop-blur-md transition-colors cursor-pointer"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Descargar comentarios ({selectedCommentIds.size})</span>
-                  <ChevronDown className="h-3 w-3 ml-0.5" />
+                  <Settings className="h-4 w-4" />
                 </button>
 
-                {/* Dropdown de Formatos */}
-                {isDownloadMenuOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-slate-900 border border-neutral-200 dark:border-slate-800 shadow-xl p-2 z-20 space-y-1 animate-in fade-in zoom-in-95 duration-100">
-                    <div className="px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#5B5B66] dark:text-slate-400 uppercase">
-                      Selecciona Formato
+                {isPlayerSettingsOpen && (
+                  <div className="absolute right-0 top-10 z-30 w-48 rounded-xl border border-white/15 bg-[#1C1C1C]/95 backdrop-blur-md p-2 text-white shadow-xl space-y-1.5">
+                    <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      Velocidad ({playbackRate}x)
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDownload('txt')}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
-                    >
-                      <FileText className="h-4 w-4 text-blue-500 shrink-0" />
-                      <div>
-                        <span className="block leading-tight">Documento TXT</span>
-                        <span className="text-[10px] text-[#5B5B66] dark:text-slate-400 font-normal">
-                          Incluye hilos y respuestas
+                    <div className="grid grid-cols-3 gap-1">
+                      {[0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => (
+                        <button
+                          key={rate}
+                          type="button"
+                          onClick={() => handleChangePlaybackRate(rate)}
+                          className={`rounded-lg py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            playbackRate === rate
+                              ? 'bg-[#CC0000] text-white'
+                              : 'bg-white/10 hover:bg-white/20 text-neutral-200'
+                          }`}
+                        >
+                          {rate}x
+                        </button>
+                      ))}
+                    </div>
+                    <div className="border-t border-white/10 pt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleToggleCaptions();
+                          setIsPlayerSettingsOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium hover:bg-white/10 cursor-pointer"
+                      >
+                        <span>Subtítulos (CC)</span>
+                        <span className={ccEnabled ? 'text-emerald-400 font-bold' : 'text-neutral-400'}>
+                          {ccEnabled ? 'ON' : 'OFF'}
                         </span>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDownload('csv')}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
-                    >
-                      <FileSpreadsheet className="h-4 w-4 text-emerald-500 shrink-0" />
-                      <div>
-                        <span className="block leading-tight">Archivo CSV (Excel)</span>
-                        <span className="text-[10px] text-[#5B5B66] dark:text-slate-400 font-normal">
-                          Filas de comentarios y respuestas
-                        </span>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDownload('json')}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
-                    >
-                      <FileCode className="h-4 w-4 text-purple-500 shrink-0" />
-                      <div>
-                        <span className="block leading-tight">Datos JSON Estructurados</span>
-                        <span className="text-[10px] text-[#5B5B66] dark:text-slate-400 font-normal">
-                          Objetos anidados con replies
-                        </span>
-                      </div>
-                    </button>
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => void handleTogglePlayerFullscreen()}
+                title={isPlayerFullscreen ? 'Salir de pantalla completa' : 'Maximizar reproductor'}
+                aria-label="Maximizar reproductor"
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/65 hover:bg-black/85 text-white/95 backdrop-blur-md transition-colors cursor-pointer"
+              >
+                {isPlayerFullscreen ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+              </button>
             </div>
-          )}
           </div>
 
-          {commentsViewMode === 'live' ? (
-            <LiveChatDownloader
-              metadata={fullMetadata || fallbackMetadata}
-              autoLoad={true}
-            />
-          ) : (
-            <>
-              {/* Mensaje de confirmación de descarga */}
-              {downloadSuccessMessage && (
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in duration-200">
-                  <Check className="h-4 w-4 shrink-0" />
-                  <span>{downloadSuccessMessage}</span>
+          {/* 3. TÍTULO Y DATOS DEL CANAL (Sin botones Me gusta / Compartir y sin duplicar el pie del canal) */}
+          <div className="space-y-3">
+            <h1 className="text-lg sm:text-[20px] font-bold text-[#0F0F0F] dark:text-white font-heading leading-snug">
+              {fullMetadata?.title || currentVideo.title}
+            </h1>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Fila única de usuario / canal */}
+              <div
+                onClick={() => {
+                  if (!onOpenChannel) return;
+                  const target =
+                    fullMetadata?.channelUrl ||
+                    fullMetadata?.channelId ||
+                    currentVideo.channelUrl ||
+                    currentVideo.channelId ||
+                    activeChannelName;
+                  onOpenChannel(target);
+                }}
+                className={`flex items-center gap-3 min-w-0 ${onOpenChannel ? 'cursor-pointer group' : ''}`}
+                title={onOpenChannel ? `Ver canal de ${activeChannelName}` : undefined}
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F2F2] text-[#0F0F0F] dark:bg-slate-800 dark:text-slate-100 font-bold text-sm shrink-0 group-hover:bg-[#E5E5E5] transition-colors">
+                  <User className="h-5 w-5 text-[#606060] dark:text-slate-300" />
                 </div>
+                <div className="min-w-0">
+                  <span className="text-[15px] font-semibold text-[#0F0F0F] dark:text-slate-100 block truncate group-hover:text-[#CC0000] dark:group-hover:text-rose-400 transition-colors">
+                    {activeChannelName}
+                  </span>
+                  <span className="text-xs text-[#606060] dark:text-slate-400 flex items-center gap-1">
+                    <span>Canal de YouTube</span>
+                    {onOpenChannel && (
+                      <span className="text-[11px] text-[#CC0000] dark:text-rose-400 font-medium">
+                        · Ver perfil
+                      </span>
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              {/* Acciones propias del Toolkit (omitiendo explícitamente Me gusta y Compartir) */}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleToggleFavorite}
+                  disabled={isSavingFavorite}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                    isFavorite
+                      ? 'bg-[#0F0F0F] text-white hover:bg-[#272727] dark:bg-amber-500 dark:hover:bg-amber-600'
+                      : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-slate-900 dark:border dark:border-slate-800 dark:text-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                  title={isFavorite ? 'Quitar de Favoritos' : 'Agregar a tus videos favoritos'}
+                >
+                  <Star className={`h-4 w-4 ${isFavorite ? 'fill-current text-amber-400' : 'text-[#CC0000]'}`} />
+                  <span>{isFavorite ? 'En Favoritos' : 'Favorito'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenPlaylistModal}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-slate-900 dark:border dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+                  title="Añadir este video a una lista de reproducción continua"
+                >
+                  <ListPlus className="h-4 w-4 text-[#0F0F0F] dark:text-slate-300" />
+                  <span>Guardar en lista</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyVideoLink}
+                  title="Copiar enlace directo de este video"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-slate-900 dark:border dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+                >
+                  {copiedVideoLink ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                      <span className="text-emerald-600 dark:text-emerald-400">¡Copiado!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-[#606060] dark:text-slate-300" />
+                      <span>Copiar enlace</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Notificaciones interactivas de Favorito o Lista */}
+            {favoriteToast && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2 animate-in fade-in duration-200">
+                <Star className="h-4 w-4 fill-current text-amber-500 shrink-0" />
+                <span>{favoriteToast}</span>
+              </div>
+            )}
+
+            {playlistToast && (
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in duration-200">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>{playlistToast}</span>
+              </div>
+            )}
+          </div>
+
+          {/* 4. DESCRIPCIÓN Y METADATOS COMPACTOS ESTILO YOUTUBE */}
+          <div className="rounded-xl bg-[#F2F2F2] hover:bg-[#ECECEC] dark:bg-slate-900/70 dark:border dark:border-slate-800 p-4 space-y-3 transition-colors">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold text-[#0F0F0F] dark:text-slate-200 tabular-nums">
+                {(fullMetadata?.viewCount ||
+                  (currentVideo.viewCountText &&
+                    currentVideo.viewCountText !== 'Vistas no disponibles')) && (
+                  <span className="inline-flex items-center gap-1">
+                    <Eye className="h-3.5 w-3.5 text-[#606060]" />
+                    <span>
+                      {fullMetadata?.viewCount && /^\d+$/.test(fullMetadata.viewCount)
+                        ? `${Number(fullMetadata.viewCount).toLocaleString('es-ES')} vistas`
+                        : currentVideo.viewCountText || fullMetadata?.viewCount}
+                    </span>
+                  </span>
+                )}
+
+                {(fullMetadata?.publishedAt ||
+                  (currentVideo.publishedAt && currentVideo.publishedAt !== 'Reciente')) && (
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="h-3.5 w-3.5 text-[#606060]" />
+                    <span>{fullMetadata?.publishedAt || currentVideo.publishedAt}</span>
+                  </span>
+                )}
+
+                {(currentVideo.durationText && currentVideo.durationText !== '0:00'
+                  ? currentVideo.durationText
+                  : fullMetadata?.duration) && (
+                  <span className="inline-flex items-center gap-1 text-[#606060] dark:text-slate-400 font-medium">
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>
+                      {currentVideo.durationText && currentVideo.durationText !== '0:00'
+                        ? currentVideo.durationText
+                        : fullMetadata?.duration}
+                    </span>
+                  </span>
+                )}
+
+                {isLoadingMetadata && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-normal text-[#606060] dark:text-slate-400">
+                    <Loader2 className="h-3 w-3 animate-spin text-[#CC0000]" />
+                    <span>Cargando detalles...</span>
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsDescExpanded(!isDescExpanded)}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#0F0F0F] dark:text-rose-400 hover:underline cursor-pointer"
+              >
+                <span>{isDescExpanded ? 'Mostrar menos' : 'Más'}</span>
+                {isDescExpanded ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+
+            <div className="relative">
+              <div
+                className={`transition-all duration-300 ease-in-out ${
+                  isDescExpanded ? 'max-h-none overflow-visible' : 'max-h-20 overflow-hidden'
+                }`}
+              >
+                {renderFormattedDescription(descriptionText)}
+              </div>
+
+              {!isDescExpanded && (
+                <button
+                  type="button"
+                  onClick={() => setIsDescExpanded(true)}
+                  className="mt-1 text-xs font-semibold text-[#0F0F0F] dark:text-rose-400 hover:underline cursor-pointer"
+                >
+                  ...más
+                </button>
+              )}
+            </div>
+
+            {/* Etiquetas colapsables junto a la descripción */}
+            {displayTags.length > 0 && (
+              <div className="pt-2 border-t border-black/[0.07] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-300 flex items-center gap-1 mr-1 shrink-0">
+                    <Tag className="h-3 w-3 text-[#CC0000] dark:text-rose-400" />
+                    <span>Etiquetas:</span>
+                  </span>
+                  {displayTags.slice(0, isDescExpanded ? displayTags.length : 6).map((t, idx) => (
+                    <span
+                      key={`${t}-${idx}`}
+                      className="rounded-md bg-white dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-[#0F0F0F] dark:text-slate-200"
+                    >
+                      #{t}
+                    </span>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyTags}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-neutral-50 dark:bg-slate-800 text-[11px] font-semibold text-[#606060] hover:text-[#0F0F0F] dark:text-slate-300 shrink-0 cursor-pointer"
+                >
+                  {copiedTags ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                  <span>{copiedTags ? 'Copiadas' : 'Copiar etiquetas'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 5. DETECTOR DE PROBLEMAS URGENTES PAU (IA) */}
+          <div className="rounded-2xl border border-red-200/80 bg-gradient-to-r from-red-50/70 via-rose-50/30 to-white p-4 sm:p-5 dark:border-rose-800/50 dark:bg-gradient-to-r dark:from-rose-950/30 dark:to-slate-900 flex flex-col gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#CC0000] text-white shadow-xs">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
+                  Detector de Problemas Urgentes PAU (IA)
+                </h3>
+                <span className="rounded-full bg-red-100 dark:bg-rose-950 px-2.5 py-0.5 text-[10px] font-bold text-[#CC0000] dark:text-rose-300">
+                  {AVAILABLE_GEMINI_MODELS.find((m) => m.id === selectedGeminiModel)?.shortName || 'Gemini'}
+                </span>
+              </div>
+              <p className="text-xs text-[#606060] dark:text-slate-300 leading-relaxed">
+                Analiza los comentarios de este video para detectar el Avatar, problema urgente, emoción raíz, miedos, deseos, citas textuales y oportunidades PAU ($5 - $47 USD).
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-1.5 rounded-xl border border-black/10 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950">
+                <Sparkles className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400 shrink-0" />
+                <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-400">Prompt:</span>
+                <select
+                  value={selectedPromptId}
+                  onChange={(e) => setSelectedPromptId(e.target.value)}
+                  disabled={isAnalyzingPau || isLoadingPauPrompts}
+                  className="bg-transparent text-xs font-semibold text-[#0F0F0F] dark:text-white focus:outline-none cursor-pointer pr-1"
+                >
+                  {pauPrompts.map((p) => (
+                    <option key={p.id} value={p.id} className="dark:bg-slate-900 dark:text-white">
+                      {p.title} ({p.version || 'v2.0'}) {p.id === activePauPromptId ? '★' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5 rounded-xl border border-black/10 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950">
+                <Cpu className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400 shrink-0" />
+                <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-400">Modelo:</span>
+                <select
+                  value={selectedGeminiModel}
+                  onChange={(e) => handleSelectModel(e.target.value as AvailableGeminiModelId)}
+                  disabled={isAnalyzingPau}
+                  className="bg-transparent text-xs font-semibold text-[#0F0F0F] dark:text-white focus:outline-none cursor-pointer pr-1"
+                >
+                  {AVAILABLE_GEMINI_MODELS.map((m) => (
+                    <option key={m.id} value={m.id} className="dark:bg-slate-900 dark:text-white">
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1 rounded-xl border border-black/10 bg-white p-1 dark:border-slate-800 dark:bg-slate-950">
+                <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-400 px-2">
+                  Cantidad:
+                </span>
+                {([200, 500, 1000, 3000, 5000, 'all'] as const).map((qty) => (
+                  <button
+                    key={qty}
+                    type="button"
+                    onClick={() => setPauLimit(qty)}
+                    disabled={isAnalyzingPau}
+                    className={`px-2 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                      pauLimit === qty
+                        ? 'bg-[#0F0F0F] text-white dark:bg-slate-800'
+                        : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white'
+                    }`}
+                  >
+                    {qty === 'all' ? 'Todos' : qty}
+                  </button>
+                ))}
+              </div>
+
+              {pauResult && (
+                <button
+                  type="button"
+                  onClick={() => setIsViewingPauResults(true)}
+                  disabled={isAnalyzingPau}
+                  className="flex items-center gap-1.5 rounded-xl border border-[#CC0000]/30 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-[#CC0000] dark:text-rose-300 hover:bg-red-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Ver análisis PAU</span>
+                </button>
               )}
 
-              {/* Estado de carga */}
-              {isLoadingComments && (
-            <div className="flex flex-col items-center justify-center py-10 text-center space-y-2">
-              <Loader2 className="h-6 w-6 animate-spin text-[#2848F0] dark:text-rose-500" />
-              <p className="text-xs text-[#5B5B66] dark:text-slate-400">
-                Obteniendo comentarios y respuestas...
-              </p>
+              <button
+                type="button"
+                onClick={handleRequestPauAnalysis}
+                disabled={isAnalyzingPau}
+                className="flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-4 py-2 text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-60"
+              >
+                {isAnalyzingPau ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Analizando con Gemini...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Analizar comentarios con IA</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {pauError && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4 dark:border-rose-900/50 dark:bg-rose-950/30 flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-[#CC0000] dark:text-rose-400 mt-0.5 shrink-0" />
+                <div className="space-y-0.5">
+                  <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-rose-200 font-heading">
+                    No se pudo completar el análisis con IA
+                  </h4>
+                  <p className="text-xs text-[#606060] dark:text-rose-300/80 leading-relaxed">
+                    {pauError}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleRunPauAnalysis}
+                className="rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-3.5 py-1.5 text-xs font-semibold transition-colors shrink-0"
+              >
+                Reintentar
+              </button>
             </div>
           )}
 
-          {/* LISTA DE COMENTARIOS CON SUS RESPUESTAS ANIDADAS */}
-          {!isLoadingComments && sortedComments.length > 0 && (
-            <div className="space-y-4 divide-y divide-neutral-100 dark:divide-slate-800/80">
-              {sortedComments.map((comment) => {
-                const isSelected = selectedCommentIds.has(comment.id);
-                const hasReplies = comment.replies && comment.replies.length > 0;
-                const replyCount = comment.replyCount || comment.replies?.length || 0;
-                const isRepliesExpanded = expandedReplyThreads.has(comment.id);
-
-                return (
-                  <div
-                    key={comment.id}
-                    className={`pt-4 first:pt-0 rounded-xl transition-all ${
-                      isSelected ? 'bg-[#FAFAFA]/70 dark:bg-slate-800/30 p-2' : ''
+          {/* 6. SECCIÓN DE COMENTARIOS Y AUDIENCIA */}
+          <div className="rounded-2xl border border-black/[0.08] bg-white p-4 sm:p-5 space-y-4 dark:border-slate-800 dark:bg-slate-900/60">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-black/[0.06] dark:border-slate-800">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-1 bg-[#F2F2F2] dark:bg-slate-800 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setCommentsViewMode('normal')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      commentsViewMode === 'normal'
+                        ? 'bg-white text-[#0F0F0F] dark:bg-slate-900 dark:text-white shadow-2xs'
+                        : 'text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F]'
                     }`}
                   >
-                    {/* Comentario Principal */}
-                    <div className="flex items-start gap-3">
-                      {/* Checkbox */}
-                      <button
-                        type="button"
-                        onClick={(e) => handleToggleSelectComment(comment.id, e)}
-                        className="pt-0.5 shrink-0 text-left cursor-pointer"
-                        title={isSelected ? 'Deseleccionar' : 'Seleccionar'}
-                      >
-                        {isSelected ? (
-                          <CheckSquare className="h-4 w-4 text-[#2848F0] dark:text-rose-500" />
-                        ) : (
-                          <Square className="h-4 w-4 text-neutral-300 dark:text-slate-600" />
-                        )}
-                      </button>
+                    <MessageSquare className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+                    <span>
+                      Comentarios ({officialCommentTotal > 0 ? officialCommentTotal : comments.length})
+                    </span>
+                  </button>
 
-                      {/* Avatar */}
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-200 dark:bg-slate-800 text-[#5B5B66] dark:text-slate-300 font-bold text-xs uppercase overflow-hidden">
-                        {comment.authorProfileImageUrl ? (
-                          <img
-                            src={comment.authorProfileImageUrl}
-                            alt={comment.authorName}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          comment.authorName.slice(0, 1)
-                        )}
-                      </div>
+                  <button
+                    type="button"
+                    onClick={() => setCommentsViewMode('live')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      commentsViewMode === 'live'
+                        ? 'bg-[#CC0000] text-white shadow-xs'
+                        : 'text-[#606060] dark:text-slate-400 hover:text-[#CC0000]'
+                    }`}
+                  >
+                    <Radio className="h-3.5 w-3.5" />
+                    <span>Comentarios en Live</span>
+                  </button>
+                </div>
 
-                      {/* Contenido */}
-                      <div className="flex-1 space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-[#121111] dark:text-slate-100 truncate">
-                            {comment.authorName}
-                          </span>
-                          <span className="text-[10px] text-[#5B5B66] dark:text-slate-400 font-mono">
-                            {comment.publishedAt}
-                          </span>
+                {commentsViewMode === 'normal' && comments.length > 0 && (
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <span className="text-[#606060] dark:text-slate-400 font-medium">Ordenar por:</span>
+                    <select
+                      value={commentsSortBy}
+                      onChange={(e) => setCommentsSortBy(e.target.value as 'top' | 'newest' | 'oldest')}
+                      className="rounded-lg border border-black/10 bg-white dark:border-slate-700 dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 focus:outline-none cursor-pointer"
+                    >
+                      <option value="top">Principales (Destacados)</option>
+                      <option value="newest">Más recientes</option>
+                      <option value="oldest">Más antiguos</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {commentsViewMode === 'normal' && (
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={handleToggleSelectAll}
+                    className="flex items-center gap-1.5 text-xs font-medium text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  >
+                    {isAllSelected ? (
+                      <CheckSquare className="h-4 w-4 text-[#CC0000] dark:text-rose-500" />
+                    ) : (
+                      <Square className="h-4 w-4 text-neutral-400" />
+                    )}
+                    <span>
+                      {isAllSelected
+                        ? 'Deseleccionar todos'
+                        : `Seleccionar todos (${selectedCommentIds.size})`}
+                    </span>
+                  </button>
+
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsDownloadMenuOpen(!isDownloadMenuOpen)}
+                      disabled={selectedCommentIds.size === 0}
+                      className="flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-3.5 py-1.5 text-xs font-bold transition-all disabled:opacity-40 cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Descargar ({selectedCommentIds.size})</span>
+                      <ChevronDown className="h-3 w-3 ml-0.5" />
+                    </button>
+
+                    {isDownloadMenuOpen && (
+                      <div className="absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-slate-900 border border-black/10 dark:border-slate-800 shadow-xl p-2 z-20 space-y-1">
+                        <div className="px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#606060] dark:text-slate-400 uppercase">
+                          Selecciona Formato
                         </div>
 
-                        <p className="text-xs text-[#5B5B66] dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
-                          {comment.text}
-                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleDownload('txt')}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+                        >
+                          <FileText className="h-4 w-4 text-sky-600 shrink-0" />
+                          <div>
+                            <span className="block leading-tight">Documento TXT</span>
+                            <span className="text-[10px] text-[#606060] dark:text-slate-400 font-normal">
+                              Incluye hilos y respuestas
+                            </span>
+                          </div>
+                        </button>
 
-                        <div className="flex items-center gap-4 text-[11px] text-[#5B5B66] dark:text-slate-400 pt-1">
-                          <span className="flex items-center gap-1 font-mono text-[10px]">
-                            <ThumbsUp className="h-3 w-3 text-neutral-400" />
-                            <span>{comment.likeCount}</span>
-                          </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDownload('csv')}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+                        >
+                          <FileSpreadsheet className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <div>
+                            <span className="block leading-tight">Archivo CSV (Excel)</span>
+                            <span className="text-[10px] text-[#606060] dark:text-slate-400 font-normal">
+                              Filas de comentarios y respuestas
+                            </span>
+                          </div>
+                        </button>
 
-                          {/* BOTÓN PARA EXPANDIR RESPUESTAS */}
-                          {replyCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownload('json')}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+                        >
+                          <FileCode className="h-4 w-4 text-[#CC0000] shrink-0" />
+                          <div>
+                            <span className="block leading-tight">Datos JSON Estructurados</span>
+                            <span className="text-[10px] text-[#606060] dark:text-slate-400 font-normal">
+                              Objetos anidados con replies
+                            </span>
+                          </div>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {commentsViewMode === 'live' ? (
+              <LiveChatDownloader
+                metadata={fullMetadata || fallbackMetadata}
+                autoLoad={true}
+              />
+            ) : (
+              <>
+                {downloadSuccessMessage && (
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0" />
+                    <span>{downloadSuccessMessage}</span>
+                  </div>
+                )}
+
+                {isLoadingComments && (
+                  <div className="flex flex-col items-center justify-center py-10 text-center space-y-2">
+                    <Loader2 className="h-6 w-6 animate-spin text-[#CC0000] dark:text-rose-500" />
+                    <p className="text-xs text-[#606060] dark:text-slate-400">
+                      Obteniendo comentarios y respuestas...
+                    </p>
+                  </div>
+                )}
+
+                {!isLoadingComments && sortedComments.length > 0 && (
+                  <div className="space-y-4 divide-y divide-black/[0.06] dark:divide-slate-800/80">
+                    {sortedComments.map((comment) => {
+                      const isSelected = selectedCommentIds.has(comment.id);
+                      const hasReplies = comment.replies && comment.replies.length > 0;
+                      const replyCount = comment.replyCount || comment.replies?.length || 0;
+                      const isRepliesExpanded = expandedReplyThreads.has(comment.id);
+
+                      return (
+                        <div
+                          key={comment.id}
+                          className={`pt-4 first:pt-0 rounded-xl transition-all ${
+                            isSelected ? 'bg-[#F8F8F8] dark:bg-slate-800/30 p-2' : ''
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
                             <button
                               type="button"
-                              onClick={(e) => handleToggleReplies(comment.id, e)}
-                              className="flex items-center gap-1 text-xs font-bold text-[#2848F0] dark:text-rose-400 hover:underline cursor-pointer"
+                              onClick={(e) => handleToggleSelectComment(comment.id, e)}
+                              className="pt-0.5 shrink-0 text-left cursor-pointer"
+                              title={isSelected ? 'Deseleccionar' : 'Seleccionar'}
                             >
-                              <CornerDownRight className="h-3 w-3" />
-                              <span>
-                                {isRepliesExpanded
-                                  ? 'Ocultar respuestas'
-                                  : `Ver ${replyCount} ${replyCount === 1 ? 'respuesta' : 'respuestas'}`}
-                              </span>
-                              {isRepliesExpanded ? (
-                                <ChevronUp className="h-3 w-3" />
+                              {isSelected ? (
+                                <CheckSquare className="h-4 w-4 text-[#CC0000] dark:text-rose-500" />
                               ) : (
-                                <ChevronDown className="h-3 w-3" />
+                                <Square className="h-4 w-4 text-neutral-300 dark:text-slate-600" />
                               )}
                             </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
 
-                    {/* SECCIÓN DE RESPUESTAS ANIDADAS (SI ESTÁ EXPANDIDO) */}
-                    {isRepliesExpanded && hasReplies && (
-                      <div className="mt-3 ml-8 sm:ml-11 pl-3 border-l-2 border-neutral-200 dark:border-slate-700 space-y-3 pt-1">
-                        {comment.replies!.map((reply) => (
-                          <div key={reply.id} className="flex items-start gap-2.5 pt-1.5">
-                            {/* Avatar de la respuesta */}
-                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-200 dark:bg-slate-800 text-[#5B5B66] dark:text-slate-300 font-bold text-[10px] uppercase overflow-hidden">
-                              {reply.authorProfileImageUrl ? (
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F2F2F2] dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-300 font-bold text-xs uppercase overflow-hidden">
+                              {comment.authorProfileImageUrl ? (
                                 <img
-                                  src={reply.authorProfileImageUrl}
-                                  alt={reply.authorName}
+                                  src={comment.authorProfileImageUrl}
+                                  alt={comment.authorName}
                                   referrerPolicy="no-referrer"
                                   className="h-full w-full object-cover"
                                 />
                               ) : (
-                                reply.authorName.slice(0, 1)
+                                comment.authorName.slice(0, 1)
                               )}
                             </div>
 
-                            {/* Contenido de la respuesta */}
-                            <div className="flex-1 space-y-0.5 min-w-0">
+                            <div className="flex-1 space-y-1 min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="text-[11px] font-bold text-[#121111] dark:text-slate-200 truncate">
-                                  {reply.authorName}
+                                <span className="text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 truncate">
+                                  {comment.authorName}
                                 </span>
-                                <span className="text-[9px] text-[#5B5B66] dark:text-slate-400 font-mono">
-                                  {reply.publishedAt}
+                                <span className="text-[11px] text-[#606060] dark:text-slate-400">
+                                  {comment.publishedAt}
                                 </span>
                               </div>
 
-                              <p className="text-[11px] text-[#5B5B66] dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
-                                {reply.text}
+                              <p className="text-[13px] text-[#0F0F0F] dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                                {comment.text}
                               </p>
 
-                              <div className="flex items-center gap-1.5 text-[10px] text-[#5B5B66] dark:text-slate-400 pt-0.5">
-                                <ThumbsUp className="h-2.5 w-2.5 text-neutral-400" />
-                                <span className="font-mono text-[9px]">{reply.likeCount}</span>
+                              <div className="flex items-center gap-4 text-[11px] text-[#606060] dark:text-slate-400 pt-1">
+                                <span className="flex items-center gap-1 font-mono text-[10px]">
+                                  <ThumbsUp className="h-3 w-3 text-[#606060]" />
+                                  <span>{comment.likeCount}</span>
+                                </span>
+
+                                {replyCount > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleToggleReplies(comment.id, e)}
+                                    className="flex items-center gap-1 text-xs font-bold text-[#CC0000] dark:text-rose-400 hover:underline cursor-pointer"
+                                  >
+                                    <CornerDownRight className="h-3 w-3" />
+                                    <span>
+                                      {isRepliesExpanded
+                                        ? 'Ocultar respuestas'
+                                        : `Ver ${replyCount} ${replyCount === 1 ? 'respuesta' : 'respuestas'}`}
+                                    </span>
+                                    {isRepliesExpanded ? (
+                                      <ChevronUp className="h-3 w-3" />
+                                    ) : (
+                                      <ChevronDown className="h-3 w-3" />
+                                    )}
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </div>
-                        ))}
-                      </div>
+
+                          {isRepliesExpanded && hasReplies && (
+                            <div className="mt-3 ml-8 sm:ml-11 pl-3 border-l-2 border-black/10 dark:border-slate-700 space-y-3 pt-1">
+                              {comment.replies!.map((reply) => (
+                                <div key={reply.id} className="flex items-start gap-2.5 pt-1.5">
+                                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F2F2F2] dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-300 font-bold text-[10px] uppercase overflow-hidden">
+                                    {reply.authorProfileImageUrl ? (
+                                      <img
+                                        src={reply.authorProfileImageUrl}
+                                        alt={reply.authorName}
+                                        referrerPolicy="no-referrer"
+                                        className="h-full w-full object-cover"
+                                      />
+                                    ) : (
+                                      reply.authorName.slice(0, 1)
+                                    )}
+                                  </div>
+
+                                  <div className="flex-1 space-y-0.5 min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 truncate">
+                                        {reply.authorName}
+                                      </span>
+                                      <span className="text-[10px] text-[#606060] dark:text-slate-400">
+                                        {reply.publishedAt}
+                                      </span>
+                                    </div>
+
+                                    <p className="text-xs text-[#0F0F0F] dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                                      {reply.text}
+                                    </p>
+
+                                    <div className="flex items-center gap-1.5 text-[10px] text-[#606060] dark:text-slate-400 pt-0.5">
+                                      <ThumbsUp className="h-2.5 w-2.5 text-[#606060]" />
+                                      <span className="font-mono text-[9px]">{reply.likeCount}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {!isLoadingComments && comments.length === 0 && (
+                  <div className="py-8 text-center space-y-2.5">
+                    {commentsError ? (
+                      <>
+                        <p className="text-xs text-[#CC0000] dark:text-rose-400 font-medium">
+                          {commentsError}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setCommentsReloadTick((t) => t + 1)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-700 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer"
+                        >
+                          Reintentar carga de comentarios
+                        </button>
+                      </>
+                    ) : (
+                      <p className="text-xs text-[#606060] dark:text-slate-400">
+                        {commentsDisabled
+                          ? 'Los comentarios están deshabilitados por el creador en este video.'
+                          : 'Este video aún no tiene comentarios.'}
+                      </p>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                )}
+              </>
+            )}
+          </div>
 
-          {!isLoadingComments && comments.length === 0 && (
-            <div className="py-8 text-center space-y-2.5">
-              {commentsError ? (
-                <>
-                  <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
-                    {commentsError}
-                  </p>
+          {/* 7. LISTA DE REPRODUCCIÓN ACTIVA (Si se abrió desde una playlist) */}
+          {activePlaylist && activePlaylist.items.length > 0 && (
+            <div className="rounded-2xl border border-black/[0.08] bg-white p-4 sm:p-5 space-y-4 dark:border-slate-800 dark:bg-slate-900/60">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-black/[0.06] dark:border-slate-800">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm shrink-0"
+                    style={{ backgroundColor: activePlaylist.color || '#CC0000' }}
+                  >
+                    <ListMusic className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm sm:text-base font-bold text-[#0F0F0F] dark:text-white font-heading truncate">
+                        {activePlaylist.name}
+                      </h3>
+                      {isReorderingPlaylist && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-rose-400 shrink-0" />
+                      )}
+                    </div>
+                    <p className="text-xs font-mono text-[#606060] dark:text-slate-400">
+                      {effectivePlaylistIndex >= 0
+                        ? `Reproduciendo ${effectivePlaylistIndex + 1} de ${activePlaylist.items.length}`
+                        : `${activePlaylist.items.length} videos en esta lista`}{' '}
+                      · Arrastra o usa ↑ ↓ para reordenar
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setCommentsReloadTick((t) => t + 1)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer"
+                    onClick={handlePlaylistPrev}
+                    disabled={activePlaylist.items.length <= 1}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
                   >
-                    Reintentar carga de comentarios
+                    <SkipBack className="h-3.5 w-3.5" />
+                    <span>Anterior</span>
                   </button>
-                </>
-              ) : (
-                <p className="text-xs text-[#5B5B66] dark:text-slate-400">
-                  {commentsDisabled
-                    ? 'Los comentarios están deshabilitados por el creador en este video.'
-                    : 'Este video aún no tiene comentarios.'}
-                </p>
+
+                  <button
+                    type="button"
+                    onClick={handlePlaylistNext}
+                    disabled={activePlaylist.items.length <= 1}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] disabled:opacity-40 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <span>Siguiente</span>
+                    <SkipForward className="h-3.5 w-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaylistShuffle((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                      isPlaylistShuffle
+                        ? 'bg-[#CC0000] text-white dark:bg-rose-600'
+                        : 'bg-[#F2F2F2] text-[#606060] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    <Shuffle className="h-3.5 w-3.5" />
+                    <span>Aleatorio</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaylistAutoplay((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition-all cursor-pointer ${
+                      isPlaylistAutoplay
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                        : 'bg-[#F2F2F2] text-[#606060] border-transparent hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-400'
+                    }`}
+                  >
+                    <Repeat className="h-3.5 w-3.5" />
+                    <span>Continuo: {isPlaylistAutoplay ? 'ON' : 'OFF'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                {activePlaylist.items.map((item, idx) => {
+                  const isCurrent = idx === effectivePlaylistIndex;
+                  const isDragging = draggedPlaylistIdx === idx;
+                  const isDropTarget =
+                    dragOverPlaylistIdx === idx &&
+                    draggedPlaylistIdx !== null &&
+                    draggedPlaylistIdx !== idx;
+
+                  return (
+                    <div
+                      key={`${item.id}-${idx}`}
+                      draggable
+                      onDragStart={(e) => {
+                        setDraggedPlaylistIdx(idx);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', String(idx));
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverPlaylistIdx !== idx) {
+                          setDragOverPlaylistIdx(idx);
+                        }
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverPlaylistIdx === idx) {
+                          setDragOverPlaylistIdx(null);
+                        }
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const from =
+                          draggedPlaylistIdx ?? Number(e.dataTransfer.getData('text/plain'));
+                        setDraggedPlaylistIdx(null);
+                        setDragOverPlaylistIdx(null);
+                        if (!Number.isNaN(from)) {
+                          void handleReorderPlaylistItems(from, idx);
+                        }
+                      }}
+                      onDragEnd={() => {
+                        setDraggedPlaylistIdx(null);
+                        setDragOverPlaylistIdx(null);
+                      }}
+                      onClick={() => handleSelectPlaylistIndex(idx)}
+                      className={`group flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                        isDragging
+                          ? 'opacity-50 border-dashed border-[#CC0000] dark:border-rose-500'
+                          : isDropTarget
+                          ? 'border-[#CC0000] ring-2 ring-[#CC0000]/25 bg-red-50/50 dark:border-rose-500 dark:ring-rose-500/25 dark:bg-rose-950/20'
+                          : isCurrent
+                          ? 'border-[#CC0000]/50 bg-red-50/70 dark:border-rose-500 dark:bg-rose-950/25'
+                          : 'border-black/[0.08] bg-[#F8F8F8] hover:bg-[#F2F2F2] dark:border-slate-800 dark:bg-slate-900/40 dark:hover:bg-slate-800/50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span
+                          onClick={(e) => e.stopPropagation()}
+                          title="Arrastrar para reordenar"
+                          className="text-neutral-400 hover:text-[#0F0F0F] dark:text-slate-500 dark:hover:text-slate-200 cursor-grab active:cursor-grabbing shrink-0"
+                        >
+                          <GripVertical className="h-4 w-4" />
+                        </span>
+
+                        <div className="w-6 text-center font-mono text-xs font-bold shrink-0">
+                          {isCurrent ? (
+                            <Play className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400 fill-current mx-auto" />
+                          ) : (
+                            <span className="text-[#606060] dark:text-slate-400">{idx + 1}</span>
+                          )}
+                        </div>
+
+                        <div className="relative h-12 w-20 rounded-lg overflow-hidden bg-neutral-900 shrink-0">
+                          <img
+                            src={
+                              item.thumbnailUrl ||
+                              `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`
+                            }
+                            alt={item.title}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                          />
+                          {item.durationText && item.durationText !== '0:00' && (
+                            <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[9px] font-mono text-white">
+                              {item.durationText}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <h4
+                            className={`text-xs font-bold truncate ${
+                              isCurrent
+                                ? 'text-[#CC0000] dark:text-rose-400'
+                                : 'text-[#0F0F0F] dark:text-slate-200 group-hover:text-[#CC0000] dark:group-hover:text-rose-400'
+                            }`}
+                          >
+                            {item.title}
+                          </h4>
+                          <p className="text-[11px] text-[#606060] dark:text-slate-400 truncate">
+                            {item.channelTitle}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div
+                        className="flex items-center gap-1 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleReorderPlaylistItems(idx, idx - 1);
+                          }}
+                          title="Subir en la lista"
+                          aria-label="Subir en la lista"
+                          className="p-1.5 rounded-lg border border-black/10 bg-white hover:bg-[#F2F2F2] text-[#606060] hover:text-[#0F0F0F] disabled:opacity-30 disabled:pointer-events-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={idx === activePlaylist.items.length - 1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleReorderPlaylistItems(idx, idx + 1);
+                          }}
+                          title="Bajar en la lista"
+                          aria-label="Bajar en la lista"
+                          className="p-1.5 rounded-lg border border-black/10 bg-white hover:bg-[#F2F2F2] text-[#606060] hover:text-[#0F0F0F] disabled:opacity-30 disabled:pointer-events-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* COLUMNA DERECHA: LISTA DE VIDEOS RELACIONADOS (Siempre visible, estética Imagen 3) */}
+        <aside className="w-full lg:w-[360px] xl:w-[402px] shrink-0 space-y-3">
+          {/* Chips de filtro de videos relacionados */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button
+              type="button"
+              onClick={() => setRelatedFilter('all')}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                relatedFilter === 'all'
+                  ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
+                  : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              onClick={() => setRelatedFilter('channel')}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer truncate max-w-[200px] ${
+                relatedFilter === 'channel'
+                  ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
+                  : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              De {activeChannelName}
+            </button>
+          </div>
+
+          {isLoadingRelated ? (
+            <div className="space-y-3">
+              {[0, 1, 2, 3, 4, 5].map((idx) => (
+                <div key={idx} className="flex gap-2.5 animate-pulse">
+                  <div className="w-40 aspect-video rounded-lg bg-[#F2F2F2] dark:bg-slate-800 shrink-0" />
+                  <div className="flex-1 space-y-2 py-1">
+                    <div className="h-3.5 bg-[#F2F2F2] dark:bg-slate-800 rounded w-11/12" />
+                    <div className="h-3.5 bg-[#F2F2F2] dark:bg-slate-800 rounded w-3/4" />
+                    <div className="h-3 bg-[#F2F2F2] dark:bg-slate-800 rounded w-1/2" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredRelatedVideos.length === 0 ? (
+            <div className="rounded-xl bg-[#F8F8F8] dark:bg-slate-800/40 p-6 text-center text-xs text-[#606060] dark:text-slate-400">
+              {relatedFilter === 'channel'
+                ? 'No se encontraron más videos de este canal en las sugerencias.'
+                : 'No hay videos relacionados disponibles para este video.'}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredRelatedVideos.map((rel) => (
+                <button
+                  key={rel.id}
+                  type="button"
+                  onClick={() => setCurrentVideo(rel)}
+                  className="w-full flex items-start gap-2.5 rounded-xl p-1 hover:bg-[#F2F2F2]/70 dark:hover:bg-slate-800/50 text-left transition-colors cursor-pointer group"
+                >
+                  <div className="relative w-40 aspect-video rounded-lg overflow-hidden bg-neutral-900 shrink-0">
+                    <img
+                      src={
+                        rel.thumbnailUrl ||
+                        `https://i.ytimg.com/vi/${rel.id}/hqdefault.jpg`
+                      }
+                      alt={rel.title}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    />
+                    {rel.durationText && rel.durationText !== '0:00' && (
+                      <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[11px] font-medium text-white tabular-nums leading-none">
+                        {rel.durationText}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-0.5 pt-0.5">
+                    <h4 className="text-[14px] font-medium text-[#0F0F0F] dark:text-slate-100 group-hover:text-[#CC0000] dark:group-hover:text-rose-400 leading-[19px] line-clamp-2 transition-colors">
+                      {rel.title}
+                    </h4>
+                    <p className="text-[12px] text-[#606060] dark:text-slate-400 truncate pt-0.5">
+                      {rel.channelTitle}
+                    </p>
+                    {(rel.viewCountText || rel.publishedAt) && (
+                      <p className="text-[12px] text-[#606060] dark:text-slate-500 truncate tabular-nums">
+                        {[rel.viewCountText, rel.publishedAt].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              ))}
+
+              {hasMoreRelated && relatedFilter === 'all' && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={handleLoadMoreRelated}
+                    disabled={isLoadingMoreRelated}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white hover:bg-[#F2F2F2] dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    {isLoadingMoreRelated ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-rose-400" />
+                        <span>Cargando más videos...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Mostrar más videos relacionados</span>
+                        <ChevronDown className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
               )}
             </div>
           )}
-            </>
-          )}
-        </div>
+        </aside>
       </div>
 
       {/* Modal para Añadir a Lista de Reproducción */}
@@ -1900,41 +2646,41 @@ export function YouTubeWatchViewer({
       {/* Modal Seguro de Confirmación Previo al Análisis */}
       {isConfirmModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="w-full max-w-lg rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950">
+          <div className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-[#2848F0] dark:bg-blue-950/70 dark:text-blue-300">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-[#CC0000] dark:bg-rose-950/70 dark:text-rose-300">
                 <Sparkles className="h-5 w-5" />
               </div>
               <div className="space-y-1.5 flex-1">
-                <h4 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+                <h4 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                   ¿Confirmar análisis de comentarios con IA?
                 </h4>
-                <p className="text-xs text-[#5B5B66] dark:text-slate-300 leading-relaxed">
+                <p className="text-xs text-[#606060] dark:text-slate-300 leading-relaxed">
                   Estás a punto de enviar comentarios a Gemini con el modelo{' '}
-                  <strong className="text-[#121111] dark:text-white font-semibold">
+                  <strong className="text-[#0F0F0F] dark:text-white font-semibold">
                     {AVAILABLE_GEMINI_MODELS.find((m) => m.id === selectedGeminiModel)?.name || selectedGeminiModel}
                   </strong>.
                 </p>
 
-                <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/60 p-3 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between text-[#5B5B66] dark:text-slate-400">
+                <div className="rounded-xl border border-black/10 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/60 p-3 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between text-[#606060] dark:text-slate-400">
                     <span>Prompt y Versión:</span>
-                    <strong className="text-[#121111] dark:text-white font-mono text-xs">
+                    <strong className="text-[#0F0F0F] dark:text-white font-mono text-xs">
                       {pauPrompts.find((p) => p.id === selectedPromptId)?.title || 'Detector PAU'}{' '}
-                      <span className="text-[#2848F0] dark:text-blue-400 font-bold">
+                      <span className="text-[#CC0000] dark:text-rose-400 font-bold">
                         ({pauPrompts.find((p) => p.id === selectedPromptId)?.version || 'v2.0'})
                       </span>
                     </strong>
                   </div>
-                  <div className="flex items-center justify-between text-[#5B5B66] dark:text-slate-400">
+                  <div className="flex items-center justify-between text-[#606060] dark:text-slate-400">
                     <span>Cantidad seleccionada:</span>
-                    <strong className="text-[#121111] dark:text-white font-mono">
+                    <strong className="text-[#0F0F0F] dark:text-white font-mono">
                       {pauLimit === 'all' ? 'Todos los comentarios disponibles' : `Primeros ${pauLimit} comentarios`}
                     </strong>
                   </div>
-                  <div className="flex items-center justify-between text-[#5B5B66] dark:text-slate-400">
+                  <div className="flex items-center justify-between text-[#606060] dark:text-slate-400">
                     <span>Filtros aplicados:</span>
-                    <span className="text-[#121111] dark:text-slate-300">Limpieza de spam, links y duplicados</span>
+                    <span className="text-[#0F0F0F] dark:text-slate-300">Limpieza de spam, links y duplicados</span>
                   </div>
                 </div>
 
@@ -1953,14 +2699,14 @@ export function YouTubeWatchViewer({
               <button
                 type="button"
                 onClick={() => setIsConfirmModalOpen(false)}
-                className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#5B5B66] hover:bg-neutral-100 hover:text-[#121111] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="rounded-xl border border-black/10 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleRunPauAnalysis}
-                className="rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] text-white px-5 py-2 text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+                className="rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-5 py-2 text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Confirmar y Analizar</span>
@@ -1973,16 +2719,16 @@ export function YouTubeWatchViewer({
       {/* Pop-up Post-Análisis: Ver ahora o Ver después */}
       {showPostAnalysisModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950 text-center">
+          <div className="w-full max-w-md rounded-2xl border border-black/10 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-400 shadow-xs">
               <CheckCircle2 className="h-6 w-6" />
             </div>
 
             <div className="space-y-1.5">
-              <h4 className="text-base font-bold text-[#121111] dark:text-white font-heading">
+              <h4 className="text-base font-bold text-[#0F0F0F] dark:text-white font-heading">
                 ¡Análisis de comentarios realizado con éxito!
               </h4>
-              <p className="text-xs text-[#5B5B66] dark:text-slate-300 leading-relaxed max-w-sm mx-auto">
+              <p className="text-xs text-[#606060] dark:text-slate-300 leading-relaxed max-w-sm mx-auto">
                 El Detector PAU ha estructurado el avatar del cliente ideal, los dolores reales y las oportunidades comerciales para este video. El resultado ya quedó guardado en tu base de datos local.
               </p>
             </div>
@@ -1994,7 +2740,7 @@ export function YouTubeWatchViewer({
                   setShowPostAnalysisModal(false);
                   showPauToast('Análisis guardado en Salidas prompt para consultar cuando desees');
                 }}
-                className="w-full sm:w-auto rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#5B5B66] hover:bg-neutral-50 hover:text-[#121111] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="w-full sm:w-auto rounded-xl border border-black/10 bg-white px-4 py-2.5 text-xs font-semibold text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Ver después
               </button>
@@ -2004,7 +2750,7 @@ export function YouTubeWatchViewer({
                   setShowPostAnalysisModal(false);
                   setIsViewingPauResults(true);
                 }}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] text-white px-5 py-2.5 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-5 py-2.5 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer"
               >
                 <Eye className="h-3.5 w-3.5" />
                 <span>Ver ahora</span>

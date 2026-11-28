@@ -541,10 +541,10 @@ export function Phase3CreatorView({
       {/* Cabecera */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-slate-800 pb-4">
         <div>
-          <h2 className="text-lg font-bold text-[#121111] dark:text-white font-heading">
+          <h2 className="text-lg font-bold text-[#0F0F0F] dark:text-white font-heading">
             3. Crear guion — Script Replicator &amp; Polisher (Prompts 3 y 3.1)
           </h2>
-          <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+          <p className="text-xs text-[#606060] dark:text-slate-400">
             Aplica una Estructura A aprobada sobre un Contenido B nuevo (Prompt 3), pule la voz hablada (Prompt 3.1) y personaliza las marcas <code className="font-mono">(CAMBIAR)</code> en su lugar.
           </p>
         </div>
@@ -554,7 +554,7 @@ export function Phase3CreatorView({
             <button
               type="button"
               onClick={handleNewScript}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
             >
               <FilePlus2 className="h-3.5 w-3.5" />
               <span>Nuevo guion</span>
@@ -563,9 +563,9 @@ export function Phase3CreatorView({
           <button
             type="button"
             onClick={() => setShowHistoryDrawer((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <History className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
+            <History className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
             <span>Guiones creados ({savedDocs.length})</span>
           </button>
         </div>
@@ -575,20 +575,20 @@ export function Phase3CreatorView({
       {showHistoryDrawer && (
         <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
               Guiones creados guardados en Supabase
             </h3>
             <button
               type="button"
               onClick={() => setShowHistoryDrawer(false)}
-              className="text-xs font-semibold text-[#5B5B66] hover:text-[#121111] dark:hover:text-white cursor-pointer"
+              className="text-xs font-semibold text-[#606060] hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
             >
               Cerrar
             </button>
           </div>
 
           {savedDocs.length === 0 ? (
-            <p className="text-xs text-[#5B5B66] dark:text-slate-400 py-2">
+            <p className="text-xs text-[#606060] dark:text-slate-400 py-2">
               Aún no hay guiones guardados en Fase 3.
             </p>
           ) : (
@@ -606,12 +606,12 @@ export function Phase3CreatorView({
                     <button
                       type="button"
                       onClick={() => handleLoadSavedDoc(doc)}
-                      className="text-left min-w-0 flex-1 hover:text-[#2848F0] dark:hover:text-rose-400 cursor-pointer"
+                      className="text-left min-w-0 flex-1 hover:text-[#CC0000] dark:hover:text-rose-400 cursor-pointer"
                     >
-                      <p className="font-bold text-[#121111] dark:text-white truncate">
+                      <p className="font-bold text-[#0F0F0F] dark:text-white truncate">
                         {doc.title}
                       </p>
-                      <p className="text-[11px] font-mono tabular-nums text-[#5B5B66] dark:text-slate-400">
+                      <p className="text-[11px] font-mono tabular-nums text-[#606060] dark:text-slate-400">
                         {doc.secondaryOutput ? '3 + 3.1' : 'Solo 3'} ·{' '}
                         {counts.totalCount === 0
                           ? 'Sin marcas pendientes'
@@ -645,7 +645,7 @@ export function Phase3CreatorView({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(doc.id)}
-                        className="p-1.5 rounded-lg text-[#5B5B66] hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:bg-rose-950/30 cursor-pointer"
+                        className="p-1.5 rounded-lg text-[#606060] hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:bg-rose-950/30 cursor-pointer"
                         title="Eliminar guion"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -690,7 +690,7 @@ export function Phase3CreatorView({
         <button
           type="button"
           onClick={() => setShowInputPanel((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
         >
           {showInputPanel ? (
             <ChevronUp className="h-3.5 w-3.5" />
@@ -712,8 +712,8 @@ export function Phase3CreatorView({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-[#2848F0] dark:text-rose-400" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#121111] dark:text-white">
+                <Layers className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F0F0F] dark:text-white">
                   1. Estructura A (Guía persuasiva)
                 </h3>
               </div>
@@ -724,8 +724,8 @@ export function Phase3CreatorView({
                   onClick={() => setStructureSourceMode('library')}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
                     structureSourceMode === 'library'
-                      ? 'bg-white dark:bg-slate-800 text-[#121111] dark:text-white shadow-2xs'
-                      : 'text-[#5B5B66] dark:text-slate-400'
+                      ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-2xs'
+                      : 'text-[#606060] dark:text-slate-400'
                   }`}
                 >
                   <BookMarked className="h-3.5 w-3.5" />
@@ -736,8 +736,8 @@ export function Phase3CreatorView({
                   onClick={() => setStructureSourceMode('upload')}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
                     structureSourceMode === 'upload'
-                      ? 'bg-white dark:bg-slate-800 text-[#121111] dark:text-white shadow-2xs'
-                      : 'text-[#5B5B66] dark:text-slate-400'
+                      ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-2xs'
+                      : 'text-[#606060] dark:text-slate-400'
                   }`}
                 >
                   <UploadCloud className="h-3.5 w-3.5" />
@@ -749,21 +749,21 @@ export function Phase3CreatorView({
             {structureSourceMode === 'library' ? (
               availableLibraryStructures.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-neutral-200 dark:border-slate-700 bg-neutral-50/60 dark:bg-slate-950/40 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <span className="text-[#5B5B66] dark:text-slate-400">
+                  <span className="text-[#606060] dark:text-slate-400">
                     No tienes estructuras guardadas en la Biblioteca todavía. Crea una en Fase 1 o sube un archivo <code className="font-mono">.md</code>.
                   </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setStructureSourceMode('upload')}
-                      className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-slate-700 font-semibold text-[#121111] dark:text-white cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-slate-700 font-semibold text-[#0F0F0F] dark:text-white cursor-pointer"
                     >
                       Subir archivo .md
                     </button>
                     <button
                       type="button"
                       onClick={onOpenLibrary}
-                      className="px-3 py-1.5 rounded-lg bg-[#2848F0] dark:bg-rose-600 font-bold text-white cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#CC0000] dark:bg-rose-600 font-bold text-white cursor-pointer"
                     >
                       Ir a Biblioteca
                     </button>
@@ -776,7 +776,7 @@ export function Phase3CreatorView({
                       aria-label="Seleccionar Estructura A de la biblioteca"
                       value={selectedLibraryStructure?.id || ''}
                       onChange={(e) => onSelectStructureId(e.target.value)}
-                      className="flex-1 min-w-[240px] rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-semibold text-[#121111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+                      className="flex-1 min-w-[240px] rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
                     >
                       {availableLibraryStructures.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -790,7 +790,7 @@ export function Phase3CreatorView({
                       <button
                         type="button"
                         onClick={() => setShowStructurePreview((v) => !v)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#5B5B66] dark:text-slate-300 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#606060] dark:text-slate-300 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
                       >
                         <FileText className="h-3.5 w-3.5" />
                         <span>{showStructurePreview ? 'Ocultar ficha' : 'Ver ficha A'}</span>
@@ -829,12 +829,12 @@ export function Phase3CreatorView({
                     type="button"
                     onClick={() => structureFileRef.current?.click()}
                     disabled={isExtractingStructure}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#121111] dark:text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-white cursor-pointer"
                   >
                     {isExtractingStructure ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <UploadCloud className="h-3.5 w-3.5 text-[#2848F0] dark:text-rose-400" />
+                      <UploadCloud className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
                     )}
                     <span>Subir ficha (.md / .txt)</span>
                   </button>
@@ -843,7 +843,7 @@ export function Phase3CreatorView({
                     value={uploadedStructureTitle}
                     onChange={(e) => setUploadedStructureTitle(e.target.value)}
                     placeholder="Nombre opcional de esta estructura..."
-                    className="flex-1 min-w-[200px] rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+                    className="flex-1 min-w-[200px] rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
                   />
                 </div>
                 <textarea
@@ -851,7 +851,7 @@ export function Phase3CreatorView({
                   onChange={(e) => setUploadedStructureText(e.target.value)}
                   rows={5}
                   placeholder="Pega aquí la Ficha de Estructura (A-H) si prefieres no cargarla desde la biblioteca..."
-                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3 text-xs font-mono leading-relaxed text-[#121111] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
                 />
               </div>
             )}
@@ -859,7 +859,7 @@ export function Phase3CreatorView({
 
           {/* BLOQUE 2: CONTENIDO B */}
           <div className="space-y-3 pt-4 border-t border-neutral-100 dark:border-slate-800">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#121111] dark:text-white">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F0F0F] dark:text-white">
               2. Contenido B (Material fuente del nuevo guion)
             </h3>
 
@@ -880,7 +880,7 @@ export function Phase3CreatorView({
                 onClick={() => contentBFileRef.current?.click()}
                 className={`rounded-xl border border-dashed p-4 flex items-center gap-3 cursor-pointer transition-colors ${
                   isDraggingB
-                    ? 'border-[#2848F0] bg-[#EEF1F8]/60 dark:border-rose-500 dark:bg-rose-950/20'
+                    ? 'border-[#CC0000] bg-[#FFF1F1]/60 dark:border-rose-500 dark:bg-rose-950/20'
                     : 'border-neutral-300 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800/40'
                 }`}
               >
@@ -897,16 +897,16 @@ export function Phase3CreatorView({
                 />
                 <div className="h-9 w-9 rounded-lg bg-neutral-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
                   {isExtractingB ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#2848F0] dark:text-rose-400" />
+                    <Loader2 className="h-4 w-4 animate-spin text-[#CC0000] dark:text-rose-400" />
                   ) : (
-                    <UploadCloud className="h-4 w-4 text-[#2848F0] dark:text-rose-400" />
+                    <UploadCloud className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-[#121111] dark:text-white">
+                  <p className="text-xs font-bold text-[#0F0F0F] dark:text-white">
                     Subir archivo del Contenido B
                   </p>
-                  <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                  <p className="text-[11px] text-[#606060] dark:text-slate-400">
                     Transcripción, clase o borrador (TXT, MD, SRT, PDF)
                   </p>
                 </div>
@@ -914,7 +914,7 @@ export function Phase3CreatorView({
 
               {/* URL YouTube */}
               <div className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/40 p-4 flex flex-col justify-center gap-2">
-                <label className="text-xs font-bold text-[#121111] dark:text-white flex items-center gap-1.5">
+                <label className="text-xs font-bold text-[#0F0F0F] dark:text-white flex items-center gap-1.5">
                   <Youtube className="h-3.5 w-3.5 text-rose-600" />
                   <span>O extraer transcripción de un video de YouTube</span>
                 </label>
@@ -924,7 +924,7 @@ export function Phase3CreatorView({
                     value={youtubeUrlInput}
                     onChange={(e) => setYoutubeUrlInput(e.target.value)}
                     placeholder="https://www.youtube.com/watch?v=..."
-                    className="flex-1 min-w-0 rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-[#121111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+                    className="flex-1 min-w-0 rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
                   />
                   <button
                     type="button"
@@ -946,7 +946,7 @@ export function Phase3CreatorView({
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="md:col-span-2 space-y-1">
-                <label className="block text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400">
+                <label className="block text-[11px] font-semibold text-[#606060] dark:text-slate-400">
                   Título o tema para el nuevo guion (opcional)
                 </label>
                 <input
@@ -954,11 +954,11 @@ export function Phase3CreatorView({
                   value={contentBTitle}
                   onChange={(e) => setContentBTitle(e.target.value)}
                   placeholder="Ej: Cómo automatizar tu flujo de clientes sin contratar equipo"
-                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
                 />
               </div>
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[#5B5B66] dark:text-slate-400">
+                <label className="block text-[11px] font-semibold text-[#606060] dark:text-slate-400">
                   Duración o extensión objetivo (opcional)
                 </label>
                 <input
@@ -966,17 +966,17 @@ export function Phase3CreatorView({
                   value={targetLength}
                   onChange={(e) => setTargetLength(e.target.value)}
                   placeholder="Ej: ~8 minutos o 1400 palabras"
-                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-bold text-[#121111] dark:text-slate-200">
+                <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200">
                   Texto del Contenido B (notas, transcripción o guion fuente)
                 </label>
-                <span className="text-[11px] font-mono tabular-nums text-[#5B5B66] dark:text-slate-400">
+                <span className="text-[11px] font-mono tabular-nums text-[#606060] dark:text-slate-400">
                   {wordCountB.toLocaleString()} palabras · {charCountB.toLocaleString()} caracteres
                 </span>
               </div>
@@ -985,20 +985,20 @@ export function Phase3CreatorView({
                 onChange={(e) => setContentBText(e.target.value)}
                 rows={8}
                 placeholder="Pega aquí las ideas, transcripción o material de Contenido B. Recuerda: lo que el autor de B cuente como experiencia suya quedará marcado automáticamente con (CAMBIAR)..."
-                className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs leading-relaxed text-[#121111] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+                className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
               />
             </div>
           </div>
 
           {/* BLOQUE 3: PARÁMETROS DE PROMPT 3 Y PROMPT 3.1 */}
           <div className="pt-4 border-t border-neutral-100 dark:border-slate-800 space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
               3. Oferta, instrucciones y parámetros de pulido (Prompts 3 y 3.1)
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+                <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
                   CTA u oferta propia (opcional)
                 </label>
                 <input
@@ -1006,12 +1006,12 @@ export function Phase3CreatorView({
                   value={ctaOrOffer}
                   onChange={(e) => setCtaOrOffer(e.target.value)}
                   placeholder="Si lo dejas vacío, incluirá una CTA genérica con marca (CAMBIAR)"
-                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+                <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
                   Instrucciones adicionales (opcional)
                 </label>
                 <input
@@ -1019,14 +1019,14 @@ export function Phase3CreatorView({
                   value={additionalInstructions}
                   onChange={(e) => setAdditionalInstructions(e.target.value)}
                   placeholder="Ej: Prioriza los 3 errores iniciales y mantén un tono directo"
-                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-1">
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+                <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
                   Pulir después (Prompt 3.1)
                 </label>
                 <div className="grid grid-cols-2 gap-1 rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-950 p-1 text-xs">
@@ -1035,8 +1035,8 @@ export function Phase3CreatorView({
                     onClick={() => setPolishAfter(true)}
                     className={`py-1.5 rounded-lg font-semibold cursor-pointer ${
                       polishAfter
-                        ? 'bg-white dark:bg-slate-800 text-[#2848F0] dark:text-rose-400 shadow-2xs'
-                        : 'text-[#5B5B66] dark:text-slate-400'
+                        ? 'bg-white dark:bg-slate-800 text-[#CC0000] dark:text-rose-400 shadow-2xs'
+                        : 'text-[#606060] dark:text-slate-400'
                     }`}
                   >
                     Sí (3 → 3.1)
@@ -1046,8 +1046,8 @@ export function Phase3CreatorView({
                     onClick={() => setPolishAfter(false)}
                     className={`py-1.5 rounded-lg font-semibold cursor-pointer ${
                       !polishAfter
-                        ? 'bg-white dark:bg-slate-800 text-[#121111] dark:text-white shadow-2xs'
-                        : 'text-[#5B5B66] dark:text-slate-400'
+                        ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-2xs'
+                        : 'text-[#606060] dark:text-slate-400'
                     }`}
                   >
                     No (Solo 3)
@@ -1058,13 +1058,13 @@ export function Phase3CreatorView({
               {polishAfter && (
                 <>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+                    <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
                       Intensidad (3.1)
                     </label>
                     <select
                       value={intensity}
                       onChange={(e) => setIntensity(e.target.value as 'suave' | 'intermedia')}
-                      className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+                      className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
                     >
                       <option value="suave">Suave (predeterminada)</option>
                       <option value="intermedia">Intermedia</option>
@@ -1072,7 +1072,7 @@ export function Phase3CreatorView({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+                    <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
                       Conservar párrafos y oraciones
                     </label>
                     <select
@@ -1080,7 +1080,7 @@ export function Phase3CreatorView({
                       onChange={(e) =>
                         setPreserveParagraphs(e.target.value as 'auto' | 'yes' | 'no')
                       }
-                      className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+                      className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
                     >
                       <option value="auto">Automático</option>
                       <option value="yes">Sí (conservar cantidad)</option>
@@ -1089,7 +1089,7 @@ export function Phase3CreatorView({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+                    <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
                       Idioma de destino (3.1)
                     </label>
                     <input
@@ -1097,7 +1097,7 @@ export function Phase3CreatorView({
                       value={targetLanguage}
                       onChange={(e) => setTargetLanguage(e.target.value)}
                       placeholder="Español latinoamericano"
-                      className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+                      className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
                     />
                   </div>
                 </>
@@ -1124,7 +1124,7 @@ export function Phase3CreatorView({
                 !effectiveStructureMarkdown.trim() ||
                 !contentBText.trim()
               }
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isRunning ? (
                 <>
@@ -1165,9 +1165,9 @@ export function Phase3CreatorView({
                   setResult(updated);
                   void persistResultToSupabase(updated);
                 }}
-                className="w-full bg-transparent text-base font-bold text-[#121111] dark:text-white font-heading focus:outline-none border-b border-transparent focus:border-[#2848F0] dark:focus:border-rose-500"
+                className="w-full bg-transparent text-base font-bold text-[#0F0F0F] dark:text-white font-heading focus:outline-none border-b border-transparent focus:border-[#CC0000] dark:focus:border-rose-500"
               />
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-[#5B5B66] dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-[#606060] dark:text-slate-400">
                 <span>Estructura A: {result.structureTitle}</span>
                 <span>·</span>
                 <span>
@@ -1199,7 +1199,7 @@ export function Phase3CreatorView({
                 type="button"
                 onClick={handleCopyPlainText}
                 title="Copiar como texto plano limpio listo para pegar en Word o Docs"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#121111] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {copiedDoc ? (
                   <>
@@ -1217,7 +1217,7 @@ export function Phase3CreatorView({
               <button
                 type="button"
                 onClick={handleDownloadMd}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Descargar .md</span>
@@ -1233,8 +1233,8 @@ export function Phase3CreatorView({
                 onClick={() => setActiveTab('editor')}
                 className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'editor'
-                    ? 'border-[#2848F0] text-[#2848F0] dark:border-rose-500 dark:text-rose-400'
-                    : 'border-transparent text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-slate-200'
+                    ? 'border-[#CC0000] text-[#CC0000] dark:border-rose-500 dark:text-rose-400'
+                    : 'border-transparent text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
                 }`}
               >
                 {result.polishApplied ? 'Guion final (Prompt 3.1)' : 'Guion generado (Prompt 3)'}
@@ -1246,8 +1246,8 @@ export function Phase3CreatorView({
                   onClick={() => setActiveTab('draft')}
                   className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     activeTab === 'draft'
-                      ? 'border-[#2848F0] text-[#2848F0] dark:border-rose-500 dark:text-rose-400'
-                      : 'border-transparent text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-slate-200'
+                      ? 'border-[#CC0000] text-[#CC0000] dark:border-rose-500 dark:text-rose-400'
+                      : 'border-transparent text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
                   }`}
                 >
                   Borrador base (Prompt 3)
@@ -1259,8 +1259,8 @@ export function Phase3CreatorView({
                 onClick={() => setActiveTab('map')}
                 className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'map'
-                    ? 'border-[#2848F0] text-[#2848F0] dark:border-rose-500 dark:text-rose-400'
-                    : 'border-transparent text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-slate-200'
+                    ? 'border-[#CC0000] text-[#CC0000] dark:border-rose-500 dark:text-rose-400'
+                    : 'border-transparent text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
                 }`}
               >
                 Mapa de adaptación A → B
@@ -1271,8 +1271,8 @@ export function Phase3CreatorView({
                 onClick={() => setActiveTab('notes')}
                 className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'notes'
-                    ? 'border-[#2848F0] text-[#2848F0] dark:border-rose-500 dark:text-rose-400'
-                    : 'border-transparent text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-slate-200'
+                    ? 'border-[#CC0000] text-[#CC0000] dark:border-rose-500 dark:text-rose-400'
+                    : 'border-transparent text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
                 }`}
               >
                 Nota de control y marcas
@@ -1285,7 +1285,7 @@ export function Phase3CreatorView({
                   type="button"
                   onClick={handlePolishNow}
                   disabled={isPolishingOnDemand}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#2848F0] dark:text-rose-400 hover:bg-[#EEF1F8] dark:hover:bg-rose-950/30 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#CC0000] dark:text-rose-400 hover:bg-[#FFF1F1] dark:hover:bg-rose-950/30 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {isPolishingOnDemand ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1323,7 +1323,7 @@ export function Phase3CreatorView({
 
             {activeTab === 'draft' && (
               <div className="space-y-3">
-                <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+                <p className="text-xs text-[#606060] dark:text-slate-400">
                   Versión original producida por el <strong>Prompt 3 (Script Replicator)</strong> en el idioma del Contenido B antes de pasar al Prompt 3.1.
                 </p>
                 <MarkdownRenderer content={result.draftScript} />
@@ -1332,7 +1332,7 @@ export function Phase3CreatorView({
 
             {activeTab === 'map' && (
               <div className="space-y-3">
-                <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+                <p className="text-xs text-[#606060] dark:text-slate-400">
                   Correspondencia entre las etapas persuasivas de la Estructura A y el material aportado en el Contenido B.
                 </p>
                 <MarkdownRenderer content={result.adaptationMap} />
@@ -1356,7 +1356,7 @@ export function Phase3CreatorView({
 
                 {result.polishApplied && result.polishedControlNote && (
                   <div className="space-y-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
                       Nota de control del Pulido (Prompt 3.1)
                     </h4>
                     <MarkdownRenderer content={result.polishedControlNote} />
@@ -1365,7 +1365,7 @@ export function Phase3CreatorView({
 
                 {result.draftControlNote && (
                   <div className="space-y-2 pt-3 border-t border-neutral-200 dark:border-slate-800">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
                       Nota de control estructural (Prompt 3 · Bloque C)
                     </h4>
                     <MarkdownRenderer content={result.draftControlNote} />

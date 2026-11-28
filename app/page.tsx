@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Sidebar, TabType } from '@/components/Sidebar';
 import { Navbar } from '@/components/Navbar';
+import { HomeFeedTab } from '@/components/HomeFeedTab';
 import { RepurposingStudioTab } from '@/components/RepurposingStudioTab';
 import { LibraryTab } from '@/components/LibraryTab';
 import { YouTubeSearchTab } from '@/components/YouTubeSearchTab';
@@ -26,6 +27,7 @@ import {
   VideoCommentsData,
   ChannelDetails,
   YouTubeSearchResultItem,
+  WatchPlaylistContext,
 } from '@/lib/types';
 import {
   useSupabaseSettingString,
@@ -38,7 +40,7 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState<TabType>('search');
+  const [activeTab, setActiveTab] = useState<TabType>('home');
   const [resetSearchSignal, setResetSearchSignal] = useState(0);
   const [pendingQuickSearch, setPendingQuickSearch] = useState<{
     query: string;
@@ -49,6 +51,8 @@ export default function HomePage() {
   const [transcript, setTranscript] = useState<VideoTranscript | null>(null);
   const [commentsData, setCommentsData] = useState<VideoCommentsData | null>(null);
   const [activeWatchVideo, setActiveWatchVideo] = useState<YouTubeSearchResultItem | null>(null);
+  const [activeWatchPlaylist, setActiveWatchPlaylist] = useState<WatchPlaylistContext | null>(null);
+  const [lastOpenedPlaylistId, setLastOpenedPlaylistId] = useState<string | null>(null);
 
   const [savedVideos, setSavedVideos] = useState<YouTubeVideoMetadata[]>([]);
   const [savedAiDrafts, setSavedAiDrafts] = useState<GeneratedContentItem[]>([]);
@@ -70,7 +74,7 @@ export default function HomePage() {
 
   // Preferencias persistentes en Supabase (app_settings) y localStorage (sin parpadeo inicial)
   const [apiKey, setApiKey] = useSupabaseSettingString('yt_api_key', '');
-  const [mobileTheme, setMobileTheme] = useSupabaseSettingString('yt_theme_mobile', 'dark');
+  const [mobileTheme, setMobileTheme] = useSupabaseSettingString('yt_theme_mobile', 'light');
   const [desktopTheme, setDesktopTheme] = useSupabaseSettingString('yt_theme_desktop', 'light');
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [autoAnalyze, setAutoAnalyze] = useSupabaseSettingBoolean('yt_auto_analyze', true);
@@ -103,7 +107,18 @@ export default function HomePage() {
 
   // Capturar errores globales de ejecución y promesas no controladas para Registro de errores
   useEffect(() => {
+    const isExtensionOrigin = (text?: string) =>
+      Boolean(
+        text &&
+          (text.includes('chrome-extension://') ||
+            text.includes('moz-extension://') ||
+            text.includes('safari-extension://'))
+      );
+
     const onWindowError = (event: ErrorEvent) => {
+      if (isExtensionOrigin(event.filename) || isExtensionOrigin(event.error?.stack)) {
+        return;
+      }
       void recordAppError({
         source: event.filename ? `JS · ${event.filename.split('/').pop()}` : 'Ejecución JS',
         errorCode: 'ERR-JS',
@@ -114,6 +129,10 @@ export default function HomePage() {
 
     const onUnhandledRejection = (event: PromiseRejectionEvent) => {
       const reason = event.reason;
+      const stack = reason instanceof Error ? reason.stack : undefined;
+      if (isExtensionOrigin(stack)) {
+        return;
+      }
       const msg =
         reason instanceof Error
           ? reason.message
@@ -124,7 +143,7 @@ export default function HomePage() {
         source: 'Promesa / Red',
         errorCode: 'ERR-PROMISE',
         message: msg,
-        details: reason instanceof Error ? reason.stack : undefined,
+        details: stack,
       });
     };
 
@@ -203,13 +222,21 @@ export default function HomePage() {
   };
 
   // Abrir reproductor detallado de video tipo YouTube Watch
-  const handleOpenWatchVideo = (video: YouTubeSearchResultItem) => {
+  const handleOpenWatchVideo = (
+    video: YouTubeSearchResultItem,
+    playlistContext?: WatchPlaylistContext
+  ) => {
     setActiveWatchVideo(video);
+    setActiveWatchPlaylist(playlistContext ?? null);
+    if (playlistContext?.playlist.id) {
+      setLastOpenedPlaylistId(playlistContext.playlist.id);
+    }
   };
 
   // Manejador de navegación de pestañas en la barra lateral
   const handleSelectTab = (tab: TabType) => {
     setActiveWatchVideo(null);
+    setActiveWatchPlaylist(null);
     setPendingQuickSearch(null);
     if (tab === 'search') {
       // Volver al Buscador de Videos (#1) cerrando cualquier vista de canal o reproductor abierto
@@ -278,6 +305,7 @@ export default function HomePage() {
     setIsChannelLoading(true);
     setChannelError(null);
     setActiveWatchVideo(null);
+    setActiveWatchPlaylist(null);
     setActiveTab('search');
 
     try {
@@ -394,162 +422,200 @@ export default function HomePage() {
     await refreshLibraryData();
   };
 
+  const handleNavbarSearch = (searchTerm: string) => {
+    setActiveWatchVideo(null);
+    setActiveWatchPlaylist(null);
+    setActiveChannel(null);
+    setChannelError(null);
+    setActiveTab('search');
+    setPendingQuickSearch((prev) => ({
+      query: searchTerm.trim(),
+      nonce: (prev?.nonce || 0) + 1,
+    }));
+  };
+
   return (
-    <div className="min-h-screen bg-white text-[#121111] dark:bg-slate-950 dark:text-slate-100 flex transition-colors duration-200">
-      {/* 1. BARRA LATERAL IZQUIERDA (Sidebar sin inspector, con Historial al final y tarjeta de usuario al pie) */}
-      <Sidebar
+    <div className="min-h-screen bg-white text-[#0F0F0F] dark:bg-slate-950 dark:text-slate-100 flex flex-col transition-colors duration-200">
+      {/* 1. BARRA SUPERIOR UNIVERSAL (Escritorio, Tablet y Móvil) */}
+      <Navbar
         activeTab={activeTab}
-        onSelectTab={handleSelectTab}
-        metadata={metadata}
-        savedVideosCount={savedVideos.length}
-        storageUsageFormatted={storageInfo.usageFormatted}
-        theme={activeTheme}
-        onToggleTheme={handleToggleCurrentDeviceTheme}
+        onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
+        onToggleSidebarCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+        onGoHome={() => handleSelectTab('home')}
+        onSubmitSearch={handleNavbarSearch}
+        onNavigateTab={handleSelectTab}
         onOpenSettings={() => handleSelectTab('settings')}
-        onResetDashboard={handleResetDashboard}
-        isCollapsed={isSidebarCollapsed}
-        onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-        isOpenMobile={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
 
-      {/* 2. ÁREA CENTRAL DE TRABAJO */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        {/* Barra superior visible únicamente en móvil (en escritorio eliminada por completo para evitar redundancia) */}
-        <Navbar onOpenMobileMenu={() => setIsMobileSidebarOpen(true)} />
+      <div className="flex flex-1 min-w-0">
+        {/* 2. BARRA LATERAL IZQUIERDA (Solo iconos si está colapsada, iconos+texto si está desplegada) */}
+        <Sidebar
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          metadata={metadata}
+          savedVideosCount={savedVideos.length}
+          storageUsageFormatted={storageInfo.usageFormatted}
+          theme={activeTheme}
+          onToggleTheme={handleToggleCurrentDeviceTheme}
+          onOpenSettings={() => handleSelectTab('settings')}
+          onResetDashboard={handleResetDashboard}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          isOpenMobile={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        />
 
-        {/* Contenido principal según la pestaña activa o reproductor activo */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-          {activeWatchVideo ? (
-            <YouTubeWatchViewer
-              video={activeWatchVideo}
-              onBackToResults={() => setActiveWatchVideo(null)}
-              apiKey={apiKey}
-              onOpenChannel={handleOpenChannel}
-              onFavoriteChanged={refreshLibraryData}
-              onNavigateToSearch={(searchTerm?: string) => {
-                if (searchTerm && searchTerm.trim()) {
+        {/* 3. ÁREA CENTRAL DE TRABAJO */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+          <main
+            className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 ${
+              activeTab === 'home' && !activeWatchVideo
+                ? 'max-w-[1600px] pb-8 pt-0'
+                : activeWatchVideo
+                ? 'max-w-[1440px] py-5 sm:py-6'
+                : 'max-w-7xl py-5 sm:py-6'
+            }`}
+          >
+            {activeWatchVideo ? (
+              <YouTubeWatchViewer
+                video={activeWatchVideo}
+                playlistContext={activeWatchPlaylist}
+                onBackToResults={() => {
                   setActiveWatchVideo(null);
-                  setActiveChannel(null);
-                  setChannelError(null);
-                  setActiveTab('search');
-                  setPendingQuickSearch((prev) => ({
-                    query: searchTerm.trim(),
-                    nonce: (prev?.nonce || 0) + 1,
-                  }));
-                } else {
-                  handleSelectTab('search');
-                }
-              }}
-            />
-          ) : (
-            <>
-              {/* TAB 1 UNIFICADA: Buscador de Videos (#1 predominante) + Shorts + Por Usuario / Canal */}
-              {activeTab === 'search' && (
-                isChannelLoading ? (
-                  <div className="flex flex-col items-center justify-center py-20 text-center space-y-3">
-                    <Loader2 className="h-8 w-8 animate-spin text-[#2848F0] dark:text-rose-500" />
-                    <h3 className="text-sm font-bold text-[#121111] dark:text-slate-200 font-heading">
-                      Cargando perfil y videos del canal...
-                    </h3>
-                    <p className="text-xs text-[#5B5B66] dark:text-slate-400 max-w-md">
-                      Obteniendo avatar, portada, suscriptores y catálogo de videos ordenables.
-                    </p>
-                  </div>
-                ) : activeChannel ? (
-                  <ChannelDashboard
-                    channel={activeChannel}
-                    onBack={() => {
-                      setActiveChannel(null);
-                    }}
-                    onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
+                  setActiveWatchPlaylist(null);
+                }}
+                apiKey={apiKey}
+                onOpenChannel={handleOpenChannel}
+                onFavoriteChanged={refreshLibraryData}
+                onNavigateToSearch={(searchTerm?: string) => {
+                  if (searchTerm && searchTerm.trim()) {
+                    handleNavbarSearch(searchTerm);
+                  } else {
+                    handleSelectTab('search');
+                  }
+                }}
+              />
+            ) : (
+              <>
+                {/* TAB 0: INICIO (Nueva pantalla principal estilo YouTube 4 columnas + chips dinámicos) */}
+                {activeTab === 'home' && (
+                  <HomeFeedTab
+                    savedVideos={savedVideos}
                     apiKey={apiKey}
-                    onChannelFavoriteChanged={refreshLibraryData}
-                  />
-                ) : (
-                  <YouTubeSearchTab
-                    key="search-tab"
-                    initialType="video"
-                    onAnalyzeVideo={handleAnalyze}
+                    onOpenVideoWatch={(video) => handleOpenWatchVideo(video)}
                     onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
                     onOpenChannel={handleOpenChannel}
-                    channelError={channelError}
-                    apiKey={apiKey}
-                    hasApiKey={Boolean(apiKey)}
-                    onOpenSettings={() => handleSelectTab('settings')}
-                    resetSignal={resetSearchSignal}
-                    externalSearchRequest={pendingQuickSearch}
-                    onFavoriteChanged={refreshLibraryData}
                   />
-                )
-              )}
+                )}
 
-          {/* TAB 4: Centro Unificado de Descargas */}
-          {activeTab === 'downloads' && (
-            <DownloadsHubTab
-              metadata={metadata}
-              transcript={transcript}
-              commentsData={commentsData}
-              onAnalyzeVideo={handleAnalyze}
-              onInspectVideo={(vid) => handleAnalyze(vid, 'downloads')}
-              onFetchTranscript={() => fetchTranscriptForVideo(metadata?.videoId || '')}
-              onTranscriptSuccess={(newTranscript) => {
-                setTranscript(newTranscript);
-                void repository.saveTranscript(newTranscript);
-              }}
-              onNavigateToRepurpose={() => setActiveTab('repurpose')}
-              onFetchComments={() => fetchCommentsForVideo(metadata?.videoId || '')}
-              onOpenSettings={() => handleSelectTab('settings')}
-              hasApiKey={Boolean(apiKey)}
-              isLoadingVideo={isLoading}
-            />
-          )}
+                {/* TAB 1 UNIFICADA: Buscador de Videos (#1 predominante) + Shorts + Por Usuario / Canal */}
+                {activeTab === 'search' && (
+                  isChannelLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-center space-y-3">
+                      <Loader2 className="h-8 w-8 animate-spin text-[#CC0000] dark:text-rose-500" />
+                      <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+                        Cargando perfil y videos del canal...
+                      </h3>
+                      <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md">
+                        Obteniendo avatar, portada, suscriptores y catálogo de videos ordenables.
+                      </p>
+                    </div>
+                  ) : activeChannel ? (
+                    <ChannelDashboard
+                      channel={activeChannel}
+                      onBack={() => {
+                        setActiveChannel(null);
+                      }}
+                      onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
+                      apiKey={apiKey}
+                      onChannelFavoriteChanged={refreshLibraryData}
+                    />
+                  ) : (
+                    <YouTubeSearchTab
+                      key="search-tab"
+                      initialType="video"
+                      onAnalyzeVideo={handleAnalyze}
+                      onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
+                      onOpenChannel={handleOpenChannel}
+                      channelError={channelError}
+                      apiKey={apiKey}
+                      hasApiKey={Boolean(apiKey)}
+                      onOpenSettings={() => handleSelectTab('settings')}
+                      resetSignal={resetSearchSignal}
+                      externalSearchRequest={pendingQuickSearch}
+                      onFavoriteChanged={refreshLibraryData}
+                    />
+                  )
+                )}
 
-          {/* TAB 5: Listas de Reproducción (Reproducción continua y gestión) */}
-          {activeTab === 'playlists' && (
-            <PlaylistsTab
-              onNavigateToSearch={() => {
-                setResetSearchSignal((prev) => prev + 1);
-                setActiveTab('search');
-              }}
-              onOpenVideoWatch={handleOpenWatchVideo}
-            />
-          )}
+            {/* TAB 4: Centro Unificado de Descargas */}
+            {activeTab === 'downloads' && (
+              <DownloadsHubTab
+                metadata={metadata}
+                transcript={transcript}
+                commentsData={commentsData}
+                onAnalyzeVideo={handleAnalyze}
+                onInspectVideo={(vid) => handleAnalyze(vid, 'downloads')}
+                onFetchTranscript={() => fetchTranscriptForVideo(metadata?.videoId || '')}
+                onTranscriptSuccess={(newTranscript) => {
+                  setTranscript(newTranscript);
+                  void repository.saveTranscript(newTranscript);
+                }}
+                onNavigateToRepurpose={() => setActiveTab('repurpose')}
+                onFetchComments={() => fetchCommentsForVideo(metadata?.videoId || '')}
+                onOpenSettings={() => handleSelectTab('settings')}
+                hasApiKey={Boolean(apiKey)}
+                isLoadingVideo={isLoading}
+              />
+            )}
 
-          {/* TAB 6: Repurposing con IA (Al final) */}
-          {activeTab === 'repurpose' && (
-            <div>
-              {metadata ? (
-                <RepurposingStudioTab
-                  metadata={metadata}
-                  transcript={transcript}
-                  savedDrafts={savedAiDrafts.filter((d) => d.videoId === metadata.videoId)}
-                  onSaveToLibrary={handleSaveAiDraft}
-                />
-              ) : (
-                <div className="rounded-3xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-8 sm:p-12 text-center space-y-4">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200/50 dark:border-rose-800/40 shadow-xs">
-                    <Sparkles className="h-7 w-7" />
+            {/* TAB 5: Listas de Reproducción (Reproducción continua y gestión) */}
+            {activeTab === 'playlists' && (
+              <PlaylistsTab
+                initialPlaylistId={lastOpenedPlaylistId}
+                onActivePlaylistChange={setLastOpenedPlaylistId}
+                onNavigateToSearch={() => {
+                  setResetSearchSignal((prev) => prev + 1);
+                  setActiveTab('search');
+                }}
+                onOpenVideoWatch={handleOpenWatchVideo}
+              />
+            )}
+
+            {/* TAB 6: Repurposing con IA (Al final) */}
+            {activeTab === 'repurpose' && (
+              <div>
+                {metadata ? (
+                  <RepurposingStudioTab
+                    metadata={metadata}
+                    transcript={transcript}
+                    savedDrafts={savedAiDrafts.filter((d) => d.videoId === metadata.videoId)}
+                    onSaveToLibrary={handleSaveAiDraft}
+                  />
+                ) : (
+                  <div className="rounded-3xl border border-dashed border-black/15 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-8 sm:p-12 text-center space-y-4">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-[#CC0000] dark:bg-rose-950/40 dark:text-rose-400 border border-red-200/60 dark:border-rose-800/40 shadow-xs">
+                      <Sparkles className="h-7 w-7" />
+                    </div>
+                    <div className="space-y-1.5 max-w-md mx-auto">
+                      <h3 className="text-base font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+                        Repurposing de Contenido con IA
+                      </h3>
+                      <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+                        Selecciona o analiza un video desde el <strong>Buscador</strong> o <strong>Historial</strong> para generar guiones virales de Shorts, hilos de X, posts de LinkedIn y boletines con Gemini.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('search')}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs cursor-pointer"
+                    >
+                      <Search className="h-4 w-4" />
+                      <span>Ir al Buscador de Videos</span>
+                    </button>
                   </div>
-                  <div className="space-y-1.5 max-w-md mx-auto">
-                    <h3 className="text-base font-bold text-[#121111] dark:text-slate-200 font-heading">
-                      Repurposing de Contenido con IA
-                    </h3>
-                    <p className="text-xs text-[#5B5B66] dark:text-slate-400 leading-relaxed">
-                      Selecciona o analiza un video desde el <strong>Buscador</strong> o <strong>Historial</strong> para generar guiones virales de Shorts, hilos de X, posts de LinkedIn y boletines con Gemini.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab('search')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs cursor-pointer"
-                  >
-                    <Search className="h-4 w-4" />
-                    <span>Ir al Buscador de Videos</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
 
           {/* TAB 6: Pestaña Unificada de Favoritos (Canales y Videos) */}
           {activeTab === 'favorites' && (
@@ -612,7 +678,7 @@ export default function HomePage() {
               onToggleSidebarCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
               onClearAllData={handleClearAllData}
               onDataRestored={refreshLibraryData}
-              onNavigateHome={() => handleSelectTab('search')}
+              onNavigateHome={() => handleSelectTab('home')}
             />
           )}
             </>
@@ -620,14 +686,15 @@ export default function HomePage() {
         </main>
 
         {/* Footer minimalista */}
-        <footer className="mt-auto border-t border-neutral-200/80 bg-white py-4 px-6 text-xs text-[#5B5B66] dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 transition-colors">
+        <footer className="mt-auto border-t border-black/[0.08] bg-white py-4 px-6 text-xs text-[#606060] dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 transition-colors">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span>YouTube Content Toolkit · Persistencia en Supabase (PostgreSQL) activa</span>
-            <span className="text-[#5B5B66] dark:text-slate-400 font-mono text-[11px]">
+            <span>YouTube Content Kit 2.0 · Persistencia en Supabase (PostgreSQL) activa</span>
+            <span className="text-[#606060] dark:text-slate-400 font-mono text-[11px]">
               Conectado a Supabase Cloud
             </span>
           </div>
         </footer>
+        </div>
       </div>
     </div>
   );

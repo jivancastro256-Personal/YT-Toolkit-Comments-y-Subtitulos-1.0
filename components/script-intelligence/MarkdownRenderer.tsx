@@ -94,54 +94,54 @@ function remarkSafeUnderline() {
 
 export function MarkdownRenderer({ content, className = '' }: MarkdownRendererProps) {
   return (
-    <div className={`text-sm leading-relaxed text-[#121111] dark:text-slate-200 space-y-3 ${className}`}>
+    <div className={`text-sm leading-relaxed text-[#0F0F0F] dark:text-slate-200 space-y-3 ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkSafeUnderline]}
         components={{
           h1: ({ children }) => (
-            <h1 className="text-lg font-bold tracking-tight text-[#121111] dark:text-white font-heading pt-2 pb-1 border-b border-neutral-200 dark:border-slate-800">
+            <h1 className="text-lg font-bold tracking-tight text-[#0F0F0F] dark:text-white font-heading pt-2 pb-1 border-b border-neutral-200 dark:border-slate-800">
               {children}
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="text-base font-bold tracking-tight text-[#121111] dark:text-white font-heading pt-3 pb-1 border-b border-neutral-200/70 dark:border-slate-800/80">
+            <h2 className="text-base font-bold tracking-tight text-[#0F0F0F] dark:text-white font-heading pt-3 pb-1 border-b border-neutral-200/70 dark:border-slate-800/80">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="text-sm font-bold text-[#121111] dark:text-slate-100 font-heading pt-2">
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading pt-2">
               {children}
             </h3>
           ),
           h4: ({ children }) => (
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5B5B66] dark:text-slate-400 pt-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400 pt-2">
               {children}
             </h4>
           ),
           p: ({ children }) => (
-            <p className="text-sm leading-relaxed text-[#121111] dark:text-slate-200">{children}</p>
+            <p className="text-sm leading-relaxed text-[#0F0F0F] dark:text-slate-200">{children}</p>
           ),
           ul: ({ children }) => (
-            <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#121111] dark:text-slate-200">
+            <ul className="list-disc pl-5 space-y-1.5 text-sm text-[#0F0F0F] dark:text-slate-200">
               {children}
             </ul>
           ),
           ol: ({ children }) => (
-            <ol className="list-decimal pl-5 space-y-1.5 text-sm text-[#121111] dark:text-slate-200">
+            <ol className="list-decimal pl-5 space-y-1.5 text-sm text-[#0F0F0F] dark:text-slate-200">
               {children}
             </ol>
           ),
           li: ({ children }) => <li className="leading-relaxed">{children}</li>,
           strong: ({ children }) => (
-            <strong className="font-semibold text-[#121111] dark:text-white">{children}</strong>
+            <strong className="font-semibold text-[#0F0F0F] dark:text-white">{children}</strong>
           ),
           u: ({ children }) => (
-            <u className="underline decoration-[#2848F0] dark:decoration-rose-400 decoration-2 underline-offset-4">
+            <u className="underline decoration-[#CC0000] dark:decoration-rose-400 decoration-2 underline-offset-4">
               {children}
             </u>
           ),
           blockquote: ({ children }) => (
-            <blockquote className="pl-3.5 py-1 border-l-2 border-[#2848F0] dark:border-rose-500 text-[#5B5B66] dark:text-slate-300 bg-neutral-50 dark:bg-slate-900/60 rounded-r-lg">
+            <blockquote className="pl-3.5 py-1 border-l-2 border-[#CC0000] dark:border-rose-500 text-[#606060] dark:text-slate-300 bg-neutral-50 dark:bg-slate-900/60 rounded-r-lg">
               {children}
             </blockquote>
           ),
@@ -152,7 +152,7 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
             </div>
           ),
           thead: ({ children }) => (
-            <thead className="bg-neutral-50 dark:bg-slate-900 text-[#5B5B66] dark:text-slate-300 border-b border-neutral-200 dark:border-slate-800">
+            <thead className="bg-neutral-50 dark:bg-slate-900 text-[#606060] dark:text-slate-300 border-b border-neutral-200 dark:border-slate-800">
               {children}
             </thead>
           ),
@@ -160,7 +160,7 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
             <th className="px-3 py-2.5 font-semibold text-xs whitespace-nowrap">{children}</th>
           ),
           td: ({ children }) => (
-            <td className="px-3 py-2.5 align-top border-t border-neutral-100 dark:border-slate-800/70 text-xs text-[#121111] dark:text-slate-200 leading-relaxed">
+            <td className="px-3 py-2.5 align-top border-t border-neutral-100 dark:border-slate-800/70 text-xs text-[#0F0F0F] dark:text-slate-200 leading-relaxed">
               {children}
             </td>
           ),
@@ -168,13 +168,13 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
             const isBlock = Boolean(codeClassName);
             if (isBlock) {
               return (
-                <code className="block p-3 rounded-xl bg-neutral-100 dark:bg-slate-900 text-xs font-mono overflow-x-auto text-[#121111] dark:text-slate-200 border border-neutral-200 dark:border-slate-800">
+                <code className="block p-3 rounded-xl bg-neutral-100 dark:bg-slate-900 text-xs font-mono overflow-x-auto text-[#0F0F0F] dark:text-slate-200 border border-neutral-200 dark:border-slate-800">
                   {children}
                 </code>
               );
             }
             return (
-              <code className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-slate-800 text-xs font-mono text-[#2848F0] dark:text-rose-400">
+              <code className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-slate-800 text-xs font-mono text-[#CC0000] dark:text-rose-400">
                 {children}
               </code>
             );

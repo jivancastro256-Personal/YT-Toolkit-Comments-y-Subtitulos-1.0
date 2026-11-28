@@ -4,21 +4,21 @@ import { PWARegister } from '@/components/PWARegister';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
 
 export const viewport: Viewport = {
-  themeColor: '#0F0F0F',
+  themeColor: '#FFFFFF',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
-  applicationName: 'YT Content',
-  title: 'YT Content — Inspector, Miniaturas, Transcripción e IA',
-  description: 'Herramienta profesional para creadores de YouTube: extracción de metadatos reales, miniaturas en máxima resolución, transcripciones sincronizadas y repurposing con IA.',
+  applicationName: 'YouTube Content Kit',
+  title: 'Branding YouTube Content Kit 2.0 - Tema Claro',
+  description: 'YouTube Content Kit 2.0: exploración de videos, miniaturas en máxima resolución, transcripciones sincronizadas y estudio de guiones con IA.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'YT Content',
+    statusBarStyle: 'default',
+    title: 'YouTube Content Kit',
   },
   icons: {
     icon: [
@@ -30,18 +30,18 @@ export const metadata: Metadata = {
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
-    title: 'YT Content',
-    description: 'Herramienta profesional para creadores de YouTube: extracción de metadatos reales, miniaturas en máxima resolución, transcripciones sincronizadas y repurposing con IA.',
+    title: 'Branding YouTube Content Kit 2.0 - Tema Claro',
+    description: 'YouTube Content Kit 2.0: exploración de videos, miniaturas en máxima resolución, transcripciones sincronizadas y estudio de guiones con IA.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'YT Content',
-    description: 'Herramienta profesional para creadores de YouTube: extracción de metadatos reales, miniaturas en máxima resolución, transcripciones sincronizadas y repurposing con IA.',
+    title: 'Branding YouTube Content Kit 2.0 - Tema Claro',
+    description: 'YouTube Content Kit 2.0: exploración de videos, miniaturas en máxima resolución, transcripciones sincronizadas y estudio de guiones con IA.',
   },
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var m=window.matchMedia('(max-width: 767px)').matches;var k=m?'yt_theme_mobile':'yt_theme_desktop';var s=window.localStorage.getItem(k);var t=(s==='light'||s==='dark')?s:(m?'dark':'light');var r=document.documentElement;if(t==='dark'){r.classList.add('dark');r.style.colorScheme='dark';}else{r.classList.remove('dark');r.style.colorScheme='light';}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var d=Object.getOwnPropertyDescriptor(window,'fetch');var p=!d&&typeof Window!=='undefined'?Object.getOwnPropertyDescriptor(Window.prototype,'fetch'):null;var src=d&&d.get&&!d.set&&d.configurable?d:(p&&p.get&&!p.set?p:null);if(src){var origGet=src.get;var hasOv=false;var ov;Object.defineProperty(window,'fetch',{configurable:true,enumerable:src.enumerable!==false,get:function(){return hasOv?ov:origGet.call(this);},set:function(v){hasOv=true;ov=v;}});}}catch(e){}try{var m=window.matchMedia('(max-width: 767px)').matches;var k=m?'yt_theme_mobile':'yt_theme_desktop';var s=window.localStorage.getItem(k);var t=(s==='light'||s==='dark')?s:'light';var r=document.documentElement;if(t==='dark'){r.classList.add('dark');r.style.colorScheme='dark';}else{r.classList.remove('dark');r.style.colorScheme='light';}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -49,7 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-white text-[#121111] dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-[#2848F0] selection:text-white dark:selection:bg-rose-500 font-sans" suppressHydrationWarning>
+      <body className="min-h-screen bg-white text-[#0F0F0F] dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-[#CC0000] selection:text-white dark:selection:bg-rose-500 font-sans" suppressHydrationWarning>
         <PWARegister />
         {children}
         <OfflineIndicator />

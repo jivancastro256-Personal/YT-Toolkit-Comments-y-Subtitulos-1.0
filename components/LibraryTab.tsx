@@ -107,8 +107,8 @@ export function LibraryTab({
       {/* Encabezado y estadísticas de almacenamiento */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200/80 dark:border-slate-800 pb-4">
         <div>
-          <h2 className="text-xl font-bold text-[#121111] dark:text-slate-100 font-heading">Historial de Actividad y Análisis</h2>
-          <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-0.5">
+          <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">Historial de Actividad y Análisis</h2>
+          <p className="text-xs text-[#606060] dark:text-slate-400 mt-0.5">
             Registro de todos los videos que has abierto, visto o analizado y borradores de contenido sincronizados en Supabase.
           </p>
         </div>
@@ -129,18 +129,18 @@ export function LibraryTab({
       {/* Monitor de cuota de almacenamiento */}
       <div className="rounded-2xl border border-neutral-200/90 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/50 p-4 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-[#121111] dark:text-slate-300 font-semibold font-heading">
-            <HardDrive className="h-4 w-4 text-[#2848F0] dark:text-slate-400" />
+          <div className="flex items-center gap-2 text-[#0F0F0F] dark:text-slate-300 font-semibold font-heading">
+            <HardDrive className="h-4 w-4 text-[#CC0000] dark:text-slate-400" />
             <span>Uso de Datos en Supabase</span>
           </div>
-          <div className="font-mono text-[#5B5B66] dark:text-slate-400 tabular-nums">
-            Uso: <span className="text-[#121111] dark:text-slate-200 font-bold">{storageInfo.usageFormatted}</span> / {storageInfo.quotaFormatted} ({storageInfo.percentageUsed}%)
+          <div className="font-mono text-[#606060] dark:text-slate-400 tabular-nums">
+            Uso: <span className="text-[#0F0F0F] dark:text-slate-200 font-bold">{storageInfo.usageFormatted}</span> / {storageInfo.quotaFormatted} ({storageInfo.percentageUsed}%)
           </div>
         </div>
         <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-neutral-200/80 dark:bg-slate-800">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
-              storageInfo.percentageUsed > 80 ? 'bg-amber-500' : 'bg-[#2848F0] dark:bg-rose-500'
+              storageInfo.percentageUsed > 80 ? 'bg-amber-500' : 'bg-[#CC0000] dark:bg-rose-500'
             }`}
             style={{ width: `${Math.min(100, Math.max(2, storageInfo.percentageUsed))}%` }}
           />
@@ -154,8 +154,8 @@ export function LibraryTab({
             onClick={() => setFilterType('all')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
               filterType === 'all'
-                ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-800 dark:text-white'
-                : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-800 dark:text-white'
+                : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             Todos ({videos.length + aiDrafts.length})
@@ -164,8 +164,8 @@ export function LibraryTab({
             onClick={() => setFilterType('favorites')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
               filterType === 'favorites'
-                ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-800 dark:text-white'
-                : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-800 dark:text-white'
+                : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             Favoritos ({videos.filter((v) => v.isFavorite).length})
@@ -174,8 +174,8 @@ export function LibraryTab({
             onClick={() => setFilterType('videos')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
               filterType === 'videos'
-                ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-800 dark:text-white'
-                : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-800 dark:text-white'
+                : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             Videos ({videos.length})
@@ -184,8 +184,8 @@ export function LibraryTab({
             onClick={() => setFilterType('ai')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
               filterType === 'ai'
-                ? 'bg-white text-[#121111] shadow-xs dark:bg-slate-800 dark:text-white'
-                : 'text-[#5B5B66] hover:text-[#121111] dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-800 dark:text-white'
+                : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             Borradores IA ({aiDrafts.length})
@@ -193,7 +193,7 @@ export function LibraryTab({
         </div>
 
         <div className="relative w-full sm:w-64">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#5B5B66] dark:text-slate-500">
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#606060] dark:text-slate-500">
             <Search className="h-3.5 w-3.5" />
           </div>
           <input
@@ -201,7 +201,7 @@ export function LibraryTab({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar en la biblioteca..."
-            className="w-full rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900/90 py-2 pl-9 pr-3 text-xs text-[#121111] dark:text-slate-200 placeholder-[#5B5B66]/70 focus:border-[#2848F0] dark:focus:border-rose-500 focus:outline-none shadow-xs"
+            className="w-full rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900/90 py-2 pl-9 pr-3 text-xs text-[#0F0F0F] dark:text-slate-200 placeholder-[#606060]/70 focus:border-[#CC0000] dark:focus:border-rose-500 focus:outline-none shadow-xs"
           />
         </div>
       </div>
@@ -209,7 +209,7 @@ export function LibraryTab({
       {/* Listado de Videos guardados */}
       {(filterType === 'all' || filterType === 'favorites' || filterType === 'videos') && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs font-bold text-[#121111] dark:text-slate-300 font-heading">
+          <div className="flex items-center justify-between text-xs font-bold text-[#0F0F0F] dark:text-slate-300 font-heading">
             <span>Videos en Historial ({filteredVideos.length})</span>
           </div>
 
@@ -235,7 +235,7 @@ export function LibraryTab({
                       className="h-full w-full object-cover transition-transform duration-300 group-hover/thumb:scale-105"
                     />
                     <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-[#121111] shadow-lg">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-[#0F0F0F] shadow-lg">
                         <Play className="h-5 w-5 fill-current ml-0.5" />
                       </div>
                     </div>
@@ -258,14 +258,14 @@ export function LibraryTab({
                     <div className="space-y-1">
                       <h4
                         onClick={() => handleOpenWatch(video)}
-                        className="text-xs font-bold text-[#121111] dark:text-slate-100 line-clamp-2 leading-snug font-heading cursor-pointer hover:text-[#2848F0] dark:hover:text-rose-400 transition-colors"
+                        className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100 line-clamp-2 leading-snug font-heading cursor-pointer hover:text-[#CC0000] dark:hover:text-rose-400 transition-colors"
                         title={video.title}
                       >
                         {video.title}
                       </h4>
-                      <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">{video.channelTitle}</p>
+                      <p className="text-[11px] text-[#606060] dark:text-slate-400">{video.channelTitle}</p>
                       {(video.watchedAt || video.createdAt) && (
-                        <p className="text-[10px] font-mono text-[#5B5B66]/80 dark:text-slate-500 tabular-nums">
+                        <p className="text-[10px] font-mono text-[#606060]/80 dark:text-slate-500 tabular-nums">
                           Visto:{' '}
                           {new Date(video.watchedAt || video.createdAt).toLocaleString('es-ES', {
                             day: '2-digit',
@@ -281,7 +281,7 @@ export function LibraryTab({
                     <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-slate-800/80">
                       <button
                         onClick={() => handleOpenWatch(video)}
-                        className="flex items-center gap-1.5 text-xs font-semibold text-[#2848F0] dark:text-rose-400 hover:underline transition-colors cursor-pointer"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-[#CC0000] dark:text-rose-400 hover:underline transition-colors cursor-pointer"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
                         <span>Reproducir video</span>
@@ -289,7 +289,7 @@ export function LibraryTab({
 
                       <button
                         onClick={() => onDeleteVideo(video.videoId, video.historyEntryId)}
-                        className="text-[#5B5B66] hover:text-rose-600 dark:text-slate-500 dark:hover:text-rose-400 transition-colors p-1 cursor-pointer"
+                        className="text-[#606060] hover:text-rose-600 dark:text-slate-500 dark:hover:text-rose-400 transition-colors p-1 cursor-pointer"
                         title="Eliminar del historial"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -300,7 +300,7 @@ export function LibraryTab({
               ))}
             </div>
           ) : (
-            <div className="py-10 text-center text-xs text-[#5B5B66] dark:text-slate-500 rounded-2xl border border-dashed border-neutral-200 dark:border-slate-800/80 bg-[#FAFAFA] dark:bg-transparent">
+            <div className="py-10 text-center text-xs text-[#606060] dark:text-slate-500 rounded-2xl border border-dashed border-neutral-200 dark:border-slate-800/80 bg-[#FAFAFA] dark:bg-transparent">
               No hay videos guardados que coincidan con el filtro actual.
             </div>
           )}
@@ -310,7 +310,7 @@ export function LibraryTab({
       {/* Listado de Borradores IA */}
       {(filterType === 'all' || filterType === 'ai') && (
         <div className="space-y-3 pt-4">
-          <div className="flex items-center justify-between text-xs font-bold text-[#121111] dark:text-slate-300 font-heading">
+          <div className="flex items-center justify-between text-xs font-bold text-[#0F0F0F] dark:text-slate-300 font-heading">
             <span>Contenido Generado con IA ({filteredDrafts.length})</span>
           </div>
 
@@ -323,18 +323,18 @@ export function LibraryTab({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#2848F0] dark:text-rose-400 font-bold uppercase tracking-wider font-heading">
+                      <div className="flex items-center gap-1.5 text-[11px] text-[#CC0000] dark:text-rose-400 font-bold uppercase tracking-wider font-heading">
                         <Sparkles className="h-3 w-3" />
                         <span>{draft.type.replace('_', ' ')}</span>
                       </div>
-                      <h4 className="text-xs font-bold text-[#121111] dark:text-slate-100 font-heading">{draft.title}</h4>
-                      <p className="text-[10px] text-[#5B5B66] dark:text-slate-500">Video: {draft.videoTitle}</p>
+                      <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">{draft.title}</h4>
+                      <p className="text-[10px] text-[#606060] dark:text-slate-500">Video: {draft.videoTitle}</p>
                     </div>
 
                     {draft.id && (
                       <button
                         onClick={() => onDeleteDraft(draft.id!)}
-                        className="text-[#5B5B66] hover:text-rose-600 dark:text-slate-500 dark:hover:text-rose-400 transition-colors p-1"
+                        className="text-[#606060] hover:text-rose-600 dark:text-slate-500 dark:hover:text-rose-400 transition-colors p-1"
                         title="Eliminar borrador"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -342,11 +342,11 @@ export function LibraryTab({
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-[#FAFAFA] dark:bg-slate-950 p-3.5 font-mono text-[11px] text-[#121111] dark:text-slate-300 line-clamp-4 leading-relaxed border border-neutral-200/60 dark:border-slate-800/60">
+                  <div className="rounded-xl bg-[#FAFAFA] dark:bg-slate-950 p-3.5 font-mono text-[11px] text-[#0F0F0F] dark:text-slate-300 line-clamp-4 leading-relaxed border border-neutral-200/60 dark:border-slate-800/60">
                     {draft.content}
                   </div>
 
-                  <div className="flex items-center justify-between pt-1 text-[10px] text-[#5B5B66] dark:text-slate-500">
+                  <div className="flex items-center justify-between pt-1 text-[10px] text-[#606060] dark:text-slate-500">
                     <span className="font-mono tabular-nums">
                       {new Date(draft.createdAt).toLocaleString('es-ES')}
                     </span>
@@ -354,7 +354,7 @@ export function LibraryTab({
                       onClick={() => {
                         navigator.clipboard.writeText(draft.content);
                       }}
-                      className="text-[#2848F0] hover:underline font-semibold dark:text-slate-400 dark:hover:text-white transition-colors"
+                      className="text-[#CC0000] hover:underline font-semibold dark:text-slate-400 dark:hover:text-white transition-colors"
                     >
                       Copiar texto
                     </button>
@@ -363,7 +363,7 @@ export function LibraryTab({
               ))}
             </div>
           ) : (
-            <div className="py-10 text-center text-xs text-[#5B5B66] dark:text-slate-500 rounded-2xl border border-dashed border-neutral-200 dark:border-slate-800/80 bg-[#FAFAFA] dark:bg-transparent">
+            <div className="py-10 text-center text-xs text-[#606060] dark:text-slate-500 rounded-2xl border border-dashed border-neutral-200 dark:border-slate-800/80 bg-[#FAFAFA] dark:bg-transparent">
               No hay borradores de IA guardados. Ve a la pestaña &quot;Repurposing IA&quot; para crear uno.
             </div>
           )}
@@ -376,11 +376,11 @@ export function LibraryTab({
           <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950">
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
               <AlertTriangle className="h-6 w-6 shrink-0" />
-              <h3 className="text-base font-bold text-[#121111] dark:text-white font-heading">
+              <h3 className="text-base font-bold text-[#0F0F0F] dark:text-white font-heading">
                 ¿Eliminar todo el historial de videos?
               </h3>
             </div>
-            <p className="text-xs text-[#5B5B66] dark:text-slate-300 leading-relaxed">
+            <p className="text-xs text-[#606060] dark:text-slate-300 leading-relaxed">
               Esta acción borrará únicamente los videos registrados en tu historial. Tus videos y canales en <strong>Favoritos</strong>, tus <strong>Listas de Reproducción</strong>, borradores de IA y configuraciones permanecerán intactos.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -388,7 +388,7 @@ export function LibraryTab({
                 type="button"
                 disabled={isClearingHistory}
                 onClick={() => setShowClearConfirm(false)}
-                className="rounded-xl border border-neutral-200 bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#121111] hover:bg-neutral-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50"
+                className="rounded-xl border border-neutral-200 bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#0F0F0F] hover:bg-neutral-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50"
               >
                 Cancelar
               </button>

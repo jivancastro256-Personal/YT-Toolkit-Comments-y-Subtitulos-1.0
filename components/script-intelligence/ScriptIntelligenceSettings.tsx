@@ -216,16 +216,16 @@ export function ScriptIntelligenceSettings({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#5B5B66] dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#606060] dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Volver</span>
           </button>
           <div>
-            <h2 className="text-lg font-bold text-[#121111] dark:text-white font-heading">
+            <h2 className="text-lg font-bold text-[#0F0F0F] dark:text-white font-heading">
               Configuración de Script Intelligence
             </h2>
-            <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+            <p className="text-xs text-[#606060] dark:text-slate-400">
               Proveedor activo, modelos editables, claves en servidor (enmascaradas) y prompts del sistema
             </p>
           </div>
@@ -235,7 +235,7 @@ export function ScriptIntelligenceSettings({
           type="button"
           onClick={() => handleSaveGeneral()}
           disabled={isSavingGeneral}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#2848F0] hover:bg-[#1E3AC7] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
         >
           {isSavingGeneral ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
           <span>Guardar configuración</span>
@@ -264,12 +264,12 @@ export function ScriptIntelligenceSettings({
         {/* Bloque 1: Proveedor activo y modelo */}
         <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <Cpu className="h-4 w-4 text-[#2848F0] dark:text-rose-400" />
-            <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+            <Cpu className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
               Proveedor activo y modelo
             </h3>
           </div>
-          <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+          <p className="text-xs text-[#606060] dark:text-slate-400">
             Cada ejecución llama únicamente al proveedor seleccionado aquí.
           </p>
 
@@ -283,19 +283,19 @@ export function ScriptIntelligenceSettings({
                   onClick={() => setActiveProvider(prov.id)}
                   className={`w-full text-left rounded-xl border px-3.5 py-2.5 transition-colors cursor-pointer ${
                     selected
-                      ? 'border-[#2848F0] bg-[#EEF1F8]/60 dark:border-rose-500 dark:bg-rose-950/20'
+                      ? 'border-[#CC0000] bg-[#FFF1F1]/60 dark:border-rose-500 dark:bg-rose-950/20'
                       : 'border-neutral-200 dark:border-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-800/50'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#121111] dark:text-white">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-white">
                       {prov.label}
                     </span>
-                    <span className="text-[11px] font-mono text-[#5B5B66] dark:text-slate-400">
+                    <span className="text-[11px] font-mono text-[#606060] dark:text-slate-400">
                       {modelsByProvider[prov.id]}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#5B5B66] dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#606060] dark:text-slate-400 mt-0.5">
                     {prov.subtitle}
                   </p>
                 </button>
@@ -304,7 +304,7 @@ export function ScriptIntelligenceSettings({
           </div>
 
           <div className="pt-2 space-y-2 border-t border-neutral-100 dark:border-slate-800">
-            <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+            <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
               Modelo editable para {activeProviderMeta.label}
             </label>
             <input
@@ -317,9 +317,9 @@ export function ScriptIntelligenceSettings({
                 }))
               }
               placeholder={activeProviderMeta.modelPresets[0]}
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#121111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
             />
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#5B5B66] dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#606060] dark:text-slate-400">
               <span>Sugeridos:</span>
               {activeProviderMeta.modelPresets.map((preset) => (
                 <button
@@ -331,7 +331,7 @@ export function ScriptIntelligenceSettings({
                       [activeProvider]: preset,
                     }))
                   }
-                  className="font-mono underline decoration-dotted hover:text-[#2848F0] dark:hover:text-rose-400 cursor-pointer"
+                  className="font-mono underline decoration-dotted hover:text-[#CC0000] dark:hover:text-rose-400 cursor-pointer"
                 >
                   {preset}
                 </button>
@@ -343,19 +343,19 @@ export function ScriptIntelligenceSettings({
         {/* Bloque 2: Claves de API en servidor (enmascaradas) */}
         <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-[#2848F0] dark:text-rose-400" />
-            <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+            <KeyRound className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
               Claves de API (seguridad en servidor)
             </h3>
           </div>
-          <p className="text-xs text-[#5B5B66] dark:text-slate-400">
+          <p className="text-xs text-[#606060] dark:text-slate-400">
             Las claves se envían al servidor y nunca regresan al navegador: solo se muestra su estado enmascarado.
           </p>
 
           {/* OpenAI Key */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="font-semibold text-[#121111] dark:text-slate-200">
+              <label className="font-semibold text-[#0F0F0F] dark:text-slate-200">
                 Clave de OpenAI
               </label>
               {config?.secretsStatus.openai.configured ? (
@@ -376,7 +376,7 @@ export function ScriptIntelligenceSettings({
                   )}
                 </div>
               ) : (
-                <span className="text-[11px] text-[#5B5B66] dark:text-slate-500">Sin configurar</span>
+                <span className="text-[11px] text-[#606060] dark:text-slate-500">Sin configurar</span>
               )}
             </div>
             <input
@@ -389,14 +389,14 @@ export function ScriptIntelligenceSettings({
                   : 'sk-...'
               }
               autoComplete="off"
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#121111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
             />
           </div>
 
           {/* DeepSeek Key */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="font-semibold text-[#121111] dark:text-slate-200">
+              <label className="font-semibold text-[#0F0F0F] dark:text-slate-200">
                 Clave de DeepSeek
               </label>
               {config?.secretsStatus.deepseek.configured ? (
@@ -416,7 +416,7 @@ export function ScriptIntelligenceSettings({
                   )}
                 </div>
               ) : (
-                <span className="text-[11px] text-[#5B5B66] dark:text-slate-500">Sin configurar</span>
+                <span className="text-[11px] text-[#606060] dark:text-slate-500">Sin configurar</span>
               )}
             </div>
             <input
@@ -429,14 +429,14 @@ export function ScriptIntelligenceSettings({
                   : 'sk-...'
               }
               autoComplete="off"
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#121111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
             />
           </div>
 
           {/* YouTube API Key */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="font-semibold text-[#121111] dark:text-slate-200">
+              <label className="font-semibold text-[#0F0F0F] dark:text-slate-200">
                 Clave de YouTube Data API (opcional)
               </label>
               {config?.secretsStatus.youtube.configured ? (
@@ -456,7 +456,7 @@ export function ScriptIntelligenceSettings({
                   )}
                 </div>
               ) : (
-                <span className="text-[11px] text-[#5B5B66] dark:text-slate-500">Sin configurar</span>
+                <span className="text-[11px] text-[#606060] dark:text-slate-500">Sin configurar</span>
               )}
             </div>
             <input
@@ -469,13 +469,13 @@ export function ScriptIntelligenceSettings({
                   : 'AIza...'
               }
               autoComplete="off"
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#121111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
             />
           </div>
 
           {/* Gemini integrado status */}
           <div className="pt-2 border-t border-neutral-100 dark:border-slate-800 flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#121111] dark:text-slate-200">
+            <span className="font-semibold text-[#0F0F0F] dark:text-slate-200">
               Gemini integrado (servidor)
             </span>
             <span
@@ -496,15 +496,15 @@ export function ScriptIntelligenceSettings({
       {/* Bloque 3: Valores predeterminados de parámetros (Fases 2 y 3) */}
       <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <Sliders className="h-4 w-4 text-[#2848F0] dark:text-rose-400" />
-          <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+          <Sliders className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+          <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
             Valores predeterminados de parámetros (Fases 2 y 3)
           </h3>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+            <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
               Nivel de intervención (Prompt 2)
             </label>
             <select
@@ -512,7 +512,7 @@ export function ScriptIntelligenceSettings({
               onChange={(e) =>
                 setDefaults((d) => ({ ...d, interventionLevel: Number(e.target.value) as 1 | 2 | 3 }))
               }
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
             >
               <option value={1}>Nivel 1 · Conservador</option>
               <option value={2}>Nivel 2 · Estándar (predeterminado)</option>
@@ -521,7 +521,7 @@ export function ScriptIntelligenceSettings({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+            <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
               Timestamps en Formatear guion
             </label>
             <select
@@ -529,7 +529,7 @@ export function ScriptIntelligenceSettings({
               onChange={(e) =>
                 setDefaults((d) => ({ ...d, timestamps: e.target.value as 'keep' | 'remove' }))
               }
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
             >
               <option value="keep">Conservar timestamps</option>
               <option value="remove">Retirar timestamps</option>
@@ -537,7 +537,7 @@ export function ScriptIntelligenceSettings({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+            <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
               Refinar después automáticamente (2 → 2.1)
             </label>
             <select
@@ -545,7 +545,7 @@ export function ScriptIntelligenceSettings({
               onChange={(e) =>
                 setDefaults((d) => ({ ...d, refineAfter: e.target.value === 'yes' }))
               }
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
             >
               <option value="yes">Sí (encadenar Prompt 2.1)</option>
               <option value="no">No (solo Prompt 2)</option>
@@ -553,7 +553,7 @@ export function ScriptIntelligenceSettings({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+            <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
               Intensidad de refinamiento (2.1 / 3.1)
             </label>
             <select
@@ -561,7 +561,7 @@ export function ScriptIntelligenceSettings({
               onChange={(e) =>
                 setDefaults((d) => ({ ...d, intensity: e.target.value as 'suave' | 'intermedia' }))
               }
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
             >
               <option value="suave">Suave (predeterminada)</option>
               <option value="intermedia">Intermedia</option>
@@ -569,7 +569,7 @@ export function ScriptIntelligenceSettings({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+            <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
               Conservar párrafos y oraciones
             </label>
             <select
@@ -580,7 +580,7 @@ export function ScriptIntelligenceSettings({
                   preserveParagraphs: e.target.value as 'auto' | 'yes' | 'no',
                 }))
               }
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
             >
               <option value="auto">Automático</option>
               <option value="yes">Sí (conservar estructura exacta)</option>
@@ -589,19 +589,19 @@ export function ScriptIntelligenceSettings({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+            <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
               Idioma de destino (2.1 / 3.1)
             </label>
             <input
               type="text"
               value={defaults.targetLanguage}
               onChange={(e) => setDefaults((d) => ({ ...d, targetLanguage: e.target.value }))}
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#121111] dark:text-white"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+            <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
               Umbral mínimo de palabras · Persuader 2.2 (%)
             </label>
             <input
@@ -615,15 +615,15 @@ export function ScriptIntelligenceSettings({
                   persuaderMinWordPct: Number(e.target.value) || PERSUADER_WORD_THRESHOLD_DEFAULTS.minPct,
                 }))
               }
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono tabular-nums text-[#121111] dark:text-white"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono tabular-nums text-[#0F0F0F] dark:text-white"
             />
-            <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+            <p className="text-[11px] text-[#606060] dark:text-slate-400">
               Predeterminado: {PERSUADER_WORD_THRESHOLD_DEFAULTS.minPct} %. Solo muestra aviso si baja de este %.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#121111] dark:text-slate-200">
+            <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
               Umbral máximo de palabras · Persuader 2.2 (%)
             </label>
             <input
@@ -637,9 +637,9 @@ export function ScriptIntelligenceSettings({
                   persuaderMaxWordPct: Number(e.target.value) || PERSUADER_WORD_THRESHOLD_DEFAULTS.maxPct,
                 }))
               }
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono tabular-nums text-[#121111] dark:text-white"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono tabular-nums text-[#0F0F0F] dark:text-white"
             />
-            <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+            <p className="text-[11px] text-[#606060] dark:text-slate-400">
               Predeterminado: {PERSUADER_WORD_THRESHOLD_DEFAULTS.maxPct} %. No bloquea copiar ni guardar.
             </p>
           </div>
@@ -650,8 +650,8 @@ export function ScriptIntelligenceSettings({
       <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileCode2 className="h-4 w-4 text-[#2848F0] dark:text-rose-400" />
-            <h3 className="text-sm font-bold text-[#121111] dark:text-white font-heading">
+            <FileCode2 className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
               Prompts del módulo y control de versiones
             </h3>
           </div>
@@ -665,10 +665,10 @@ export function ScriptIntelligenceSettings({
                   'text/markdown;charset=utf-8'
                 );
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-[11px] font-semibold text-[#121111] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer"
               title="Descargar los prompts 00, 2, 2.1 y 2.2 con parámetros y plantilla Code.gs para Google Apps Script"
             >
-              <Download className="h-3.5 w-3.5 text-[#2848F0]" />
+              <Download className="h-3.5 w-3.5 text-[#CC0000]" />
               <span>Exportar YouTube Script (.md + GAS)</span>
             </button>
             <button
@@ -680,7 +680,7 @@ export function ScriptIntelligenceSettings({
                   'application/json;charset=utf-8'
                 );
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-[11px] font-semibold text-[#5B5B66] dark:text-slate-300 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-[11px] font-semibold text-[#606060] dark:text-slate-300 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer"
               title="Descargar JSON con los 4 prompts y parámetros para importar directo en Apps Script"
             >
               <Download className="h-3.5 w-3.5" />
@@ -688,7 +688,7 @@ export function ScriptIntelligenceSettings({
             </button>
           </div>
         </div>
-        <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+        <p className="text-[11px] text-[#606060] dark:text-slate-400">
           Sincronizados con la pestaña principal <strong>Gestión de prompts</strong> y la base de datos en Supabase.
         </p>
 
@@ -706,8 +706,8 @@ export function ScriptIntelligenceSettings({
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                   active
-                    ? 'border-[#2848F0] bg-[#EEF1F8] text-[#2848F0] dark:border-rose-500 dark:bg-rose-950/30 dark:text-rose-300'
-                    : 'border-neutral-200 dark:border-slate-800 text-[#5B5B66] dark:text-slate-300 hover:bg-neutral-50 dark:hover:bg-slate-800'
+                    ? 'border-[#CC0000] bg-[#FFF1F1] text-[#CC0000] dark:border-rose-500 dark:bg-rose-950/30 dark:text-rose-300'
+                    : 'border-neutral-200 dark:border-slate-800 text-[#606060] dark:text-slate-300 hover:bg-neutral-50 dark:hover:bg-slate-800'
                 }`}
               >
                 <span>{p.code}</span>
@@ -722,14 +722,14 @@ export function ScriptIntelligenceSettings({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
-                <span className="font-bold text-[#121111] dark:text-white">
+                <span className="font-bold text-[#0F0F0F] dark:text-white">
                   {selectedPrompt.code} — {selectedPrompt.name}
                 </span>
-                <span className="mx-2 text-[#5B5B66] dark:text-slate-500">·</span>
-                <span className="font-mono text-[11px] text-[#5B5B66] dark:text-slate-400">
+                <span className="mx-2 text-[#606060] dark:text-slate-500">·</span>
+                <span className="font-mono text-[11px] text-[#606060] dark:text-slate-400">
                   {selectedPrompt.fileName} (v{selectedPrompt.version})
                 </span>
-                <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[#606060] dark:text-slate-400 mt-0.5">
                   {selectedPrompt.description}
                 </p>
               </div>
@@ -740,7 +740,7 @@ export function ScriptIntelligenceSettings({
                     type="button"
                     onClick={() => handleSavePromptOverride(true)}
                     disabled={isSavingPrompt}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#5B5B66] dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#606060] dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Restaurar v{selectedPrompt.version}</span>
@@ -762,7 +762,7 @@ export function ScriptIntelligenceSettings({
               value={promptDraftText}
               onChange={(e) => setPromptDraftText(e.target.value)}
               rows={12}
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs font-mono leading-relaxed text-[#121111] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2848F0] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
             />
           </div>
         )}

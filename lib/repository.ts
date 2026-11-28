@@ -1127,6 +1127,18 @@ export class SupabaseContentRepository implements IContentRepository {
     if (error) throw new Error(error.message);
   }
 
+  async reorderPlaylistItems(playlistId: string, items: PlaylistItem[]): Promise<void> {
+    const { error } = await this.supabase
+      .from('playlists')
+      .update({
+        items,
+        updated_at: toIso(Date.now()),
+      })
+      .eq('id', playlistId);
+
+    if (error) throw new Error(`Error al reordenar la lista: ${error.message}`);
+  }
+
   async deletePlaylist(playlistId: string): Promise<void> {
     await this.supabase.from('playlists').delete().eq('id', playlistId);
   }

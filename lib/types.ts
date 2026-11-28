@@ -235,6 +235,13 @@ export interface UserPlaylist {
   items: PlaylistItem[];
 }
 
+export interface WatchPlaylistContext {
+  playlist: UserPlaylist;
+  initialIndex: number;
+  shuffle?: boolean;
+  autoplayNext?: boolean;
+}
+
 export interface IContentRepository {
   // Videos & Watch History
   saveVideo(video: YouTubeVideoMetadata): Promise<string>;
@@ -272,6 +279,7 @@ export interface IContentRepository {
   getPlaylist(id: string): Promise<UserPlaylist | undefined>;
   addVideoToPlaylist(playlistId: string, item: PlaylistItem): Promise<void>;
   removeVideoFromPlaylist(playlistId: string, videoId: string): Promise<void>;
+  reorderPlaylistItems(playlistId: string, items: PlaylistItem[]): Promise<void>;
   deletePlaylist(playlistId: string): Promise<void>;
 
   // Operations Log

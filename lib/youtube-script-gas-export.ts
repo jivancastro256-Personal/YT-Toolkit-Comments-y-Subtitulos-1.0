@@ -256,7 +256,7 @@ function exportScriptMarkdownToPdf(title, markdownText) {
   var htmlBody = markdownToBasicHtml(markdownText);
   var fullHtml = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
     'body{font-family:Arial,sans-serif;line-height:1.65;color:#1a1a1a;padding:36px;max-width:740px;margin:auto;}' +
-    'h1{font-size:22px;border-bottom:2px solid #2848F0;padding-bottom:8px;}' +
+    'h1{font-size:22px;border-bottom:2px solid #CC0000;padding-bottom:8px;}' +
     'h2{font-size:17px;margin-top:22px;color:#111;}' +
     'h3{font-size:14px;margin-top:16px;color:#333;}' +
     'p{margin:0 0 10px 0;} ul,ol{margin:6px 0 12px 20px;}' +

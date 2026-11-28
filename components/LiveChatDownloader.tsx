@@ -707,7 +707,7 @@ export function LiveChatDownloader({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-[#121111] dark:text-slate-100">
+                <h3 className="text-base sm:text-lg font-bold text-[#0F0F0F] dark:text-slate-100">
                   Descargador de Comentarios en Vivo (Live Chat)
                 </h3>
                 <span className="inline-flex items-center gap-1 rounded-full bg-red-100 dark:bg-red-950/60 px-2.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/50">
@@ -715,7 +715,7 @@ export function LiveChatDownloader({
                   Transmisión / Directo
                 </span>
               </div>
-              <p className="text-xs text-[#5B5B66] dark:text-slate-400 mt-1 max-w-2xl">
+              <p className="text-xs text-[#606060] dark:text-slate-400 mt-1 max-w-2xl">
                 Descarga los comentarios en vivo del video completo o por bloques de 20 en 20 minutos (Pre en vivo, 0-20, 20-40, 40-60...).
                 Selecciona el tamaño del bloque: <strong>5k, 7k, 9k, 10k o 20k</strong>.
               </p>
@@ -728,7 +728,7 @@ export function LiveChatDownloader({
               type="button"
               onClick={() => setIsExportModalOpen(true)}
               disabled={comments.length === 0}
-              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#2848F0] to-[#1E3AC7] hover:from-[#1E3AC7] hover:to-[#172D9E] text-white px-4 py-2.5 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50 transition-all"
+              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#CC0000] to-[#B00000] hover:from-[#B00000] hover:to-[#990000] text-white px-4 py-2.5 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50 transition-all"
             >
               <Download className="h-4 w-4" />
               <span>Opciones de Descarga</span>
@@ -750,10 +750,10 @@ export function LiveChatDownloader({
               type="button"
               onClick={() => executeExport('txt')}
               disabled={comments.length === 0}
-              className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-100 text-[#121111] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 px-3 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+              className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-100 text-[#0F0F0F] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 px-3 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
               title="Descarga rápida en formato TXT con marcas de tiempo [00:15:20]"
             >
-              <FileText className="h-4 w-4 text-blue-500" />
+              <FileText className="h-4 w-4 text-sky-600" />
               <span className="hidden sm:inline">TXT</span>
             </button>
 
@@ -761,7 +761,7 @@ export function LiveChatDownloader({
               type="button"
               onClick={() => executeExport('clipboard')}
               disabled={comments.length === 0}
-              className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-100 text-[#121111] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 px-3 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+              className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-100 text-[#0F0F0F] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 px-3 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
               title="Copiar comentarios seleccionados al portapapeles"
             >
               <Copy className="h-4 w-4 text-slate-500" />
@@ -773,7 +773,7 @@ export function LiveChatDownloader({
         {/* Barra de control de carga y selector de tamaño del bloque: 5k, 7k, 9k, 10k, 20k */}
         <div className="mt-5 pt-4 border-t border-neutral-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-[#121111] dark:text-slate-200 flex items-center gap-1.5">
+            <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5">
               <Layers className="h-3.5 w-3.5 text-red-600" />
               Tamaño del Bloque:
             </span>
@@ -794,7 +794,7 @@ export function LiveChatDownloader({
                   className={`px-3 py-1 text-xs font-extrabold rounded-lg transition-all cursor-pointer ${
                     batchSize === opt.val
                       ? 'bg-red-600 text-white shadow-xs'
-                      : 'text-[#5B5B66] dark:text-slate-400 hover:text-[#121111] dark:hover:text-white'
+                      : 'text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white'
                   }`}
                 >
                   {opt.label}
@@ -902,10 +902,10 @@ export function LiveChatDownloader({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-xl border border-neutral-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60">
           <div className="flex items-center gap-2 text-neutral-500 dark:text-slate-400">
-            <MessageSquare className="h-4 w-4 text-[#2848F0]" />
+            <MessageSquare className="h-4 w-4 text-[#CC0000]" />
             <span className="text-xs font-medium">Total Comentarios</span>
           </div>
-          <p className="mt-1 text-xl font-black text-[#121111] dark:text-slate-100">
+          <p className="mt-1 text-xl font-black text-[#0F0F0F] dark:text-slate-100">
             {metrics.totalLoaded.toLocaleString()}
           </p>
           <span className="text-[10px] text-neutral-400 dark:text-slate-500">
@@ -944,7 +944,7 @@ export function LiveChatDownloader({
             <Clock className="h-4 w-4 text-red-600" />
             <span className="text-xs font-medium">Duración del Video</span>
           </div>
-          <p className="mt-1 text-xl font-black text-[#121111] dark:text-slate-100">
+          <p className="mt-1 text-xl font-black text-[#0F0F0F] dark:text-slate-100">
             {metrics.durationFormatted}
           </p>
           <span className="text-[10px] text-neutral-400 dark:text-slate-500">
@@ -964,11 +964,11 @@ export function LiveChatDownloader({
       <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h4 className="text-xs font-bold text-[#121111] dark:text-slate-100 flex items-center gap-1.5">
+            <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100 flex items-center gap-1.5">
               <Clock className="h-4 w-4 text-red-600" />
               Bloques de Tiempo (Pre en vivo y de 20 en 20 minutos hasta el final)
             </h4>
-            <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+            <p className="text-[11px] text-[#606060] dark:text-slate-400">
               Selecciona un bloque para visualizar o descargar únicamente los comentarios de esa fase del video.
             </p>
           </div>
@@ -1021,7 +1021,7 @@ export function LiveChatDownloader({
                           : 'bg-neutral-200 dark:bg-slate-800 group-hover:bg-neutral-300'
                       }`}
                     />
-                    <span className="text-[9px] text-[#5B5B66] dark:text-slate-400 truncate w-full text-center mt-1 font-mono">
+                    <span className="text-[9px] text-[#606060] dark:text-slate-400 truncate w-full text-center mt-1 font-mono">
                       {b.shortLabel}
                     </span>
                   </button>
@@ -1086,11 +1086,11 @@ export function LiveChatDownloader({
         ) : (
           /* Formulario de Rango de Minutos Personalizado */
           <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-neutral-50 dark:bg-slate-800/60 border border-neutral-200 dark:border-slate-700">
-            <span className="text-xs font-bold text-[#121111] dark:text-slate-200">
+            <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200">
               Filtrar por Rango Exacto de Minutos:
             </span>
             <div className="flex items-center gap-2">
-              <label className="text-xs text-[#5B5B66] dark:text-slate-400">Desde minuto:</label>
+              <label className="text-xs text-[#606060] dark:text-slate-400">Desde minuto:</label>
               <input
                 type="number"
                 min="0"
@@ -1102,7 +1102,7 @@ export function LiveChatDownloader({
             </div>
 
             <div className="flex items-center gap-2">
-              <label className="text-xs text-[#5B5B66] dark:text-slate-400">Hasta minuto:</label>
+              <label className="text-xs text-[#606060] dark:text-slate-400">Hasta minuto:</label>
               <input
                 type="number"
                 min="0"
@@ -1155,7 +1155,7 @@ export function LiveChatDownloader({
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 typeFilter === 'all'
                   ? 'bg-neutral-900 text-white dark:bg-white dark:text-slate-900 font-bold shadow-2xs'
-                  : 'bg-neutral-100 text-[#5B5B66] hover:bg-neutral-200/80 dark:bg-slate-800 dark:text-slate-300'
+                  : 'bg-neutral-100 text-[#606060] hover:bg-neutral-200/80 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
               Todos ({filteredComments.length.toLocaleString()})
@@ -1206,20 +1206,20 @@ export function LiveChatDownloader({
           {/* Buscador y orden */}
           <div className="flex items-center gap-2">
             <div className="relative flex-1 sm:w-60">
-              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#5B5B66] dark:text-slate-400" />
+              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#606060] dark:text-slate-400" />
               <input
                 type="text"
                 placeholder="Buscar en comentarios..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-xl border border-neutral-200 bg-white py-1.5 pl-8 pr-3 text-xs text-[#121111] placeholder-[#5B5B66]/70 focus:border-red-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="w-full rounded-xl border border-neutral-200 bg-white py-1.5 pl-8 pr-3 text-xs text-[#0F0F0F] placeholder-[#606060]/70 focus:border-red-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
 
             <button
               type="button"
               onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-[#121111] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 hover:bg-neutral-50 transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-[#0F0F0F] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 hover:bg-neutral-50 transition-colors cursor-pointer"
               title={sortOrder === 'asc' ? 'Orden: De inicio a fin del video' : 'Orden: De final a inicio'}
             >
               <ArrowUpDown className="h-3.5 w-3.5 text-neutral-500" />
@@ -1246,10 +1246,10 @@ export function LiveChatDownloader({
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400">
             <Radio className="h-6 w-6" />
           </div>
-          <h4 className="text-sm font-bold text-[#121111] dark:text-slate-100">
+          <h4 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100">
             Listo para extraer comentarios del Chat en Vivo
           </h4>
-          <p className="text-xs text-[#5B5B66] dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md mx-auto">
             Selecciona el tamaño del bloque ({batchSize >= 1000 ? `${batchSize / 1000}k` : batchSize} comentarios) y haz clic
             en &quot;Cargar Bloque&quot; o en &quot;⚡ Descargar TODO el Video&quot; para iniciar la extracción.
           </p>
@@ -1267,10 +1267,10 @@ export function LiveChatDownloader({
       ) : (
         <div className="space-y-3">
           {/* Contador de resultados */}
-          <div className="flex items-center justify-between text-xs text-[#5B5B66] dark:text-slate-400 px-1">
+          <div className="flex items-center justify-between text-xs text-[#606060] dark:text-slate-400 px-1">
             <span>
-              Mostrando <strong className="text-[#121111] dark:text-slate-200">{paginatedComments.length.toLocaleString()}</strong> de{' '}
-              <strong className="text-[#121111] dark:text-slate-200">{filteredComments.length.toLocaleString()}</strong> comentarios
+              Mostrando <strong className="text-[#0F0F0F] dark:text-slate-200">{paginatedComments.length.toLocaleString()}</strong> de{' '}
+              <strong className="text-[#0F0F0F] dark:text-slate-200">{filteredComments.length.toLocaleString()}</strong> comentarios
               {currentBlock && ` (${currentBlock.label})`}
             </span>
             <span>Usa las opciones de descarga para exportar en bloques</span>
@@ -1314,7 +1314,7 @@ export function LiveChatDownloader({
                           {timeDisplay}
                         </span>
 
-                        <span className="font-bold text-[#121111] dark:text-slate-100 truncate">
+                        <span className="font-bold text-[#0F0F0F] dark:text-slate-100 truncate">
                           {comment.authorName}
                         </span>
 
@@ -1334,7 +1334,7 @@ export function LiveChatDownloader({
                       </div>
 
                       {/* Texto del comentario */}
-                      <p className="text-xs text-[#121111] dark:text-slate-200 leading-relaxed break-words">
+                      <p className="text-xs text-[#0F0F0F] dark:text-slate-200 leading-relaxed break-words">
                         {comment.text}
                       </p>
                     </div>
@@ -1364,7 +1364,7 @@ export function LiveChatDownloader({
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + 60)}
-                className="px-5 py-2 rounded-xl border border-neutral-200 bg-white text-xs font-bold text-[#121111] hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer"
+                className="px-5 py-2 rounded-xl border border-neutral-200 bg-white text-xs font-bold text-[#0F0F0F] hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer"
               >
                 Mostrar más comentarios en pantalla ({filteredComments.length - visibleCount} restantes)
               </button>
@@ -1383,10 +1383,10 @@ export function LiveChatDownloader({
                   <Download className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#121111] dark:text-slate-100">
+                  <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100">
                     Opciones de Descarga de Comentarios
                   </h3>
-                  <p className="text-[11px] text-[#5B5B66] dark:text-slate-400">
+                  <p className="text-[11px] text-[#606060] dark:text-slate-400">
                     Personaliza el bloque de tiempo, la cantidad y el formato
                   </p>
                 </div>
@@ -1402,7 +1402,7 @@ export function LiveChatDownloader({
 
             {/* Configuración 1: Rango de Tiempo a Exportar (Todos, Pre en vivo, o por bloque de 20 min) */}
             <div className="space-y-2">
-              <label className="font-bold text-[#121111] dark:text-slate-200 flex items-center gap-1.5">
+              <label className="font-bold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-red-600" />
                 1. ¿Qué bloque de tiempo deseas exportar?
               </label>
@@ -1413,7 +1413,7 @@ export function LiveChatDownloader({
                   className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                     exportScope === 'all'
                       ? 'border-red-600 bg-red-50/50 dark:bg-red-950/20 font-bold text-red-950 dark:text-red-200'
-                      : 'border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-800/40 text-[#5B5B66] dark:text-slate-300'
+                      : 'border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-800/40 text-[#606060] dark:text-slate-300'
                   }`}
                 >
                   <span className="block font-bold">Todo el Video Completo</span>
@@ -1427,7 +1427,7 @@ export function LiveChatDownloader({
                   className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-40 ${
                     exportScope === 'current-block'
                       ? 'border-red-600 bg-red-50/50 dark:bg-red-950/20 font-bold text-red-950 dark:text-red-200'
-                      : 'border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-800/40 text-[#5B5B66] dark:text-slate-300'
+                      : 'border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-800/40 text-[#606060] dark:text-slate-300'
                   }`}
                 >
                   <span className="block font-bold">Bloque Actual</span>
@@ -1442,7 +1442,7 @@ export function LiveChatDownloader({
                   className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                     exportScope === 'custom-range'
                       ? 'border-red-600 bg-red-50/50 dark:bg-red-950/20 font-bold text-red-950 dark:text-red-200'
-                      : 'border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-800/40 text-[#5B5B66] dark:text-slate-300'
+                      : 'border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-800/40 text-[#606060] dark:text-slate-300'
                   }`}
                 >
                   <span className="block font-bold">Rango Personalizado</span>
@@ -1454,8 +1454,8 @@ export function LiveChatDownloader({
             {/* Configuración 2: Límite de Comentarios a Exportar:
                  Todos, 500, 1k, 2k, 5k, 7k, 9k, 10k, 20k */}
             <div className="space-y-2">
-              <label className="font-bold text-[#121111] dark:text-slate-200 flex items-center gap-1.5">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-blue-600" />
+              <label className="font-bold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#CC0000]" />
                 2. ¿Cuántos comentarios deseas descargar?
               </label>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1488,7 +1488,7 @@ export function LiveChatDownloader({
 
             {/* Configuración 3: Tipo de Contenido */}
             <div className="space-y-2">
-              <label className="font-bold text-[#121111] dark:text-slate-200 flex items-center gap-1.5">
+              <label className="font-bold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5">
                 <Filter className="h-3.5 w-3.5 text-amber-600" />
                 3. Filtro de contenido a incluir:
               </label>
@@ -1518,7 +1518,7 @@ export function LiveChatDownloader({
             {/* Resumen de Comentarios que se van a exportar */}
             <div className="p-3.5 rounded-xl bg-neutral-100 dark:bg-slate-800/80 border border-neutral-200 dark:border-slate-700 flex items-center justify-between">
               <div>
-                <span className="text-[11px] text-[#5B5B66] dark:text-slate-400 block">Total a Descargar:</span>
+                <span className="text-[11px] text-[#606060] dark:text-slate-400 block">Total a Descargar:</span>
                 <span className="text-base font-black text-red-600 dark:text-red-400">
                   {getPreparedExportComments().length.toLocaleString()} comentarios seleccionados
                 </span>
@@ -1542,7 +1542,7 @@ export function LiveChatDownloader({
               <button
                 type="button"
                 onClick={() => executeExport('txt')}
-                className="flex items-center justify-center gap-2 p-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer transition-colors shadow-xs"
+                className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white font-bold cursor-pointer transition-colors shadow-xs"
               >
                 <FileText className="h-4 w-4" />
                 <span>Descargar TXT</span>
