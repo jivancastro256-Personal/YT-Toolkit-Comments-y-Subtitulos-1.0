@@ -614,10 +614,10 @@ export function YouTubeWatchViewer({
 
   // Scroll instantáneo al tope al cargar el visor del video (solo cuando no está minimizado en toda la app)
   useEffect(() => {
-    if (isReproductorMobileSkinActive && isMinimized) return;
+    if ((isReproductorMobileSkinActive || isYoutubeMobileSkinActive) && isMinimized) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.documentElement.scrollTo({ top: 0, behavior: 'instant' });
-  }, [currentVideo.id, isReproductorMobileSkinActive, isMinimized]);
+  }, [currentVideo.id, isReproductorMobileSkinActive, isYoutubeMobileSkinActive, isMinimized]);
 
   // Metadatos profundos (trae la descripción original íntegra y tags completos de YouTube)
   const [fullMetadata, setFullMetadata] = useState<YouTubeVideoMetadata | null>(null);
@@ -1704,6 +1704,9 @@ export function YouTubeWatchViewer({
           onTogglePlaylistAutoplay={() => setIsPlaylistAutoplay((prev) => !prev)}
           onReorderPlaylistItems={(from, to) => void handleReorderPlaylistItems(from, to)}
           onPlaylistEndedNext={handlePlaylistEndedNext}
+          isMinimized={isMinimized}
+          onMinimizedChange={onMinimizedChange}
+          onClosePlayer={onClosePlayer}
         />
         {playlistModalEl}
       </>
