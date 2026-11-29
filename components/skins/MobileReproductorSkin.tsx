@@ -26,7 +26,6 @@ import {
   Star,
   User,
   X,
-  Headphones,
 } from 'lucide-react';
 import {
   UserPlaylist,
@@ -35,7 +34,7 @@ import {
 } from '@/lib/types';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { parseDurationTextToSeconds } from '@/lib/youtube';
-import { useBackgroundAudioBridge } from '@/lib/useBackgroundAudioBridge';
+import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
 
 const MAX_MIX_QUEUE_ITEMS = 25;
 
@@ -310,25 +309,11 @@ export function MobileReproductorSkin({
     return 0;
   }, [displayQueue, video.id, playlistQueueItems, playlistIndex]);
 
-  const bgBridgeActionsRef = useRef<{
-    isBackgroundAudioActive: boolean;
-    notifyExplicitSeek: (sec: number) => void;
-    notifyExplicitPlay: () => void;
-    getAudioResumeTime: () => number;
-  } | null>(null);
-
   const selectQueueVideo = (nextItem: YouTubeSearchResultItem) => {
     if (!nextItem) return;
     if (nextItem.id === video.id) {
-      if (bgBridgeActionsRef.current?.isBackgroundAudioActive) {
-        bgBridgeActionsRef.current.notifyExplicitSeek(0);
-        bgBridgeActionsRef.current.notifyExplicitPlay();
-      } else {
-        ytPlayerRef.current?.seekTo?.(0, true);
-        ytPlayerRef.current?.playVideo?.();
-        bgBridgeActionsRef.current?.notifyExplicitSeek(0);
-        bgBridgeActionsRef.current?.notifyExplicitPlay();
-      }
+      ytPlayerRef.current?.seekTo?.(0, true);
+      ytPlayerRef.current?.playVideo?.();
       setCurrentTimeSec(0);
       setIsPlaying(true);
       return;
@@ -345,23 +330,14 @@ export function MobileReproductorSkin({
   };
 
   const handlePrevTrack = () => {
-    const bg = bgBridgeActionsRef.current;
-    const actualTime = bg?.isBackgroundAudioActive
-      ? bg.getAudioResumeTime()
-      : (ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeSec);
+    const actualTime = ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeSec;
     if (actualTime > 4) {
-      if (!bg?.isBackgroundAudioActive) {
-        ytPlayerRef.current?.seekTo?.(0, true);
-      }
-      bg?.notifyExplicitSeek(0);
+      ytPlayerRef.current?.seekTo?.(0, true);
       setCurrentTimeSec(0);
       return;
     }
     if (displayQueue.length <= 1) {
-      if (!bg?.isBackgroundAudioActive) {
-        ytPlayerRef.current?.seekTo?.(0, true);
-      }
-      bg?.notifyExplicitSeek(0);
+      ytPlayerRef.current?.seekTo?.(0, true);
       setCurrentTimeSec(0);
       return;
     }
@@ -599,61 +575,32 @@ export function MobileReproductorSkin({
 
   const isFullscreenView = isLandscape || isNativeFullscreen || isManualFullscreen;
 
-  const {
-    isBackgroundAudioActive,
-    isAudioMasterActive,
-    audioOnlyMode,
-    audioStatus,
-    toggleAudioOnlyMode,
-    retryAudioMaster,
-    notifyExplicitPause,
-    notifyExplicitPlay,
-    notifyExplicitSeek,
-    getAudioResumeTime,
-  } = useBackgroundAudioBridge({
+  useMediaSessionMetadata({
     videoId: video.id,
     title,
     channelTitle,
     thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url,
-    durationSec: effectiveDurationSec,
     ytPlayerRef,
-    ytReady,
     isPlaying,
-    onSyncForegroundState: (timeSec, playing) => {
-      setCurrentTimeSec(timeSec);
-      setIsPlaying(playing);
-    },
     onNextTrack: handleNextTrack,
     onPrevTrack: handlePrevTrack,
-    onTrackEndedInBackground: handleNextTrack,
   });
 
-  bgBridgeActionsRef.current = {
-    isBackgroundAudioActive,
-    notifyExplicitSeek,
-    notifyExplicitPlay,
-    getAudioResumeTime,
-  };
-
-  // Cambiar de video sin desmontar el reproductor (si cambió en segundo plano, esperar al volver a primer plano)
+  // Cambiar de video sin desmontar el reproductor
   useEffect(() => {
-    if (isBackgroundAudioActive) return;
     if (loadedVideoIdRef.current === video.id) return;
     loadedVideoIdRef.current = video.id;
     if (ytReady && ytPlayerRef.current?.loadVideoById) {
-      const startSec = Math.floor(getAudioResumeTime());
-      ytPlayerRef.current.loadVideoById(
-        startSec > 1 ? { videoId: video.id, startSeconds: startSec } : video.id
-      );
+      ytPlayerRef.current.loadVideoById(video.id);
       setIsPlaying(true);
     }
-  }, [video.id, ytReady, isBackgroundAudioActive, getAudioResumeTime]);
+  }, [video.id, ytReady]);
 
   // Sondeo ligero para mantener barra de tiempo y reloj sincronizados
   useEffect(() => {
     if (!ytReady) return;
     const timer = setInterval(() => {
-      if (isScrubbing || isBackgroundAudioActive) return;
+      if (isScrubbing) return;
       const player = ytPlayerRef.current;
       if (!player) return;
       const t = player.getCurrentTime?.();
@@ -672,21 +619,15 @@ export function MobileReproductorSkin({
     }, 350);
 
     return () => clearInterval(timer);
-  }, [ytReady, isScrubbing, isBackgroundAudioActive]);
+  }, [ytReady, isScrubbing]);
 
   const handleTogglePlayPause = () => {
     const player = ytPlayerRef.current;
     if (isPlaying) {
-      notifyExplicitPause();
-      if (!isBackgroundAudioActive) {
-        player?.pauseVideo?.();
-      }
+      player?.pauseVideo?.();
       setIsPlaying(false);
     } else {
-      notifyExplicitPlay();
-      if (!isBackgroundAudioActive) {
-        player?.playVideo?.();
-      }
+      player?.playVideo?.();
       setIsPlaying(true);
     }
   };
@@ -703,8 +644,6 @@ export function MobileReproductorSkin({
     const isChained = now < prevSeek.expiresAt;
     const baseTime = isChained
       ? prevSeek.targetTime
-      : isBackgroundAudioActive
-      ? currentTimeSec
       : (player?.getCurrentTime?.() ?? currentTimeSec);
 
     const nextTarget = Math.max(0, Math.min(maxCap, baseTime + deltaSeconds));
@@ -716,10 +655,7 @@ export function MobileReproductorSkin({
       totalDelta: nextTotalDelta,
     };
 
-    if (!isBackgroundAudioActive) {
-      player?.seekTo?.(nextTarget, true);
-    }
-    notifyExplicitSeek(nextTarget);
+    player?.seekTo?.(nextTarget, true);
     setCurrentTimeSec(nextTarget);
 
     setSeekFeedbackText(nextTotalDelta > 0 ? `+${nextTotalDelta}s` : `${nextTotalDelta}s`);
@@ -782,7 +718,6 @@ export function MobileReproductorSkin({
   }, [isFullscreenView, isPlaying, isScrubbing]);
 
   const handleCloseMiniPlayer = () => {
-    notifyExplicitPause();
     try {
       ytPlayerRef.current?.pauseVideo?.();
     } catch {
@@ -921,28 +856,6 @@ export function MobileReproductorSkin({
           className="w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none"
         />
 
-        {/* Portada de Solo Audio cuando el usuario activa el ahorro de video */}
-        {audioOnlyMode && !isFullscreenView && (
-          <div className="absolute inset-0 z-5 flex flex-col items-center justify-center bg-black/85 backdrop-blur-md pointer-events-none">
-            <img
-              src={video.thumbnailUrl || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
-              alt={title}
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover opacity-30 blur-xs"
-            />
-            {!isMinimized && (
-              <div className="relative z-10 flex flex-col items-center gap-1.5 px-4 text-center">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#CC0000]/90 text-white shadow-lg">
-                  <Headphones className="h-5 w-5" />
-                </span>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                  Solo audio · 2º plano activo
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Overlay transparente en mini reproductor para expandir (y soportar swipe horizontal) */}
         {isMinimized && !isFullscreenView && (
           <button
@@ -1013,41 +926,6 @@ export function MobileReproductorSkin({
               }`}
             >
               <ChevronDown className="h-6 w-6" />
-            </button>
-
-            {/* Esquina superior derecha: Botón de Audífonos (Solo Audio / Estado 2º plano) */}
-            <button
-              type="button"
-              onClick={() => {
-                if (audioStatus === 'needs_tap') {
-                  retryAudioMaster();
-                } else {
-                  toggleAudioOnlyMode();
-                }
-                revealVideoOverlayControls();
-              }}
-              aria-label={audioOnlyMode ? 'Volver a mostrar video' : 'Modo Solo Audio'}
-              title={
-                audioStatus === 'needs_tap'
-                  ? 'Toca para asegurar audio con pantalla apagada'
-                  : audioOnlyMode
-                  ? 'Volver a ver video'
-                  : 'Modo Solo Audio (2º plano)'
-              }
-              className={`absolute top-2 right-2 z-20 flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-xs transition-opacity duration-500 ease-out cursor-pointer ${
-                audioOnlyMode
-                  ? 'bg-[#CC0000] text-white'
-                  : 'bg-black/55 hover:bg-black/80 text-white'
-              } ${
-                showVideoOverlayControls || audioOnlyMode
-                  ? 'opacity-100 pointer-events-auto'
-                  : 'opacity-0 pointer-events-none'
-              }`}
-            >
-              <Headphones className="h-5 w-5" />
-              {isAudioMasterActive && !audioOnlyMode && (
-                <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-400 ring-1 ring-black/60" />
-              )}
             </button>
 
             {/* Esquina inferior derecha: Cuadrado para maximizar pantalla completa */}
@@ -1194,19 +1072,13 @@ export function MobileReproductorSkin({
                       }}
                       onMouseUp={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        if (!isBackgroundAudioActive) {
-                          ytPlayerRef.current?.seekTo?.(val, true);
-                        }
-                        notifyExplicitSeek(val);
+                        ytPlayerRef.current?.seekTo?.(val, true);
                         setIsScrubbing(false);
                         scheduleHideFullscreenHud();
                       }}
                       onTouchEnd={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        if (!isBackgroundAudioActive) {
-                          ytPlayerRef.current?.seekTo?.(val, true);
-                        }
-                        notifyExplicitSeek(val);
+                        ytPlayerRef.current?.seekTo?.(val, true);
                         setIsScrubbing(false);
                         scheduleHideFullscreenHud();
                       }}
@@ -1293,18 +1165,12 @@ export function MobileReproductorSkin({
                       }}
                       onMouseUp={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        if (!isBackgroundAudioActive) {
-                          ytPlayerRef.current?.seekTo?.(val, true);
-                        }
-                        notifyExplicitSeek(val);
+                        ytPlayerRef.current?.seekTo?.(val, true);
                         setIsScrubbing(false);
                       }}
                       onTouchEnd={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        if (!isBackgroundAudioActive) {
-                          ytPlayerRef.current?.seekTo?.(val, true);
-                        }
-                        notifyExplicitSeek(val);
+                        ytPlayerRef.current?.seekTo?.(val, true);
                         setIsScrubbing(false);
                       }}
                       aria-label="Posición del video"
@@ -1815,33 +1681,6 @@ export function MobileReproductorSkin({
                   </span>
                   {isShuffled && (
                     <span className="text-[11px] font-bold text-[#CC0000]">Activo</span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (audioStatus === 'needs_tap') {
-                      retryAudioMaster();
-                    } else {
-                      toggleAudioOnlyMode();
-                    }
-                    setIsHeaderMenuOpen(false);
-                  }}
-                  className="w-full flex items-center justify-between rounded-xl px-3 py-3 text-sm font-medium text-[#0F0F0F] hover:bg-[#F2F2F2] dark:text-[#F1F1F1] dark:hover:bg-[#272727] cursor-pointer"
-                >
-                  <span className="flex items-center gap-3">
-                    <Headphones className={`h-4.5 w-4.5 ${audioOnlyMode ? 'text-[#CC0000]' : ''}`} />
-                    <span>{audioOnlyMode ? 'Volver a mostrar video' : 'Modo Solo Audio (2º plano)'}</span>
-                  </span>
-                  {(audioOnlyMode || isAudioMasterActive) && (
-                    <span
-                      className={`text-[11px] font-bold ${
-                        audioOnlyMode ? 'text-[#CC0000]' : 'text-emerald-500'
-                      }`}
-                    >
-                      {audioOnlyMode ? 'Solo audio' : '2º plano listo'}
-                    </span>
                   )}
                 </button>
 
