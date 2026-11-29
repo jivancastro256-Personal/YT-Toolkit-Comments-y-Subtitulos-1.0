@@ -19,6 +19,8 @@ import {
   Radio,
   Copy,
   MessageSquare,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { YouTubeSearchResultItem } from '@/lib/types';
 import { YouTubeWatchViewer } from '@/components/YouTubeWatchViewer';
@@ -96,6 +98,7 @@ export function YouTubeSearchTab({
 
   // Estados de filtros y modal
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [showMobileExtraFilters, setShowMobileExtraFilters] = useState(false);
   const [filters, setFilters] = useState<SearchFiltersState>({
     ...DEFAULT_FILTERS,
     type: initialType || 'video',
@@ -362,7 +365,7 @@ export function YouTubeSearchTab({
 
         {/* Formulario de búsqueda con botón de Filtros */}
         <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-center gap-2">
-          <div className="relative w-full">
+          <div className="relative w-full order-1">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#606060] dark:text-slate-500">
               <Search className="h-4 w-4" />
             </div>
@@ -392,11 +395,11 @@ export function YouTubeSearchTab({
             )}
           </div>
 
-          {/* Botón de Filtros Modal */}
+          {/* Botón de Filtros Modal (en móvil va debajo de Buscar; en tablet/escritorio antes de Buscar) */}
           <button
             type="button"
             onClick={() => setIsFilterModalOpen(true)}
-            className={`w-full sm:w-auto flex items-center justify-center gap-2 rounded-full border px-4 py-3 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer shadow-2xs ${
+            className={`order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-2 rounded-full border px-4 py-3 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer shadow-2xs ${
               activeFiltersCount > 0
                 ? 'border-[#0F0F0F] bg-[#0F0F0F] text-white dark:border-rose-500 dark:bg-rose-950/40 dark:text-rose-300'
                 : 'border-black/[0.08] bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -414,7 +417,7 @@ export function YouTubeSearchTab({
           <button
             type="submit"
             disabled={isLoading || !query.trim()}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:shadow-md disabled:opacity-50 transition-all whitespace-nowrap cursor-pointer"
+            className="order-2 sm:order-3 w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:shadow-md disabled:opacity-50 transition-all whitespace-nowrap cursor-pointer"
           >
             {isLoading ? (
               <>
@@ -431,7 +434,7 @@ export function YouTubeSearchTab({
         </form>
 
         {/* Selector Unificado (Videos · Shorts · En vivo · Por Usuario · Videos y Shorts) */}
-        <div className="flex flex-wrap items-center gap-1.5 w-fit max-w-full">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 w-full sm:w-fit max-w-full">
           <button
             type="button"
             onClick={() => handleChangeType('video')}
@@ -497,10 +500,37 @@ export function YouTubeSearchTab({
           </button>
         </div>
 
-        {/* 2. BARRA EXTERIOR DE ORDENACIÓN Y FILTROS RÁPIDOS */}
-        <div className="pt-3 border-t border-neutral-100 dark:border-slate-800/80 space-y-2.5">
-          {/* Opciones de Ordenamiento Exterior */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+        {/* 2. BARRA EXTERIOR DE ORDENACIÓN Y FILTROS RÁPIDOS (En móvil agrupada y minimizada por defecto en "Filtros adicionales") */}
+        <div className="rounded-xl border border-neutral-200/90 bg-[#F9F9F9] dark:border-slate-800 dark:bg-slate-900/50 sm:rounded-none sm:border-0 sm:border-t sm:border-neutral-100 sm:dark:border-slate-800/80 sm:bg-transparent sm:pt-3">
+          <button
+            type="button"
+            onClick={() => setShowMobileExtraFilters((prev) => !prev)}
+            aria-expanded={showMobileExtraFilters}
+            className="sm:hidden w-full flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#606060] dark:text-slate-400" />
+              <span>Filtros adicionales</span>
+              {(filters.sortBy !== 'relevance' || filters.duration !== 'all' || filters.uploadDate !== 'all') && (
+                <span className="inline-flex h-2 w-2 rounded-full bg-[#CC0000] dark:bg-rose-500" />
+              )}
+            </span>
+            {showMobileExtraFilters ? (
+              <ChevronUp className="h-4 w-4 text-[#606060] dark:text-slate-400 shrink-0" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[#606060] dark:text-slate-400 shrink-0" />
+            )}
+          </button>
+
+          <div
+            className={`${
+              showMobileExtraFilters
+                ? 'block px-3.5 pb-3.5 pt-2.5 border-t border-neutral-200/80 dark:border-slate-800'
+                : 'hidden sm:block'
+            } sm:p-0 sm:border-0 space-y-2.5`}
+          >
+            {/* Opciones de Ordenamiento Exterior */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
             <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#606060] dark:text-slate-400 flex items-center gap-1.5">
               <ArrowUpDown className="h-3.5 w-3.5 shrink-0" />
               <span>Ordenar por:</span>
@@ -623,6 +653,7 @@ export function YouTubeSearchTab({
                 );
               })}
             </div>
+          </div>
           </div>
         </div>
       </div>
