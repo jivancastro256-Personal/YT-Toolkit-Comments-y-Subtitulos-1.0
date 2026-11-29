@@ -198,6 +198,23 @@ async function tryCobaltStrategy(
   return null;
 }
 
+function getClientUserAgent(clientType: ClientType): string {
+  switch (clientType) {
+    case ClientType.IOS:
+      return 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)';
+    case ClientType.ANDROID:
+    case ClientType.ANDROID_VR:
+      return 'com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US; Pixel 8) gzip';
+    case ClientType.TV:
+    case ClientType.TV_EMBEDDED:
+      return 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version';
+    case ClientType.MWEB:
+      return 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+    default:
+      return 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+  }
+}
+
 async function tryInnertubeStrategy(
   videoId: string,
   cookieHeader?: string
@@ -231,15 +248,20 @@ async function tryInnertubeStrategy(
           return (b.bitrate || 0) - (a.bitrate || 0);
         });
 
+      const tvHeaders: Record<string, string> = {
+        'User-Agent': getClientUserAgent(ClientType.TV),
+      };
+
       for (const fmt of audioOnly.slice(0, 3)) {
         const streamUrl = await fmt.decipher(ytAuth.session.player);
         if (!streamUrl) continue;
-        const verified = await verifyAudioStreamUrl(streamUrl);
+        const verified = await verifyAudioStreamUrl(streamUrl, tvHeaders);
         if (verified.ok) {
           const isWebm = (fmt.mime_type || '').includes('webm');
           return {
             source: {
               url: streamUrl,
+              headers: tvHeaders,
               sourceLabel: 'YouTube (Cuenta vinculada)',
               inputExt: isWebm ? 'webm' : 'm4a',
               mimeType: isWebm ? 'audio/webm' : 'audio/mp4',
@@ -261,6 +283,7 @@ async function tryInnertubeStrategy(
 
   const clients: ClientType[] = [
     ClientType.IOS,
+    ClientType.ANDROID_VR,
     ClientType.ANDROID,
     ClientType.TV,
     ClientType.MWEB,
@@ -297,14 +320,17 @@ async function tryInnertubeStrategy(
           return (b.bitrate || 0) - (a.bitrate || 0);
         });
 
+      const reqHeaders: Record<string, string> = {
+        'User-Agent': getClientUserAgent(clientType),
+      };
+      if (cookieHeader) {
+        reqHeaders['Cookie'] = cookieHeader;
+      }
+
       for (const fmt of audioOnly.slice(0, 3)) {
         const streamUrl = await fmt.decipher(yt.session.player);
         if (!streamUrl) continue;
 
-        const reqHeaders: Record<string, string> = {};
-        if (cookieHeader) {
-          reqHeaders['Cookie'] = cookieHeader;
-        }
         const verified = await verifyAudioStreamUrl(streamUrl, reqHeaders);
         if (verified.ok) {
           const isWebm = (fmt.mime_type || '').includes('webm');

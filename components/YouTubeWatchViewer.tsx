@@ -46,6 +46,8 @@ import {
   Maximize2,
   Minimize2,
   MoreVertical,
+  Headphones,
+  Pause,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -375,6 +377,7 @@ export function YouTubeWatchViewer({
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [isPlayerSettingsOpen, setIsPlayerSettingsOpen] = useState(false);
   const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
+  const [isDefaultPlaying, setIsDefaultPlaying] = useState(true);
   const [relatedFilter, setRelatedFilter] = useState<'all' | 'channel'>('all');
   const handlePlaylistEndedNextRef = useRef(handlePlaylistEndedNext);
   handlePlaylistEndedNextRef.current = handlePlaylistEndedNext;
@@ -482,7 +485,12 @@ export function YouTubeWatchViewer({
             }
           },
           onStateChange: (event) => {
-            // YT.PlayerState.ENDED === 0
+            // YT.PlayerState.ENDED === 0, PLAYING === 1, PAUSED === 2, BUFFERING === 3
+            if (event.data === 1 || event.data === 3) {
+              setIsDefaultPlaying(true);
+            } else if (event.data === 2 || event.data === 0) {
+              setIsDefaultPlaying(false);
+            }
             if (event.data === 0) {
               handlePlaylistEndedNextRef.current();
             } else if (event.data === 1) {
@@ -521,7 +529,17 @@ export function YouTubeWatchViewer({
   const isDefaultPlayerEnabled =
     !isYoutubeMobileSkinActive && !isReproductorMobileSkinActive && !isViewingPauResults;
 
-  const { isBackgroundAudioActive } = useBackgroundAudioBridge({
+  const {
+    isBackgroundAudioActive,
+    isAudioMasterActive,
+    audioOnlyMode,
+    audioStatus,
+    toggleAudioOnlyMode,
+    retryAudioMaster,
+    notifyExplicitPause,
+    notifyExplicitPlay,
+    getAudioResumeTime,
+  } = useBackgroundAudioBridge({
     enabled: isDefaultPlayerEnabled,
     videoId: currentVideo.id,
     title: currentVideo.title,
@@ -530,6 +548,10 @@ export function YouTubeWatchViewer({
     durationSec: parseDurationTextToSeconds(currentVideo.durationText) || 0,
     ytPlayerRef: desktopYtPlayerRef,
     ytReady: desktopYtReady,
+    isPlaying: isDefaultPlaying,
+    onSyncForegroundState: (_timeSec, playing) => {
+      setIsDefaultPlaying(playing);
+    },
     onNextTrack: () => {
       if (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) {
         handlePlaylistNext();
@@ -559,7 +581,10 @@ export function YouTubeWatchViewer({
     if (desktopLoadedVideoIdRef.current === currentVideo.id) return;
     desktopLoadedVideoIdRef.current = currentVideo.id;
     if (desktopYtReady && desktopYtPlayerRef.current?.loadVideoById) {
-      desktopYtPlayerRef.current.loadVideoById(currentVideo.id);
+      const startSec = Math.floor(getAudioResumeTime());
+      desktopYtPlayerRef.current.loadVideoById(
+        startSec > 1 ? { videoId: currentVideo.id, startSeconds: startSec } : currentVideo.id
+      );
     }
   }, [
     currentVideo.id,
@@ -567,6 +592,7 @@ export function YouTubeWatchViewer({
     isYoutubeMobileSkinActive,
     isReproductorMobileSkinActive,
     isBackgroundAudioActive,
+    getAudioResumeTime,
   ]);
 
   const [isDescExpanded, setIsDescExpanded] = useState(false);
@@ -1811,8 +1837,96 @@ export function YouTubeWatchViewer({
               className="absolute inset-0 h-full w-full bg-black [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border-0"
             />
 
+            {/* Portada limpia cuando está activo el modo Solo Audio */}
+            {audioOnlyMode && (
+              <div className="absolute inset-0 z-15 flex flex-col items-center justify-center bg-black/85 backdrop-blur-md p-4 text-center">
+                <img
+                  src={currentVideo.thumbnailUrl || `https://i.ytimg.com/vi/${currentVideo.id}/hqdefault.jpg`}
+                  alt={currentVideo.title}
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 h-full w-full object-cover opacity-25 blur-sm pointer-events-none"
+                />
+                <div className="relative z-10 flex flex-col items-center gap-3 max-w-sm">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isDefaultPlaying) {
+                        notifyExplicitPause();
+                        setIsDefaultPlaying(false);
+                      } else {
+                        notifyExplicitPlay();
+                        setIsDefaultPlaying(true);
+                      }
+                    }}
+                    aria-label={isDefaultPlaying ? 'Pausar audio' : 'Reproducir audio'}
+                    className="flex h-14 w-14 items-center justify-center rounded-full bg-[#CC0000] hover:bg-[#B00000] text-white shadow-xl transition-transform active:scale-95 cursor-pointer"
+                  >
+                    {isDefaultPlaying ? (
+                      <Pause className="h-6 w-6 fill-current" />
+                    ) : (
+                      <Play className="h-6 w-6 fill-current ml-0.5" />
+                    )}
+                  </button>
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center justify-center gap-1.5">
+                      <Headphones className="h-3.5 w-3.5" />
+                      <span>Modo Solo Audio · 2º plano activo</span>
+                    </p>
+                    <p className="text-xs text-white/80 line-clamp-1">
+                      {fullMetadata?.title || currentVideo.title}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleAudioOnlyMode}
+                    className="rounded-full bg-white/15 hover:bg-white/25 border border-white/20 px-4 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  >
+                    Volver a ver video
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Aviso táctil discreto solo si el navegador móvil pidió un toque para activar 2º plano */}
+            {audioStatus === 'needs_tap' && !audioOnlyMode && (
+              <button
+                type="button"
+                onClick={retryAudioMaster}
+                className="absolute bottom-14 left-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/80 hover:bg-black border border-white/20 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur-md cursor-pointer"
+              >
+                <Headphones className="h-3.5 w-3.5 text-amber-400" />
+                <span>Toca para asegurar audio con pantalla apagada</span>
+              </button>
+            )}
+
             {/* Controles rápidos visibles al pasar el cursor (mantiene limpio el video en reposo como Imagen 2) */}
             <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
+              <button
+                type="button"
+                onClick={toggleAudioOnlyMode}
+                title={
+                  audioOnlyMode
+                    ? 'Volver a mostrar video'
+                    : isAudioMasterActive
+                    ? 'Audio en 2º plano listo · Activar modo Solo Audio'
+                    : 'Activar modo Solo Audio'
+                }
+                aria-label="Modo Solo Audio"
+                className={`relative flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold backdrop-blur-md transition-colors cursor-pointer ${
+                  audioOnlyMode
+                    ? 'bg-[#CC0000] text-white'
+                    : 'bg-black/65 hover:bg-black/85 text-white/95'
+                }`}
+              >
+                <Headphones className="h-4 w-4" />
+                <span className="hidden sm:inline text-[11px]">
+                  {audioOnlyMode ? 'Solo audio' : 'Audio'}
+                </span>
+                {isAudioMasterActive && !audioOnlyMode && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={handleToggleCaptions}
@@ -1860,7 +1974,7 @@ export function YouTubeWatchViewer({
                         </button>
                       ))}
                     </div>
-                    <div className="border-t border-white/10 pt-1.5">
+                    <div className="border-t border-white/10 pt-1.5 space-y-1">
                       <button
                         type="button"
                         onClick={() => {
@@ -1872,6 +1986,19 @@ export function YouTubeWatchViewer({
                         <span>Subtítulos (CC)</span>
                         <span className={ccEnabled ? 'text-emerald-400 font-bold' : 'text-neutral-400'}>
                           {ccEnabled ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleAudioOnlyMode();
+                          setIsPlayerSettingsOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium hover:bg-white/10 cursor-pointer"
+                      >
+                        <span>Modo Solo Audio</span>
+                        <span className={audioOnlyMode ? 'text-emerald-400 font-bold' : 'text-neutral-400'}>
+                          {audioOnlyMode ? 'ON' : 'OFF'}
                         </span>
                       </button>
                     </div>
@@ -1978,6 +2105,40 @@ export function YouTubeWatchViewer({
                       <Copy className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                       <span>Copiar enlace</span>
                     </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={audioStatus === 'needs_tap' ? retryAudioMaster : toggleAudioOnlyMode}
+                  title={
+                    audioStatus === 'needs_tap'
+                      ? 'Toca para asegurar reproducción con pantalla apagada'
+                      : audioOnlyMode
+                      ? 'Volver a ver video'
+                      : isAudioMasterActive
+                      ? 'Audio en 2º plano activo (toca para modo Solo Audio)'
+                      : 'Modo Solo Audio (2º plano)'
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
+                    audioOnlyMode
+                      ? 'bg-[#0F0F0F] text-white hover:bg-[#272727] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:hover:bg-[#D9D9D9]'
+                      : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
+                  }`}
+                >
+                  <Headphones className="h-4 w-4" />
+                  <span>
+                    {audioOnlyMode
+                      ? 'Solo audio'
+                      : audioStatus === 'needs_tap'
+                      ? 'Activar 2º plano'
+                      : 'Solo audio'}
+                  </span>
+                  {isAudioMasterActive && !audioOnlyMode && (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-emerald-500 shrink-0"
+                    />
                   )}
                 </button>
               </div>

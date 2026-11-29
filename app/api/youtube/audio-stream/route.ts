@@ -69,6 +69,9 @@ export async function GET(req: NextRequest) {
         ready: Boolean(resolved.source),
         source: resolved.source?.sourceLabel || null,
         mimeType: resolved.source?.mimeType || null,
+        contentLength: resolved.source?.contentLength || null,
+        botBlocked: Boolean(resolved.botBlocked),
+        reason: resolved.reason || null,
       },
       { status: 200 }
     );
