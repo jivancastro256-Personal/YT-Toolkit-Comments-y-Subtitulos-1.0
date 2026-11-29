@@ -409,9 +409,9 @@ export function HomeFeedTab({
   };
 
   return (
-    <div className="w-full space-y-5" onClick={() => openMenuId && setOpenMenuId(null)}>
+    <div className="w-full space-y-4" onClick={() => openMenuId && setOpenMenuId(null)}>
       {/* 1. Barra de Píldoras / Chips de Categorías Dinámicas */}
-      <div className="sticky top-14 z-10 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-white/95 backdrop-blur-sm border-b border-black/[0.06] dark:bg-slate-950/95 dark:border-slate-800/80">
+      <div className="sticky top-14 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2.5 bg-white/95 backdrop-blur-sm border-b border-black/[0.06] dark:bg-slate-950/95 dark:border-slate-800/80">
         <div className="relative flex items-center gap-2">
           <button
             type="button"

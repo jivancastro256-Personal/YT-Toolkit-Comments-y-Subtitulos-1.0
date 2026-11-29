@@ -550,6 +550,10 @@ export function YouTubeWatchViewer({
   const [isLoadingComments, setIsLoadingComments] = useState(true);
   const [commentsDisabled, setCommentsDisabled] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
+  const [hasMoreComments, setHasMoreComments] = useState(false);
+  const [commentsNextCursor, setCommentsNextCursor] = useState<string | null>(null);
+  const [isLoadingMoreComments, setIsLoadingMoreComments] = useState(false);
+  const [commentsLoadMoreError, setCommentsLoadMoreError] = useState<string | null>(null);
   const [commentsReloadTick, setCommentsReloadTick] = useState(0);
   const [selectedCommentIds, setSelectedCommentIds] = useState<Set<string>>(new Set());
   const [commentsViewMode, setCommentsViewMode] = useState<'normal' | 'live'>('normal');
@@ -728,7 +732,7 @@ export function YouTubeWatchViewer({
       const desiredMax = pauLimit === 'all' ? 10000 : pauLimit;
       const needsMoreComments =
         commentsToAnalyze.length === 0 ||
-        (Boolean(apiKey) && desiredMax > 1500 && commentsToAnalyze.length >= 1400 && commentsToAnalyze.length < desiredMax);
+        (hasMoreComments && commentsToAnalyze.length < desiredMax);
 
       if (needsMoreComments) {
         const qComments = new URLSearchParams({
@@ -737,13 +741,21 @@ export function YouTubeWatchViewer({
         });
         if (apiKey) qComments.set('apiKey', apiKey);
 
-        const resComments = await fetch(`/api/youtube/comments?${qComments.toString()}`);
+        const resComments = await fetch(`/api/youtube/comments?${qComments.toString()}`, {
+          cache: 'no-store',
+        });
         const dataComments = await resComments.json();
         if (dataComments.comments && dataComments.comments.length > 0) {
           commentsToAnalyze = dataComments.comments;
-          setComments(dataComments.comments);
+          if (comments.length === 0) {
+            const initialSlice = dataComments.comments.slice(0, 100);
+            setComments(initialSlice);
+            setHasMoreComments(Boolean(dataComments.hasMore) || dataComments.comments.length > 100);
+            setCommentsNextCursor(null);
+            setSelectedCommentIds(new Set(initialSlice.map((c: YouTubeCommentItem) => c.id)));
+          }
           if (typeof dataComments.totalResults === 'number') {
-            setTotalCommentsCount(dataComments.totalResults);
+            setTotalCommentsCount((prev) => Math.max(prev, dataComments.totalResults));
           }
         } else if (commentsToAnalyze.length === 0) {
           throw new Error('No hay comentarios descargados para este video. Asegúrate de cargarlos o verifica que el video tenga comentarios públicos.');
@@ -1023,6 +1035,10 @@ export function YouTubeWatchViewer({
     setTotalCommentsCount(0);
     setCommentsDisabled(false);
     setCommentsError(null);
+    setHasMoreComments(false);
+    setCommentsNextCursor(null);
+    setIsLoadingMoreComments(false);
+    setCommentsLoadMoreError(null);
     setSelectedCommentIds(new Set());
     setIsLoadingComments(true);
     setRelatedVideos([]);
@@ -1032,15 +1048,20 @@ export function YouTubeWatchViewer({
     setRelatedFilter('all');
   }
 
-  // 2. Cargar comentarios reales del video garantizando aislamiento por video.id (NUNCA inventar comentarios falsos)
+  // 2. Cargar primeros 100 comentarios reales del video garantizando aislamiento por video.id (NUNCA inventar comentarios falsos)
   useEffect(() => {
     let isMounted = true;
 
     const loadComments = async () => {
       setIsLoadingComments(true);
       setCommentsError(null);
+      setCommentsLoadMoreError(null);
       try {
-        const q = new URLSearchParams({ videoId: currentVideo.id });
+        const q = new URLSearchParams({
+          videoId: currentVideo.id,
+          limit: '100',
+          max: '100',
+        });
         if (apiKey) q.set('apiKey', apiKey);
 
         const res = await fetch(`/api/youtube/comments?${q.toString()}`, { cache: 'no-store' });
@@ -1049,9 +1070,11 @@ export function YouTubeWatchViewer({
         if (!isMounted) return;
 
         if (res.ok) {
-          const fetchedComments = Array.isArray(data.comments) ? data.comments : [];
+          const fetchedComments = (Array.isArray(data.comments) ? data.comments : []).slice(0, 100);
           setComments(fetchedComments);
           setCommentsDisabled(Boolean(data.commentsDisabled));
+          setHasMoreComments(Boolean(data.hasMore));
+          setCommentsNextCursor(data.nextCursor || null);
           const computedWithReplies = fetchedComments.reduce(
             (sum, c) => sum + 1 + Math.max(c.replyCount || 0, c.replies?.length || 0),
             0
@@ -1062,6 +1085,8 @@ export function YouTubeWatchViewer({
           setComments([]);
           setTotalCommentsCount(0);
           setCommentsDisabled(Boolean(data.commentsDisabled));
+          setHasMoreComments(false);
+          setCommentsNextCursor(null);
           setCommentsError(data.error || 'No se pudieron cargar los comentarios de este video.');
           setSelectedCommentIds(new Set());
         }
@@ -1070,6 +1095,8 @@ export function YouTubeWatchViewer({
         setComments([]);
         setTotalCommentsCount(0);
         setCommentsDisabled(false);
+        setHasMoreComments(false);
+        setCommentsNextCursor(null);
         setCommentsError('Error de conexión al consultar los comentarios reales de YouTube.');
         setSelectedCommentIds(new Set());
       } finally {
@@ -1083,6 +1110,69 @@ export function YouTubeWatchViewer({
       isMounted = false;
     };
   }, [currentVideo.id, apiKey, commentsReloadTick]);
+
+  const handleLoadMoreComments = async () => {
+    if (isLoadingMoreComments || !hasMoreComments) return;
+    const targetVideoId = currentVideo.id;
+    const currentCommentsCount = comments.length;
+    const existingIds = new Set(comments.map((c) => c.id));
+
+    setIsLoadingMoreComments(true);
+    setCommentsLoadMoreError(null);
+
+    try {
+      const q = new URLSearchParams({
+        videoId: targetVideoId,
+        limit: '200',
+        offset: String(currentCommentsCount),
+      });
+      if (commentsNextCursor) q.set('cursor', commentsNextCursor);
+      if (apiKey) q.set('apiKey', apiKey);
+
+      const res = await fetch(`/api/youtube/comments?${q.toString()}`, { cache: 'no-store' });
+      const data: VideoCommentsData & { error?: string } = await res.json();
+      if (currentVideoIdRef.current !== targetVideoId) return;
+
+      if (res.ok) {
+        const incoming: YouTubeCommentItem[] = Array.isArray(data.comments) ? data.comments : [];
+        const uniqueIncoming = incoming.filter((c) => !existingIds.has(c.id));
+
+        if (uniqueIncoming.length > 0) {
+          setComments((prev) => {
+            const seen = new Set(prev.map((c) => c.id));
+            return [...prev, ...uniqueIncoming.filter((c) => !seen.has(c.id))];
+          });
+          setSelectedCommentIds((prev) => {
+            if (prev.size === currentCommentsCount) {
+              const next = new Set(prev);
+              uniqueIncoming.forEach((c) => next.add(c.id));
+              return next;
+            }
+            return prev;
+          });
+        }
+
+        if (typeof data.totalResults === 'number') {
+          setTotalCommentsCount((prev) => Math.max(prev, data.totalResults));
+        }
+
+        const stillHasMore =
+          Boolean(data.hasMore) && (uniqueIncoming.length > 0 || Boolean(data.nextCursor));
+        setHasMoreComments(stillHasMore);
+        setCommentsNextCursor(stillHasMore ? data.nextCursor || null : null);
+      } else {
+        setCommentsLoadMoreError(data.error || 'No se pudieron cargar más comentarios.');
+      }
+    } catch {
+      if (currentVideoIdRef.current === targetVideoId) {
+        setCommentsLoadMoreError('Error de conexión al cargar más comentarios.');
+      }
+    } finally {
+      if (currentVideoIdRef.current === targetVideoId) {
+        setIsLoadingMoreComments(false);
+      }
+    }
+  };
 
   // 3. Cargar videos relacionados reales SIEMPRE (para la columna derecha en escritorio/tablet y para la skin móvil)
   useEffect(() => {
@@ -1452,6 +1542,9 @@ export function YouTubeWatchViewer({
           isLoadingComments={isLoadingComments}
           commentsDisabled={commentsDisabled}
           commentsError={commentsError}
+          hasMoreComments={hasMoreComments}
+          isLoadingMoreComments={isLoadingMoreComments}
+          commentsLoadMoreError={commentsLoadMoreError}
           commentsViewMode={commentsViewMode}
           commentsSortBy={commentsSortBy}
           expandedReplyThreads={expandedReplyThreads}
@@ -1462,6 +1555,7 @@ export function YouTubeWatchViewer({
           autoplayNext={autoplayNext}
           onToggleAutoplayNext={handleToggleAutoplayNext}
           onLoadMoreRelated={handleLoadMoreRelated}
+          onLoadMoreComments={handleLoadMoreComments}
           onSelectVideo={(nextVideo) => setCurrentVideo(nextVideo)}
           onBackToResults={onBackToResults}
           onNavigateToSearch={(searchTerm?: string) => {
@@ -2262,6 +2356,34 @@ export function YouTubeWatchViewer({
                         </div>
                       );
                     })}
+
+                    {hasMoreComments && (
+                      <div className="pt-4 flex flex-col items-center gap-2">
+                        {commentsLoadMoreError && (
+                          <p className="text-xs text-[#CC0000] dark:text-rose-400 text-center">
+                            {commentsLoadMoreError}
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleLoadMoreComments}
+                          disabled={isLoadingMoreComments}
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 px-5 py-2.5 text-xs font-bold text-[#0F0F0F] dark:text-slate-100 transition-colors disabled:opacity-60 cursor-pointer"
+                        >
+                          {isLoadingMoreComments ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-rose-400" />
+                              <span>Cargando más comentarios...</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Mostrar más comentarios</span>
+                              <ChevronDown className="h-4 w-4" />
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -2292,44 +2414,45 @@ export function YouTubeWatchViewer({
               </>
             )}
           </div>
+        </div>
 
-          {/* 7. LISTA DE REPRODUCCIÓN ACTIVA (Si se abrió desde una playlist) */}
+        {/* COLUMNA DERECHA: LISTA COMPLETA DE REPRODUCCIÓN (si aplica) + VIDEOS RELACIONADOS AL FINAL */}
+        <aside className="w-full lg:w-[360px] xl:w-[402px] shrink-0 space-y-4">
           {activePlaylist && activePlaylist.items.length > 0 && (
-            <div className="rounded-2xl border border-black/[0.08] bg-white p-4 sm:p-5 space-y-4 dark:border-slate-800 dark:bg-slate-900/60">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-black/[0.06] dark:border-slate-800">
-                <div className="flex items-center gap-3 min-w-0">
+            <div className="rounded-2xl border border-black/[0.08] bg-white p-3.5 space-y-3 dark:border-slate-800 dark:bg-slate-900/60">
+              <div className="space-y-2.5 pb-3 border-b border-black/[0.06] dark:border-slate-800">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm shrink-0"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm shrink-0"
                     style={{ backgroundColor: activePlaylist.color || '#CC0000' }}
                   >
-                    <ListMusic className="h-5 w-5" />
+                    <ListMusic className="h-4 w-4" />
                   </div>
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm sm:text-base font-bold text-[#0F0F0F] dark:text-white font-heading truncate">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading truncate">
                         {activePlaylist.name}
                       </h3>
                       {isReorderingPlaylist && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-rose-400 shrink-0" />
                       )}
                     </div>
-                    <p className="text-xs font-mono text-[#606060] dark:text-slate-400">
+                    <p className="text-[11px] font-mono text-[#606060] dark:text-slate-400 truncate">
                       {effectivePlaylistIndex >= 0
                         ? `Reproduciendo ${effectivePlaylistIndex + 1} de ${activePlaylist.items.length}`
-                        : `${activePlaylist.items.length} videos en esta lista`}{' '}
-                      · Arrastra o usa ↑ ↓ para reordenar
+                        : `${activePlaylist.items.length} videos en esta lista`}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handlePlaylistPrev}
                     disabled={activePlaylist.items.length <= 1}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
                   >
-                    <SkipBack className="h-3.5 w-3.5" />
+                    <SkipBack className="h-3 w-3" />
                     <span>Anterior</span>
                   </button>
 
@@ -2337,41 +2460,41 @@ export function YouTubeWatchViewer({
                     type="button"
                     onClick={handlePlaylistNext}
                     disabled={activePlaylist.items.length <= 1}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] disabled:opacity-40 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#0F0F0F] hover:bg-[#272727] disabled:opacity-40 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     <span>Siguiente</span>
-                    <SkipForward className="h-3.5 w-3.5" />
+                    <SkipForward className="h-3 w-3" />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsPlaylistShuffle((prev) => !prev)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
                       isPlaylistShuffle
                         ? 'bg-[#CC0000] text-white dark:bg-rose-600'
                         : 'bg-[#F2F2F2] text-[#606060] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
-                    <Shuffle className="h-3.5 w-3.5" />
+                    <Shuffle className="h-3 w-3" />
                     <span>Aleatorio</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsPlaylistAutoplay((prev) => !prev)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-all cursor-pointer ${
                       isPlaylistAutoplay
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
                         : 'bg-[#F2F2F2] text-[#606060] border-transparent hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-400'
                     }`}
                   >
-                    <Repeat className="h-3.5 w-3.5" />
+                    <Repeat className="h-3 w-3" />
                     <span>Continuo: {isPlaylistAutoplay ? 'ON' : 'OFF'}</span>
                   </button>
                 </div>
               </div>
 
-              <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+              <div className="space-y-1.5">
                 {activePlaylist.items.map((item, idx) => {
                   const isCurrent = idx === effectivePlaylistIndex;
                   const isDragging = draggedPlaylistIdx === idx;
@@ -2416,34 +2539,34 @@ export function YouTubeWatchViewer({
                         setDragOverPlaylistIdx(null);
                       }}
                       onClick={() => handleSelectPlaylistIndex(idx)}
-                      className={`group flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                      className={`group flex items-center justify-between gap-2 p-2 rounded-xl border transition-all cursor-pointer select-none ${
                         isDragging
                           ? 'opacity-50 border-dashed border-[#CC0000] dark:border-rose-500'
                           : isDropTarget
                           ? 'border-[#CC0000] ring-2 ring-[#CC0000]/25 bg-red-50/50 dark:border-rose-500 dark:ring-rose-500/25 dark:bg-rose-950/20'
                           : isCurrent
                           ? 'border-[#CC0000]/50 bg-red-50/70 dark:border-rose-500 dark:bg-rose-950/25'
-                          : 'border-black/[0.08] bg-[#F8F8F8] hover:bg-[#F2F2F2] dark:border-slate-800 dark:bg-slate-900/40 dark:hover:bg-slate-800/50'
+                          : 'border-black/[0.06] bg-[#F8F8F8] hover:bg-[#F2F2F2] dark:border-slate-800 dark:bg-slate-900/40 dark:hover:bg-slate-800/50'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
                         <span
                           onClick={(e) => e.stopPropagation()}
                           title="Arrastrar para reordenar"
                           className="text-neutral-400 hover:text-[#0F0F0F] dark:text-slate-500 dark:hover:text-slate-200 cursor-grab active:cursor-grabbing shrink-0"
                         >
-                          <GripVertical className="h-4 w-4" />
+                          <GripVertical className="h-3.5 w-3.5" />
                         </span>
 
-                        <div className="w-6 text-center font-mono text-xs font-bold shrink-0">
+                        <div className="w-5 text-center font-mono text-[11px] font-bold shrink-0">
                           {isCurrent ? (
-                            <Play className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400 fill-current mx-auto" />
+                            <Play className="h-3 w-3 text-[#CC0000] dark:text-rose-400 fill-current mx-auto" />
                           ) : (
                             <span className="text-[#606060] dark:text-slate-400">{idx + 1}</span>
                           )}
                         </div>
 
-                        <div className="relative h-12 w-20 rounded-lg overflow-hidden bg-neutral-900 shrink-0">
+                        <div className="relative h-11 w-20 rounded-md overflow-hidden bg-neutral-900 shrink-0">
                           <img
                             src={
                               item.thumbnailUrl ||
@@ -2454,7 +2577,7 @@ export function YouTubeWatchViewer({
                             className="h-full w-full object-cover"
                           />
                           {item.durationText && item.durationText !== '0:00' && (
-                            <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[9px] font-mono text-white">
+                            <span className="absolute bottom-0.5 right-0.5 rounded bg-black/80 px-1 py-0.5 text-[9px] font-mono text-white leading-none">
                               {item.durationText}
                             </span>
                           )}
@@ -2462,7 +2585,7 @@ export function YouTubeWatchViewer({
 
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <h4
-                            className={`text-xs font-bold truncate ${
+                            className={`text-xs font-semibold leading-snug line-clamp-2 ${
                               isCurrent
                                 ? 'text-[#CC0000] dark:text-rose-400'
                                 : 'text-[#0F0F0F] dark:text-slate-200 group-hover:text-[#CC0000] dark:group-hover:text-rose-400'
@@ -2477,7 +2600,7 @@ export function YouTubeWatchViewer({
                       </div>
 
                       <div
-                        className="flex items-center gap-1 shrink-0"
+                        className="flex items-center gap-0.5 shrink-0"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
@@ -2489,9 +2612,9 @@ export function YouTubeWatchViewer({
                           }}
                           title="Subir en la lista"
                           aria-label="Subir en la lista"
-                          className="p-1.5 rounded-lg border border-black/10 bg-white hover:bg-[#F2F2F2] text-[#606060] hover:text-[#0F0F0F] disabled:opacity-30 disabled:pointer-events-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                          className="p-1 rounded-md border border-black/10 bg-white hover:bg-[#F2F2F2] text-[#606060] hover:text-[#0F0F0F] disabled:opacity-30 disabled:pointer-events-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                         >
-                          <ArrowUp className="h-3.5 w-3.5" />
+                          <ArrowUp className="h-3 w-3" />
                         </button>
 
                         <button
@@ -2503,9 +2626,9 @@ export function YouTubeWatchViewer({
                           }}
                           title="Bajar en la lista"
                           aria-label="Bajar en la lista"
-                          className="p-1.5 rounded-lg border border-black/10 bg-white hover:bg-[#F2F2F2] text-[#606060] hover:text-[#0F0F0F] disabled:opacity-30 disabled:pointer-events-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                          className="p-1 rounded-md border border-black/10 bg-white hover:bg-[#F2F2F2] text-[#606060] hover:text-[#0F0F0F] disabled:opacity-30 disabled:pointer-events-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                         >
-                          <ArrowDown className="h-3.5 w-3.5" />
+                          <ArrowDown className="h-3 w-3" />
                         </button>
                       </div>
                     </div>
@@ -2514,121 +2637,129 @@ export function YouTubeWatchViewer({
               </div>
             </div>
           )}
-        </div>
 
-        {/* COLUMNA DERECHA: LISTA DE VIDEOS RELACIONADOS (Siempre visible, estética Imagen 3) */}
-        <aside className="w-full lg:w-[360px] xl:w-[402px] shrink-0 space-y-3">
-          {/* Chips de filtro de videos relacionados */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            <button
-              type="button"
-              onClick={() => setRelatedFilter('all')}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                relatedFilter === 'all'
-                  ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
-                  : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              Todos
-            </button>
-            <button
-              type="button"
-              onClick={() => setRelatedFilter('channel')}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer truncate max-w-[200px] ${
-                relatedFilter === 'channel'
-                  ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
-                  : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              De {activeChannelName}
-            </button>
-          </div>
+          {/* Videos relacionados (siempre al final, después de la lista de reproducción si existe) */}
+          <div className="space-y-3">
+            {activePlaylist && activePlaylist.items.length > 0 && (
+              <div className="pt-1 border-t border-black/[0.08] dark:border-slate-800">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
+                  Videos relacionados
+                </h3>
+              </div>
+            )}
 
-          {isLoadingRelated ? (
-            <div className="space-y-3">
-              {[0, 1, 2, 3, 4, 5].map((idx) => (
-                <div key={idx} className="flex gap-2.5 animate-pulse">
-                  <div className="w-40 aspect-video rounded-lg bg-[#F2F2F2] dark:bg-slate-800 shrink-0" />
-                  <div className="flex-1 space-y-2 py-1">
-                    <div className="h-3.5 bg-[#F2F2F2] dark:bg-slate-800 rounded w-11/12" />
-                    <div className="h-3.5 bg-[#F2F2F2] dark:bg-slate-800 rounded w-3/4" />
-                    <div className="h-3 bg-[#F2F2F2] dark:bg-slate-800 rounded w-1/2" />
-                  </div>
-                </div>
-              ))}
+            {/* Chips de filtro de videos relacionados */}
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              <button
+                type="button"
+                onClick={() => setRelatedFilter('all')}
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  relatedFilter === 'all'
+                    ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
+                    : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                Todos
+              </button>
+              <button
+                type="button"
+                onClick={() => setRelatedFilter('channel')}
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer truncate max-w-[200px] ${
+                  relatedFilter === 'channel'
+                    ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
+                    : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                De {activeChannelName}
+              </button>
             </div>
-          ) : filteredRelatedVideos.length === 0 ? (
-            <div className="rounded-xl bg-[#F8F8F8] dark:bg-slate-800/40 p-6 text-center text-xs text-[#606060] dark:text-slate-400">
-              {relatedFilter === 'channel'
-                ? 'No se encontraron más videos de este canal en las sugerencias.'
-                : 'No hay videos relacionados disponibles para este video.'}
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {filteredRelatedVideos.map((rel) => (
-                <button
-                  key={rel.id}
-                  type="button"
-                  onClick={() => setCurrentVideo(rel)}
-                  className="w-full flex items-start gap-2.5 rounded-xl p-1 hover:bg-[#F2F2F2]/70 dark:hover:bg-slate-800/50 text-left transition-colors cursor-pointer group"
-                >
-                  <div className="relative w-40 aspect-video rounded-lg overflow-hidden bg-neutral-900 shrink-0">
-                    <img
-                      src={
-                        rel.thumbnailUrl ||
-                        `https://i.ytimg.com/vi/${rel.id}/hqdefault.jpg`
-                      }
-                      alt={rel.title}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                    />
-                    {rel.durationText && rel.durationText !== '0:00' && (
-                      <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[11px] font-medium text-white tabular-nums leading-none">
-                        {rel.durationText}
-                      </span>
-                    )}
-                  </div>
 
-                  <div className="flex-1 min-w-0 space-y-0.5 pt-0.5">
-                    <h4 className="text-[14px] font-medium text-[#0F0F0F] dark:text-slate-100 group-hover:text-[#CC0000] dark:group-hover:text-rose-400 leading-[19px] line-clamp-2 transition-colors">
-                      {rel.title}
-                    </h4>
-                    <p className="text-[12px] text-[#606060] dark:text-slate-400 truncate pt-0.5">
-                      {rel.channelTitle}
-                    </p>
-                    {(rel.viewCountText || rel.publishedAt) && (
-                      <p className="text-[12px] text-[#606060] dark:text-slate-500 truncate tabular-nums">
-                        {[rel.viewCountText, rel.publishedAt].filter(Boolean).join(' · ')}
-                      </p>
-                    )}
+            {isLoadingRelated ? (
+              <div className="space-y-3">
+                {[0, 1, 2, 3, 4, 5].map((idx) => (
+                  <div key={idx} className="flex gap-2.5 animate-pulse">
+                    <div className="w-40 aspect-video rounded-lg bg-[#F2F2F2] dark:bg-slate-800 shrink-0" />
+                    <div className="flex-1 space-y-2 py-1">
+                      <div className="h-3.5 bg-[#F2F2F2] dark:bg-slate-800 rounded w-11/12" />
+                      <div className="h-3.5 bg-[#F2F2F2] dark:bg-slate-800 rounded w-3/4" />
+                      <div className="h-3 bg-[#F2F2F2] dark:bg-slate-800 rounded w-1/2" />
+                    </div>
                   </div>
-                </button>
-              ))}
-
-              {hasMoreRelated && relatedFilter === 'all' && (
-                <div className="pt-2">
+                ))}
+              </div>
+            ) : filteredRelatedVideos.length === 0 ? (
+              <div className="rounded-xl bg-[#F8F8F8] dark:bg-slate-800/40 p-6 text-center text-xs text-[#606060] dark:text-slate-400">
+                {relatedFilter === 'channel'
+                  ? 'No se encontraron más videos de este canal en las sugerencias.'
+                  : 'No hay videos relacionados disponibles para este video.'}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredRelatedVideos.map((rel) => (
                   <button
+                    key={rel.id}
                     type="button"
-                    onClick={handleLoadMoreRelated}
-                    disabled={isLoadingMoreRelated}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white hover:bg-[#F2F2F2] dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 transition-colors disabled:opacity-60 cursor-pointer"
+                    onClick={() => setCurrentVideo(rel)}
+                    className="w-full flex items-start gap-2.5 rounded-xl p-1 hover:bg-[#F2F2F2]/70 dark:hover:bg-slate-800/50 text-left transition-colors cursor-pointer group"
                   >
-                    {isLoadingMoreRelated ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-rose-400" />
-                        <span>Cargando más videos...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Mostrar más videos relacionados</span>
-                        <ChevronDown className="h-4 w-4" />
-                      </>
-                    )}
+                    <div className="relative w-40 aspect-video rounded-lg overflow-hidden bg-neutral-900 shrink-0">
+                      <img
+                        src={
+                          rel.thumbnailUrl ||
+                          `https://i.ytimg.com/vi/${rel.id}/hqdefault.jpg`
+                        }
+                        alt={rel.title}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      />
+                      {rel.durationText && rel.durationText !== '0:00' && (
+                        <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[11px] font-medium text-white tabular-nums leading-none">
+                          {rel.durationText}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0 space-y-0.5 pt-0.5">
+                      <h4 className="text-[14px] font-medium text-[#0F0F0F] dark:text-slate-100 group-hover:text-[#CC0000] dark:group-hover:text-rose-400 leading-[19px] line-clamp-2 transition-colors">
+                        {rel.title}
+                      </h4>
+                      <p className="text-[12px] text-[#606060] dark:text-slate-400 truncate pt-0.5">
+                        {rel.channelTitle}
+                      </p>
+                      {(rel.viewCountText || rel.publishedAt) && (
+                        <p className="text-[12px] text-[#606060] dark:text-slate-500 truncate tabular-nums">
+                          {[rel.viewCountText, rel.publishedAt].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
+                    </div>
                   </button>
-                </div>
-              )}
-            </div>
-          )}
+                ))}
+
+                {hasMoreRelated && relatedFilter === 'all' && (
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={handleLoadMoreRelated}
+                      disabled={isLoadingMoreRelated}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white hover:bg-[#F2F2F2] dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                      {isLoadingMoreRelated ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-rose-400" />
+                          <span>Cargando más videos...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Mostrar más videos relacionados</span>
+                          <ChevronDown className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </aside>
       </div>
 

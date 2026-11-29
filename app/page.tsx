@@ -466,7 +466,7 @@ export default function HomePage() {
         />
 
         {/* 3. ÁREA CENTRAL DE TRABAJO */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+        <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
           <main
             className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 ${
               activeTab === 'home' && !activeWatchVideo

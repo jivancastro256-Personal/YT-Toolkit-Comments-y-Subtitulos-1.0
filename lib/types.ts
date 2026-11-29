@@ -162,6 +162,8 @@ export interface VideoCommentsData {
   totalResults: number;
   comments: YouTubeCommentItem[];
   commentsDisabled?: boolean;
+  hasMore?: boolean;
+  nextCursor?: string | null;
   fetchedAt: number;
 }
 
