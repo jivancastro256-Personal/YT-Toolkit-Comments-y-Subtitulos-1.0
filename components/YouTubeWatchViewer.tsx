@@ -75,6 +75,7 @@ import { MobileYouTubeWatchSkin } from '@/components/skins/MobileYouTubeWatchSki
 import { MobileReproductorSkin } from '@/components/skins/MobileReproductorSkin';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { formatDuration, parseDurationTextToSeconds } from '@/lib/youtube';
+import { useBackgroundAudioBridge } from '@/lib/useBackgroundAudioBridge';
 
 interface YouTubeWatchViewerProps {
   video: YouTubeSearchResultItem;
@@ -517,14 +518,56 @@ export function YouTubeWatchViewer({
     };
   }, [isYoutubeMobileSkinActive, isReproductorMobileSkinActive, isViewingPauResults]);
 
+  const isDefaultPlayerEnabled =
+    !isYoutubeMobileSkinActive && !isReproductorMobileSkinActive && !isViewingPauResults;
+
+  const { isBackgroundAudioActive } = useBackgroundAudioBridge({
+    enabled: isDefaultPlayerEnabled,
+    videoId: currentVideo.id,
+    title: currentVideo.title,
+    channelTitle: currentVideo.channelTitle || 'Canal de YouTube',
+    thumbnailUrl: currentVideo.thumbnailUrl,
+    durationSec: parseDurationTextToSeconds(currentVideo.durationText) || 0,
+    ytPlayerRef: desktopYtPlayerRef,
+    ytReady: desktopYtReady,
+    onNextTrack: () => {
+      if (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) {
+        handlePlaylistNext();
+      } else if (relatedVideos[0]) {
+        setCurrentVideo(relatedVideos[0]);
+      }
+    },
+    onPrevTrack: () => {
+      if (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) {
+        handlePlaylistPrev();
+      } else {
+        desktopYtPlayerRef.current?.seekTo?.(0, true);
+      }
+    },
+    onTrackEndedInBackground: () => {
+      if (handlePlaylistEndedNextRef.current()) {
+        return;
+      }
+      if (autoplayNext && relatedVideos[0]) {
+        setCurrentVideo(relatedVideos[0]);
+      }
+    },
+  });
+
   useEffect(() => {
-    if (isYoutubeMobileSkinActive || isReproductorMobileSkinActive) return;
+    if (isYoutubeMobileSkinActive || isReproductorMobileSkinActive || isBackgroundAudioActive) return;
     if (desktopLoadedVideoIdRef.current === currentVideo.id) return;
     desktopLoadedVideoIdRef.current = currentVideo.id;
     if (desktopYtReady && desktopYtPlayerRef.current?.loadVideoById) {
       desktopYtPlayerRef.current.loadVideoById(currentVideo.id);
     }
-  }, [currentVideo.id, desktopYtReady, isYoutubeMobileSkinActive, isReproductorMobileSkinActive]);
+  }, [
+    currentVideo.id,
+    desktopYtReady,
+    isYoutubeMobileSkinActive,
+    isReproductorMobileSkinActive,
+    isBackgroundAudioActive,
+  ]);
 
   const [isDescExpanded, setIsDescExpanded] = useState(false);
   const [copiedTags, setCopiedTags] = useState(false);

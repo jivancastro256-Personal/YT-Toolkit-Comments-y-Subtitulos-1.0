@@ -42,6 +42,8 @@ import {
 } from '@/lib/types';
 import { LiveChatDownloader } from '@/components/LiveChatDownloader';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
+import { useBackgroundAudioBridge } from '@/lib/useBackgroundAudioBridge';
+import { parseDurationTextToSeconds } from '@/lib/youtube';
 
 function formatViewsCompact(viewCount?: string, viewCountText?: string): string {
   if (viewCount && /^\d+$/.test(viewCount)) {
@@ -416,17 +418,60 @@ export function MobileYouTubeWatchSkin({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const title = fullMetadata?.title || video.title;
+  const channelTitle = fullMetadata?.channelTitle || video.channelTitle || 'Canal de YouTube';
+  const durationSeconds =
+    fullMetadata?.durationSeconds ||
+    parseDurationTextToSeconds(video.durationText) ||
+    0;
+
+  const { isBackgroundAudioActive } = useBackgroundAudioBridge({
+    videoId: video.id,
+    title,
+    channelTitle,
+    thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url,
+    durationSec: durationSeconds,
+    ytPlayerRef,
+    ytReady,
+    onNextTrack: () => {
+      if (playlist && playlist.items.length > 0 && onPlaylistNext) {
+        onPlaylistNext();
+        return;
+      }
+      const nextItem = relatedVideosRef.current[0];
+      if (nextItem) {
+        onSelectVideoRef.current(nextItem);
+      }
+    },
+    onPrevTrack: () => {
+      if (playlist && playlist.items.length > 0 && onPlaylistPrev) {
+        onPlaylistPrev();
+        return;
+      }
+      ytPlayerRef.current?.seekTo?.(0, true);
+    },
+    onTrackEndedInBackground: () => {
+      if (onPlaylistEndedNextRef.current?.()) {
+        return;
+      }
+      if (autoplayNextRef.current) {
+        const nextItem = relatedVideosRef.current[0];
+        if (nextItem) {
+          onSelectVideoRef.current(nextItem);
+        }
+      }
+    },
+  });
+
   // Cambiar de video usando loadVideoById sin destruir el reproductor
   useEffect(() => {
+    if (isBackgroundAudioActive) return;
     if (loadedVideoIdRef.current === video.id) return;
     loadedVideoIdRef.current = video.id;
     if (ytReady && ytPlayerRef.current?.loadVideoById) {
       ytPlayerRef.current.loadVideoById(video.id);
     }
-  }, [video.id, ytReady]);
-
-  const title = fullMetadata?.title || video.title;
-  const channelTitle = fullMetadata?.channelTitle || video.channelTitle || 'Canal de YouTube';
+  }, [video.id, ytReady, isBackgroundAudioActive]);
   const viewsText = formatViewsCompact(fullMetadata?.viewCount, video.viewCountText);
   const publishedText =
     fullMetadata?.publishedAt ||

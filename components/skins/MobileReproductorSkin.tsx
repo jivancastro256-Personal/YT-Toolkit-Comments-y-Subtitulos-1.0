@@ -34,6 +34,7 @@ import {
 } from '@/lib/types';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { parseDurationTextToSeconds } from '@/lib/youtube';
+import { useBackgroundAudioBridge } from '@/lib/useBackgroundAudioBridge';
 
 const MAX_MIX_QUEUE_ITEMS = 25;
 
@@ -563,21 +564,56 @@ export function MobileReproductorSkin({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Cambiar de video sin desmontar el reproductor
+  const title = fullMetadata?.title || video.title;
+  const channelTitle = fullMetadata?.channelTitle || video.channelTitle || 'Canal de YouTube';
+  const effectiveDurationSec = durationSec > 0 ? durationSec : 0;
+  const displayTimeSec = isScrubbing ? scrubTimeSec : currentTimeSec;
+  const progressPercent =
+    effectiveDurationSec > 0
+      ? Math.max(0, Math.min(100, (displayTimeSec / effectiveDurationSec) * 100))
+      : 0;
+
+  const isFullscreenView = isLandscape || isNativeFullscreen || isManualFullscreen;
+
+  const {
+    isBackgroundAudioActive,
+    notifyExplicitPause,
+    notifyExplicitPlay,
+    notifyExplicitSeek,
+  } = useBackgroundAudioBridge({
+    videoId: video.id,
+    title,
+    channelTitle,
+    thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url,
+    durationSec: effectiveDurationSec,
+    ytPlayerRef,
+    ytReady,
+    isPlaying,
+    onSyncForegroundState: (timeSec, playing) => {
+      setCurrentTimeSec(timeSec);
+      setIsPlaying(playing);
+    },
+    onNextTrack: handleNextTrack,
+    onPrevTrack: handlePrevTrack,
+    onTrackEndedInBackground: handleNextTrack,
+  });
+
+  // Cambiar de video sin desmontar el reproductor (si cambió en segundo plano, esperar al volver a primer plano)
   useEffect(() => {
+    if (isBackgroundAudioActive) return;
     if (loadedVideoIdRef.current === video.id) return;
     loadedVideoIdRef.current = video.id;
     if (ytReady && ytPlayerRef.current?.loadVideoById) {
       ytPlayerRef.current.loadVideoById(video.id);
       setIsPlaying(true);
     }
-  }, [video.id, ytReady]);
+  }, [video.id, ytReady, isBackgroundAudioActive]);
 
   // Sondeo ligero para mantener barra de tiempo y reloj sincronizados
   useEffect(() => {
     if (!ytReady) return;
     const timer = setInterval(() => {
-      if (isScrubbing) return;
+      if (isScrubbing || isBackgroundAudioActive) return;
       const player = ytPlayerRef.current;
       if (!player) return;
       const t = player.getCurrentTime?.();
@@ -596,15 +632,17 @@ export function MobileReproductorSkin({
     }, 350);
 
     return () => clearInterval(timer);
-  }, [ytReady, isScrubbing]);
+  }, [ytReady, isScrubbing, isBackgroundAudioActive]);
 
   const handleTogglePlayPause = () => {
     const player = ytPlayerRef.current;
     if (!player) return;
     if (isPlaying) {
+      notifyExplicitPause();
       player.pauseVideo?.();
       setIsPlaying(false);
     } else {
+      notifyExplicitPlay();
       player.playVideo?.();
       setIsPlaying(true);
     }
@@ -634,6 +672,7 @@ export function MobileReproductorSkin({
     };
 
     player?.seekTo?.(nextTarget, true);
+    notifyExplicitSeek(nextTarget);
     setCurrentTimeSec(nextTarget);
 
     setSeekFeedbackText(nextTotalDelta > 0 ? `+${nextTotalDelta}s` : `${nextTotalDelta}s`);
@@ -644,17 +683,6 @@ export function MobileReproductorSkin({
       setSeekFeedbackText(null);
     }, 950);
   };
-
-  const title = fullMetadata?.title || video.title;
-  const channelTitle = fullMetadata?.channelTitle || video.channelTitle || 'Canal de YouTube';
-  const effectiveDurationSec = durationSec > 0 ? durationSec : 0;
-  const displayTimeSec = isScrubbing ? scrubTimeSec : currentTimeSec;
-  const progressPercent =
-    effectiveDurationSec > 0
-      ? Math.max(0, Math.min(100, (displayTimeSec / effectiveDurationSec) * 100))
-      : 0;
-
-  const isFullscreenView = isLandscape || isNativeFullscreen || isManualFullscreen;
 
   const scheduleFadeOutVideoOverlay = () => {
     if (videoOverlayTimerRef.current) {
@@ -707,6 +735,7 @@ export function MobileReproductorSkin({
   }, [isFullscreenView, isPlaying, isScrubbing]);
 
   const handleCloseMiniPlayer = () => {
+    notifyExplicitPause();
     try {
       ytPlayerRef.current?.pauseVideo?.();
     } catch {
@@ -1062,12 +1091,14 @@ export function MobileReproductorSkin({
                       onMouseUp={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
                         ytPlayerRef.current?.seekTo?.(val, true);
+                        notifyExplicitSeek(val);
                         setIsScrubbing(false);
                         scheduleHideFullscreenHud();
                       }}
                       onTouchEnd={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
                         ytPlayerRef.current?.seekTo?.(val, true);
+                        notifyExplicitSeek(val);
                         setIsScrubbing(false);
                         scheduleHideFullscreenHud();
                       }}
@@ -1155,11 +1186,13 @@ export function MobileReproductorSkin({
                       onMouseUp={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
                         ytPlayerRef.current?.seekTo?.(val, true);
+                        notifyExplicitSeek(val);
                         setIsScrubbing(false);
                       }}
                       onTouchEnd={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
                         ytPlayerRef.current?.seekTo?.(val, true);
+                        notifyExplicitSeek(val);
                         setIsScrubbing(false);
                       }}
                       aria-label="Posición del video"
