@@ -81,5 +81,6 @@ export function useMobilePlayerSkin() {
     isLandscape,
     isSkinLoaded,
     isYoutubeMobileSkinActive: isMobileViewport && activeSkinId === 'youtube_mobile',
+    isReproductorMobileSkinActive: isMobileViewport && activeSkinId === 'skin_reproductor',
   };
 }

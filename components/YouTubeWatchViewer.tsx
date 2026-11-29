@@ -72,6 +72,7 @@ import {
 } from '@/lib/prompt-library';
 import { useMobilePlayerSkin } from '@/lib/useMobilePlayerSkin';
 import { MobileYouTubeWatchSkin } from '@/components/skins/MobileYouTubeWatchSkin';
+import { MobileReproductorSkin } from '@/components/skins/MobileReproductorSkin';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { formatDuration, parseDurationTextToSeconds } from '@/lib/youtube';
 
@@ -214,7 +215,8 @@ export function YouTubeWatchViewer({
     setIsPlaylistAutoplay(playlistContext?.autoplayNext ?? true);
   }
 
-  const { activeSkin, isLandscape, isYoutubeMobileSkinActive } = useMobilePlayerSkin();
+  const { activeSkin, isLandscape, isYoutubeMobileSkinActive, isReproductorMobileSkinActive } =
+    useMobilePlayerSkin();
   const [relatedVideos, setRelatedVideos] = useState<YouTubeSearchResultItem[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState<boolean>(false);
   const [hasMoreRelated, setHasMoreRelated] = useState<boolean>(false);
@@ -1244,7 +1246,7 @@ export function YouTubeWatchViewer({
         const q = new URLSearchParams({
           videoId: currentVideo.id,
           q: currentVideo.title || '',
-          limit: '12',
+          limit: '20',
         });
         const res = await fetch(`/api/youtube/related?${q.toString()}`, { cache: 'no-store' });
         const data = await res.json();
@@ -1652,6 +1654,51 @@ export function YouTubeWatchViewer({
           onTogglePlaylistAutoplay={() => setIsPlaylistAutoplay((prev) => !prev)}
           onReorderPlaylistItems={(from, to) => void handleReorderPlaylistItems(from, to)}
           onPlaylistEndedNext={handlePlaylistEndedNext}
+        />
+        {playlistModalEl}
+      </>
+    );
+  }
+
+  if (isReproductorMobileSkinActive) {
+    return (
+      <>
+        <MobileReproductorSkin
+          video={currentVideo}
+          fullMetadata={fullMetadata}
+          fallbackMetadata={fallbackMetadata}
+          isLoadingMetadata={isLoadingMetadata}
+          isLandscape={isLandscape}
+          isFavorite={isFavorite}
+          isSavingFavorite={isSavingFavorite}
+          favoriteToast={favoriteToast}
+          playlistToast={playlistToast}
+          copiedVideoLink={copiedVideoLink}
+          relatedVideos={relatedVideos}
+          isLoadingRelated={isLoadingRelated}
+          onSelectVideo={(nextVideo) => setCurrentVideo(nextVideo)}
+          onBackToResults={onBackToResults}
+          onGoHome={() => {
+            if (onGoHome) {
+              onGoHome();
+            } else {
+              onBackToResults();
+            }
+          }}
+          onNavigateToSearch={(searchTerm?: string) => {
+            if (onNavigateToSearch) {
+              onNavigateToSearch(searchTerm);
+            } else {
+              onBackToResults();
+            }
+          }}
+          onOpenChannel={onOpenChannel}
+          onToggleFavorite={handleToggleFavorite}
+          onOpenPlaylistModal={handleOpenPlaylistModal}
+          onCopyVideoLink={handleCopyVideoLink}
+          playlist={activePlaylist}
+          playlistIndex={effectivePlaylistIndex}
+          onSelectPlaylistItem={handleSelectPlaylistIndex}
         />
         {playlistModalEl}
       </>

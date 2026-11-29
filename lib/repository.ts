@@ -403,6 +403,27 @@ const DEFAULT_FALLBACK_MOBILE_SKINS: MobilePlayerSkinRecord[] = [
     createdAt: 0,
     updatedAt: 0,
   },
+  {
+    id: 'skin_reproductor',
+    name: 'Skin Reproductor',
+    description:
+      'Skin #2: barra superior completa con reproductor estático arriba, saltos acumulables de ±5s, cola de 20 videos relacionados con modo Al azar, mini reproductor continuo inferior y fullscreen horizontal.',
+    badgeLabel: 'Skin #2',
+    isActive: false,
+    isEnabled: true,
+    sortOrder: 3,
+    config: {
+      edgeToEdge: true,
+      hideMobileNavbar: false,
+      showAiTools: false,
+      collapsedComments: false,
+      showRelatedVideos: true,
+      autoplayDefault: true,
+      landscapeFullscreen: true,
+    },
+    createdAt: 0,
+    updatedAt: 0,
+  },
 ];
 
 // =====================================================================
@@ -1620,7 +1641,37 @@ export class SupabaseContentRepository implements IContentRepository {
       return DEFAULT_FALLBACK_MOBILE_SKINS;
     }
 
-    return data.map(mapMobileSkinFromRow);
+    const mapped = data.map(mapMobileSkinFromRow);
+    const existingIds = new Set(mapped.map((s) => s.id));
+    const missingBuiltIns = DEFAULT_FALLBACK_MOBILE_SKINS.filter((s) => !existingIds.has(s.id));
+
+    if (missingBuiltIns.length > 0) {
+      const nowIso = new Date().toISOString();
+      const { error: upsertErr } = await this.supabase
+        .from('mobile_player_skins')
+        .upsert(
+          missingBuiltIns.map((skin) => ({
+            id: skin.id,
+            name: skin.name,
+            description: skin.description,
+            badge_label: skin.badgeLabel,
+            is_active: false,
+            is_enabled: true,
+            sort_order: skin.sortOrder,
+            config: skin.config,
+            updated_at: nowIso,
+          })),
+          { onConflict: 'id' }
+        );
+
+      if (upsertErr) {
+        console.warn('No se pudieron sincronizar nuevas skins móviles en Supabase:', upsertErr.message);
+      }
+
+      return [...mapped, ...missingBuiltIns].sort((a, b) => a.sortOrder - b.sortOrder);
+    }
+
+    return mapped;
   }
 
   async getActiveMobilePlayerSkin(): Promise<MobilePlayerSkinRecord | null> {
@@ -1649,13 +1700,32 @@ export class SupabaseContentRepository implements IContentRepository {
       .update({ is_active: false, updated_at: nowIso })
       .neq('id', '');
 
-    const { error } = await this.supabase
+    const { data: updatedRows, error } = await this.supabase
       .from('mobile_player_skins')
       .update({ is_active: true, updated_at: nowIso })
-      .eq('id', skinId);
+      .eq('id', skinId)
+      .select('id');
 
-    if (error) {
-      console.warn(`Error activando skin móvil "${skinId}" en Supabase:`, error.message);
+    if (error || !updatedRows || updatedRows.length === 0) {
+      const fallbackSkin = DEFAULT_FALLBACK_MOBILE_SKINS.find((s) => s.id === skinId);
+      if (fallbackSkin) {
+        await this.supabase.from('mobile_player_skins').upsert(
+          {
+            id: fallbackSkin.id,
+            name: fallbackSkin.name,
+            description: fallbackSkin.description,
+            badge_label: fallbackSkin.badgeLabel,
+            is_active: true,
+            is_enabled: true,
+            sort_order: fallbackSkin.sortOrder,
+            config: fallbackSkin.config,
+            updated_at: nowIso,
+          },
+          { onConflict: 'id' }
+        );
+      } else if (error) {
+        console.warn(`Error activando skin móvil "${skinId}" en Supabase:`, error.message);
+      }
     }
 
     await this.setSetting('mobile_player_skin', skinId);

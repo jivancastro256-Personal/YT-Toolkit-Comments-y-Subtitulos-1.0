@@ -298,6 +298,16 @@ VALUES
     TRUE,
     2,
     '{"edgeToEdge": true, "hideMobileNavbar": true, "showAiTools": false, "collapsedComments": true, "showRelatedVideos": true, "autoplayDefault": true, "landscapeFullscreen": true}'::jsonb
+  ),
+  (
+    'skin_reproductor',
+    'Skin Reproductor',
+    'Barra superior completa con reproductor estático arriba, saltos acumulables de ±5s, cola de 20 videos relacionados con modo Al azar, minimización continua a mini reproductor inferior y fullscreen horizontal.',
+    'Skin #2 · Reproductor',
+    FALSE,
+    TRUE,
+    3,
+    '{"edgeToEdge": true, "hideMobileNavbar": false, "showAiTools": false, "collapsedComments": false, "showRelatedVideos": true, "autoplayDefault": true, "landscapeFullscreen": true}'::jsonb
   )
 ON CONFLICT (id) DO NOTHING;
 `;

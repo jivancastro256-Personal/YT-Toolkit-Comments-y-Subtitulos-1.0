@@ -10,6 +10,8 @@ export interface YTPlayerInstance {
   setOption?: (module: string, option: string, value: unknown) => void;
   getCurrentTime?: () => number;
   getDuration?: () => number;
+  getPlayerState?: () => number;
+  seekTo?: (seconds: number, allowSeekAhead?: boolean) => void;
   playVideo?: () => void;
   pauseVideo?: () => void;
 }
