@@ -1,11 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { installGlobalAudioUnlock } from '@/lib/useBackgroundAudioBridge';
 
 export function PWARegister() {
   useEffect(() => {
-    installGlobalAudioUnlock();
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
     const registerSw = async () => {
