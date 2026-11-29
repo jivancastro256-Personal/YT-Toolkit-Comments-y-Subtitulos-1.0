@@ -49,7 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-white text-[#0F0F0F] dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-[#0F0F0F] selection:text-white dark:selection:bg-rose-500 font-sans" suppressHydrationWarning>
+      <body className="min-h-screen bg-white text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-[#F1F1F1] antialiased selection:bg-[#0F0F0F] selection:text-white dark:selection:bg-[#FF0000] dark:selection:text-white font-sans" suppressHydrationWarning>
         <PWARegister />
         {children}
         <OfflineIndicator />

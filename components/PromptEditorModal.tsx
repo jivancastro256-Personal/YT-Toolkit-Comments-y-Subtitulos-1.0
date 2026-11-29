@@ -117,18 +117,18 @@ export function PromptEditorModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-3xl rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-5 max-h-[92vh] flex flex-col dark:border-slate-800 dark:bg-slate-950">
+      <div className="w-full max-w-3xl rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-5 max-h-[92vh] flex flex-col dark:border-white/15 dark:bg-[#212121]">
         {/* Encabezado */}
-        <div className="flex items-center justify-between border-b border-neutral-100 dark:border-slate-800 pb-4">
+        <div className="flex items-center justify-between border-b border-neutral-100 dark:border-white/10 pb-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F0F0F] text-white shadow-xs">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F0F0F] dark:bg-[#272727] text-white shadow-xs">
               <Sparkles className="h-4 w-4" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-[#0F0F0F] dark:text-white font-heading">
+              <h3 className="text-base font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                 {isEditing ? 'Editar Prompt de IA' : 'Crear Nuevo Prompt de IA'}
               </h3>
-              <p className="text-xs text-[#606060] dark:text-slate-400">
+              <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                 Almacena directivas estructuradas con variables para automatizar tareas en el toolkit.
               </p>
             </div>
@@ -136,7 +136,7 @@ export function PromptEditorModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-1.5 text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="rounded-xl p-1.5 text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:bg-[#3F3F3F] dark:hover:text-[#F1F1F1] transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -145,7 +145,7 @@ export function PromptEditorModal({
         {/* Formulario */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto space-y-4 pr-1">
           {errorMessage && (
-            <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+            <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-[#FF8983]/30 dark:bg-[#2A1517] dark:text-[#FF8983]">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
@@ -154,8 +154,8 @@ export function PromptEditorModal({
           {/* Fila: Nombre del Prompt, Versión y Grupo */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
             <div className="sm:col-span-6 space-y-1.5">
-              <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5 font-heading">
-                <FileCode className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400" />
+              <label className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5 font-heading">
+                <FileCode className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />
                 <span>Título o Nombre del Prompt</span>
               </label>
               <input
@@ -163,13 +163,13 @@ export function PromptEditorModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="ej. Detector de Problemas Urgentes PAU"
-                className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900 px-3.5 py-2.5 text-xs text-[#0F0F0F] dark:text-white placeholder-[#606060]/60 focus:border-[#1C62B9] focus:outline-none shadow-2xs font-medium"
+                className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-[#303030] dark:bg-[#121212] px-3.5 py-2.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] placeholder-[#606060]/60 dark:placeholder-[#AAAAAA] focus:border-[#1C62B9] focus:outline-none shadow-2xs font-medium"
               />
             </div>
 
             <div className="sm:col-span-2 space-y-1.5">
-              <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5 font-heading">
-                <Sparkles className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400" />
+              <label className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5 font-heading">
+                <Sparkles className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />
                 <span>Versión</span>
               </label>
               <input
@@ -177,13 +177,13 @@ export function PromptEditorModal({
                 value={version}
                 onChange={(e) => setVersion(e.target.value)}
                 placeholder="v2.0"
-                className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900 px-3 py-2.5 text-xs text-[#0F0F0F] dark:text-white placeholder-[#606060]/60 focus:border-[#1C62B9] focus:outline-none shadow-2xs font-mono font-bold"
+                className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-[#303030] dark:bg-[#121212] px-3 py-2.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] placeholder-[#606060]/60 dark:placeholder-[#AAAAAA] focus:border-[#1C62B9] focus:outline-none shadow-2xs font-mono font-bold"
               />
             </div>
 
             <div className="sm:col-span-4 space-y-1.5">
-              <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5 font-heading">
-                <Tag className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400" />
+              <label className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5 font-heading">
+                <Tag className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />
                 <span>Grupo o Categoría</span>
               </label>
               {!isCustomGroup ? (
@@ -197,14 +197,14 @@ export function PromptEditorModal({
                         setSelectedGroup(e.target.value);
                       }
                     }}
-                    className="flex-1 rounded-xl border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900 px-3 py-2.5 text-xs text-[#0F0F0F] dark:text-white focus:border-[#1C62B9] focus:outline-none shadow-2xs cursor-pointer font-medium"
+                    className="flex-1 rounded-xl border border-[#CCCCCC] bg-white dark:border-[#303030] dark:bg-[#121212] px-3 py-2.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#1C62B9] focus:outline-none shadow-2xs cursor-pointer font-medium"
                   >
                     {mergedGroups.map((g) => (
-                      <option key={g} value={g} className="dark:bg-slate-900">
+                      <option key={g} value={g} className="dark:bg-[#181818]">
                         {g}
                       </option>
                     ))}
-                    <option value="__new_group__" className="text-[#065FD4] font-semibold dark:bg-slate-900">
+                    <option value="__new_group__" className="text-[#065FD4] font-semibold dark:bg-[#181818] dark:text-[#3EA6FF]">
                       + Crear nuevo grupo personalizado...
                     </option>
                   </select>
@@ -216,12 +216,12 @@ export function PromptEditorModal({
                     value={customGroupName}
                     onChange={(e) => setCustomGroupName(e.target.value)}
                     placeholder="Nombre del nuevo grupo (ej. Shorts Virales)"
-                    className="flex-1 rounded-xl border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900 px-3.5 py-2.5 text-xs text-[#0F0F0F] dark:text-white placeholder-[#606060]/60 focus:border-[#1C62B9] focus:outline-none shadow-2xs font-medium"
+                    className="flex-1 rounded-xl border border-[#CCCCCC] bg-white dark:border-[#303030] dark:bg-[#121212] px-3.5 py-2.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] placeholder-[#606060]/60 dark:placeholder-[#AAAAAA] focus:border-[#1C62B9] focus:outline-none shadow-2xs font-medium"
                   />
                   <button
                     type="button"
                     onClick={() => setIsCustomGroup(false)}
-                    className="rounded-xl border border-neutral-200 bg-neutral-100 dark:border-slate-800 dark:bg-slate-800 px-3 py-2.5 text-xs font-semibold text-[#606060] dark:text-slate-300 hover:text-[#0F0F0F] cursor-pointer"
+                    className="rounded-xl border border-neutral-200 bg-neutral-100 dark:border-white/10 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-3 py-2.5 text-xs font-semibold text-[#606060] dark:text-[#F1F1F1] hover:text-[#0F0F0F] cursor-pointer"
                   >
                     Volver
                   </button>
@@ -232,8 +232,8 @@ export function PromptEditorModal({
 
           {/* Indicaciones / Descripción */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5 font-heading">
-              <Info className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400" />
+            <label className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5 font-heading">
+              <Info className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />
               <span>Indicaciones y Descripción de Uso</span>
             </label>
             <input
@@ -241,17 +241,17 @@ export function PromptEditorModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Explica qué hace este prompt y en qué casos o pantallas debe ejecutarse..."
-              className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900 px-3.5 py-2 text-xs text-[#0F0F0F] dark:text-white placeholder-[#606060]/60 focus:border-[#1C62B9] focus:outline-none shadow-2xs"
+              className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-[#303030] dark:bg-[#121212] px-3.5 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] placeholder-[#606060]/60 dark:placeholder-[#AAAAAA] focus:border-[#1C62B9] focus:outline-none shadow-2xs"
             />
           </div>
 
           {/* Botones de Inserción Rápida de Variables */}
-          <div className="space-y-1.5 rounded-2xl border border-neutral-200/80 bg-[#F8F8F8] p-3.5 dark:border-slate-800 dark:bg-slate-900/60">
+          <div className="space-y-1.5 rounded-2xl border border-neutral-200/80 bg-[#F8F8F8] p-3.5 dark:border-white/10 dark:bg-[#181818]">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[#0F0F0F] dark:text-slate-300 font-heading">
+              <span className="text-[11px] font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                 Insertar Variables Dinámicas
               </span>
-              <span className="text-[11px] text-[#606060] dark:text-slate-400">
+              <span className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                 Haz clic para agregar la variable al texto del prompt
               </span>
             </div>
@@ -266,8 +266,8 @@ export function PromptEditorModal({
                     title={v.desc}
                     className={`flex items-center gap-1 px-2.5 py-1 text-xs font-mono font-medium rounded-lg border transition-all cursor-pointer ${
                       isPresent
-                        ? 'bg-[#F2F2F2] text-[#0F0F0F] border-[#0F0F0F]/30 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
-                        : 'bg-white text-[#606060] border-neutral-200 hover:border-neutral-300 hover:text-[#0F0F0F] dark:bg-slate-950 dark:text-slate-300 dark:border-slate-800'
+                        ? 'bg-[#F2F2F2] text-[#0F0F0F] border-[#0F0F0F]/30 dark:bg-[#272727] dark:text-[#3EA6FF] dark:border-[#3EA6FF]/40'
+                        : 'bg-white text-[#606060] border-neutral-200 hover:border-neutral-300 hover:text-[#0F0F0F] dark:bg-[#121212] dark:text-[#AAAAAA] dark:border-white/10 dark:hover:text-[#F1F1F1]'
                     }`}
                   >
                     <Plus className="h-3 w-3" />
@@ -281,8 +281,8 @@ export function PromptEditorModal({
 
           {/* Cuerpo del Prompt */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs text-[#606060] dark:text-slate-400">
-              <span className="font-semibold text-[#0F0F0F] dark:text-slate-200 font-heading">
+            <div className="flex items-center justify-between text-xs text-[#606060] dark:text-[#AAAAAA]">
+              <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                 Cuerpo del Prompt
               </span>
               <span className="font-mono text-[11px]">
@@ -294,18 +294,18 @@ export function PromptEditorModal({
               onChange={(e) => setPromptText(e.target.value)}
               rows={12}
               placeholder="Pega aquí el contenido completo del prompt. Puedes usar variables como {{COMENTARIOS}}, {{GUION}}, {{TITULO}}..."
-              className="w-full rounded-2xl border border-[#CCCCCC] bg-[#F8F8F8] p-4 text-xs font-mono text-[#0F0F0F] leading-relaxed placeholder-[#606060]/60 focus:border-[#1C62B9] focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:focus:border-blue-500 shadow-inner resize-y"
+              className="w-full rounded-2xl border border-[#CCCCCC] bg-[#F8F8F8] p-4 text-xs font-mono text-[#0F0F0F] leading-relaxed placeholder-[#606060]/60 dark:placeholder-[#AAAAAA] focus:border-[#1C62B9] focus:bg-white focus:outline-none dark:border-[#303030] dark:bg-[#121212] dark:text-[#F1F1F1] dark:focus:border-[#1C62B9] shadow-inner resize-y"
               spellCheck={false}
             />
           </div>
 
           {/* Pie de Acciones */}
-          <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-slate-800">
+          <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-white/10">
             {prompt?.isBuiltIn && onRestoreDefault ? (
               <button
                 type="button"
                 onClick={handleRestore}
-                className="flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-red-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-red-400 transition-colors shadow-2xs cursor-pointer"
+                className="flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-red-600 dark:border-white/10 dark:bg-[#272727] dark:text-[#AAAAAA] dark:hover:text-[#FF8983] dark:hover:bg-[#3F3F3F] transition-colors shadow-2xs cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Restaurar versión de fábrica</span>
@@ -318,13 +318,13 @@ export function PromptEditorModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-blue-600 dark:hover:bg-blue-500 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:shadow-md transition-all cursor-pointer"
+                className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:hover:bg-[#D9D9D9] dark:text-[#0F0F0F] px-5 py-2 text-xs font-semibold text-white shadow-xs hover:shadow-md transition-all cursor-pointer"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>{isEditing ? 'Guardar Cambios' : 'Crear Prompt'}</span>

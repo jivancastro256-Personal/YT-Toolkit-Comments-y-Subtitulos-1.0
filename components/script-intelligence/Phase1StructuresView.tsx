@@ -455,12 +455,12 @@ export function Phase1StructuresView({
   return (
     <div className="space-y-5">
       {/* Barra superior de fase */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-slate-800 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-white/10 pb-4">
         <div>
           <h2 className="text-lg font-bold text-[#0F0F0F] dark:text-white font-heading">
             1. Estructuras — Script Intelligence (Prompt 1)
           </h2>
-          <p className="text-xs text-[#606060] dark:text-slate-400">
+          <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
             Extrae la arquitectura narrativa de un Guion A, ajústala a mano o con IA y valídala para reutilizarla en Fase 3.
           </p>
         </div>
@@ -470,7 +470,7 @@ export function Phase1StructuresView({
             <button
               type="button"
               onClick={handleResetNewAnalysis}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-white/10 dark:bg-[#272727] text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-[#F2F2F2] dark:hover:bg-[#3F3F3F] cursor-pointer whitespace-nowrap shrink-0"
             >
               <FilePlus2 className="h-3.5 w-3.5" />
               <span>Nuevo análisis</span>
@@ -479,9 +479,9 @@ export function Phase1StructuresView({
           <button
             type="button"
             onClick={onOpenLibrary}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-white/10 dark:bg-[#272727] text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-[#F2F2F2] dark:hover:bg-[#3F3F3F] cursor-pointer whitespace-nowrap shrink-0"
           >
-            <BookMarked className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
+            <BookMarked className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#F1F1F1]" />
             <span>Biblioteca ({libraryCount})</span>
           </button>
         </div>
@@ -489,7 +489,7 @@ export function Phase1StructuresView({
 
       {/* Alertas inline */}
       {errorMsg && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/30 px-4 py-3 text-xs text-rose-800 dark:text-rose-200">
+        <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 dark:border-[#FF8983]/30 dark:bg-[#2A1517] px-4 py-3 text-xs text-rose-800 dark:text-[#FF8983]">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <div className="flex-1 space-y-1">
             <p className="font-medium">{errorMsg}</p>
@@ -518,7 +518,7 @@ export function Phase1StructuresView({
         <button
           type="button"
           onClick={() => setShowInputPanel((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
         >
           {showInputPanel ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           <span>{showInputPanel ? 'Ocultar material de entrada' : 'Mostrar material de entrada y re-analizar'}</span>
@@ -527,7 +527,7 @@ export function Phase1StructuresView({
 
       {/* PANEL DE ENTRADA DEL GUION A */}
       {showInputPanel && (
-        <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-5 space-y-4">
           {/* Fila superior: Dropzone + URL YouTube */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Subida de archivo */}
@@ -546,8 +546,8 @@ export function Phase1StructuresView({
               onClick={() => fileInputRef.current?.click()}
               className={`rounded-xl border border-dashed p-4 flex items-center gap-3 cursor-pointer transition-colors ${
                 isDraggingFile
-                  ? 'border-[#0F0F0F] bg-[#F2F2F2]/60 dark:border-rose-500 dark:bg-rose-950/20'
-                  : 'border-neutral-300 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800/40'
+                  ? 'border-[#0F0F0F] bg-[#F2F2F2]/60 dark:border-white/30 dark:bg-[#272727]'
+                  : 'border-neutral-300 dark:border-white/15 hover:bg-neutral-50 dark:hover:bg-[#272727]/60'
               }`}
             >
               <input
@@ -561,27 +561,27 @@ export function Phase1StructuresView({
                   e.target.value = '';
                 }}
               />
-              <div className="h-9 w-9 rounded-lg bg-[#F2F2F2] dark:bg-slate-800 flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-lg bg-[#F2F2F2] dark:bg-[#272727] flex items-center justify-center shrink-0">
                 {isExtracting ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0F0F0F] dark:text-rose-400" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0F0F0F] dark:text-[#F1F1F1]" />
                 ) : (
-                  <UploadCloud className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                  <UploadCloud className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                 )}
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[#0F0F0F] dark:text-white">
                   Arrastra o selecciona un archivo
                 </p>
-                <p className="text-[11px] text-[#606060] dark:text-slate-400">
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                   Formatos compatibles: TXT, MD, SRT o PDF (máx. 15 MB)
                 </p>
               </div>
             </div>
 
             {/* Importar por URL de YouTube */}
-            <div className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/40 p-4 flex flex-col justify-center gap-2">
+            <div className="rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50/70 dark:bg-[#0F0F0F] p-4 flex flex-col justify-center gap-2">
               <label className="text-xs font-bold text-[#0F0F0F] dark:text-white flex items-center gap-1.5">
-                <Youtube className="h-3.5 w-3.5 text-rose-600" />
+                <Youtube className="h-3.5 w-3.5 text-rose-600 dark:text-[#FF0000]" />
                 <span>O extraer transcripción desde URL de YouTube</span>
               </label>
               <div className="flex gap-2">
@@ -590,13 +590,13 @@ export function Phase1StructuresView({
                   value={youtubeUrlInput}
                   onChange={(e) => setYoutubeUrlInput(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=..."
-                  className="flex-1 min-w-0 rounded-full border border-[#CCCCCC] dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
+                  className="flex-1 min-w-0 rounded-full border border-[#CCCCCC] dark:border-[#303030] bg-white dark:bg-[#121212] px-3.5 py-1.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-[#1C62B9]"
                 />
                 <button
                   type="button"
                   onClick={handleExtractYouTube}
                   disabled={isExtracting || !youtubeUrlInput.trim()}
-                  className="px-3.5 py-1.5 rounded-full bg-[#0F0F0F] dark:bg-slate-800 hover:bg-[#272727] dark:hover:bg-slate-700 text-xs font-semibold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="px-3.5 py-1.5 rounded-full bg-[#0F0F0F] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] hover:bg-[#272727] dark:hover:bg-[#D9D9D9] text-xs font-semibold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   {isExtracting ? 'Extrayendo...' : 'Extraer'}
                 </button>
@@ -613,10 +613,10 @@ export function Phase1StructuresView({
           {/* Textarea principal */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200">
+              <label className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
                 Texto o transcripción del Guion A
               </label>
-              <span className="text-[11px] font-mono tabular-nums text-[#606060] dark:text-slate-400">
+              <span className="text-[11px] font-mono tabular-nums text-[#606060] dark:text-[#AAAAAA]">
                 {wordCount.toLocaleString()} palabras · {charCount.toLocaleString()} caracteres
               </span>
             </div>
@@ -625,16 +625,16 @@ export function Phase1StructuresView({
               onChange={(e) => setScriptText(e.target.value)}
               rows={9}
               placeholder="Pega aquí el guion o transcripción completa del video de referencia (con o sin timestamps)..."
-              className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-[#CCCCCC] dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] p-3.5 text-xs leading-relaxed text-[#0F0F0F] dark:text-[#F1F1F1] focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-[#1C62B9]"
             />
           </div>
 
           {/* Contexto opcional */}
-          <div className="border-t border-neutral-100 dark:border-slate-800 pt-3 space-y-3">
+          <div className="border-t border-neutral-100 dark:border-white/10 pt-3 space-y-3">
             <button
               type="button"
               onClick={() => setShowOptionalContext((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#606060] dark:text-slate-300 hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
             >
               {showOptionalContext ? (
                 <ChevronUp className="h-3.5 w-3.5" />
@@ -647,7 +647,7 @@ export function Phase1StructuresView({
             {showOptionalContext && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-slate-400">
+                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA]">
                     Título o URL de origen
                   </label>
                   <input
@@ -655,11 +655,11 @@ export function Phase1StructuresView({
                     value={sourceTitleOrUrl}
                     onChange={(e) => setSourceTitleOrUrl(e.target.value)}
                     placeholder="Ej: Video sobre productividad o URL"
-                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
+                    className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-slate-400">
+                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA]">
                     Qué me gustó (priorizar en el análisis)
                   </label>
                   <input
@@ -667,11 +667,11 @@ export function Phase1StructuresView({
                     value={likedAspect}
                     onChange={(e) => setLikedAspect(e.target.value)}
                     placeholder="Ej: El ritmo del hook y la transición suave a la oferta"
-                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
+                    className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-slate-400">
+                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA]">
                     Datos de rendimiento (solo contexto)
                   </label>
                   <input
@@ -679,11 +679,11 @@ export function Phase1StructuresView({
                     value={performanceNotes}
                     onChange={(e) => setPerformanceNotes(e.target.value)}
                     placeholder="Ej: 290K vistas, retención alta en primeros 2 minutos"
-                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
+                    className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-slate-400">
+                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA]">
                     Contexto del canal o audiencia
                   </label>
                   <input
@@ -691,7 +691,7 @@ export function Phase1StructuresView({
                     value={channelContext}
                     onChange={(e) => setChannelContext(e.target.value)}
                     placeholder="Ej: Canal B2B para fundadores SaaS en español"
-                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
+                    className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1]"
                   />
                 </div>
               </div>
@@ -699,7 +699,7 @@ export function Phase1StructuresView({
           </div>
 
           {/* Barra de ejecución */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-100 dark:border-white/10">
             <ModelExecutionSelector
               config={config}
               provider={effectiveProvider}
@@ -713,7 +713,7 @@ export function Phase1StructuresView({
               type="button"
               onClick={handleRunPhase1}
               disabled={isAnalyzing || !scriptText.trim()}
-              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isAnalyzing ? (
                 <>
@@ -733,13 +733,13 @@ export function Phase1StructuresView({
 
       {/* RESULTADO Y WORKSPACE DE LA FICHA DE ESTRUCTURA */}
       {activeRecord && (
-        <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+        <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] overflow-hidden">
           {/* Cabecera editable de la estructura */}
-          <div className="p-5 border-b border-neutral-200 dark:border-slate-800 space-y-4 bg-neutral-50/40 dark:bg-slate-950/30">
+          <div className="p-5 border-b border-neutral-200 dark:border-white/10 space-y-4 bg-neutral-50/40 dark:bg-[#212121]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex-1 min-w-[260px] grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-slate-400">
+                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA]">
                     Nombre en biblioteca
                   </label>
                   <input
@@ -748,11 +748,11 @@ export function Phase1StructuresView({
                     onChange={(e) =>
                       setActiveRecord((prev) => (prev ? { ...prev, name: e.target.value } : prev))
                     }
-                    className="w-full rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-[#0F0F0F] dark:text-white"
+                    className="w-full rounded-lg border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] px-2.5 py-1.5 text-xs font-bold text-[#0F0F0F] dark:text-white"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-slate-400">
+                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA]">
                     Origen / URL
                   </label>
                   <input
@@ -763,11 +763,11 @@ export function Phase1StructuresView({
                         prev ? { ...prev, sourceTitleOrUrl: e.target.value } : prev
                       )
                     }
-                    className="w-full rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#0F0F0F] dark:text-slate-200"
+                    className="w-full rounded-lg border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] px-2.5 py-1.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-slate-400">
+                  <label className="block text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA]">
                     Etiquetas (separadas por coma)
                   </label>
                   <input
@@ -775,7 +775,7 @@ export function Phase1StructuresView({
                     value={tagsInput}
                     onChange={(e) => setTagsInput(e.target.value)}
                     placeholder="tutorial, respuesta directa, storytelling"
-                    className="w-full rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-[#0F0F0F] dark:text-slate-200"
+                    className="w-full rounded-lg border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] px-2.5 py-1.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1]"
                   />
                 </div>
               </div>
@@ -785,7 +785,7 @@ export function Phase1StructuresView({
                   type="button"
                   onClick={handleSaveDraft}
                   disabled={isSaving}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] hover:bg-neutral-100 dark:hover:bg-[#3F3F3F] px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Save className="h-3.5 w-3.5" />
                   <span>Guardar</span>
@@ -806,7 +806,7 @@ export function Phase1StructuresView({
                 <button
                   type="button"
                   onClick={handleExportMd}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] hover:bg-neutral-100 dark:hover:bg-[#3F3F3F] px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] cursor-pointer whitespace-nowrap shrink-0"
                   title="Descargar Ficha de Estructura en formato Markdown"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -816,7 +816,7 @@ export function Phase1StructuresView({
             </div>
 
             {/* Línea de metadatos editoriales (sin pill clutter) */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#606060] dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#606060] dark:text-[#AAAAAA]">
               <span
                 className={`inline-flex items-center gap-1 font-bold ${
                   activeRecord.status === 'approved'
@@ -848,7 +848,7 @@ export function Phase1StructuresView({
           </div>
 
           {/* Barra de pestañas del análisis */}
-          <div className="flex overflow-x-auto border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/50 px-3">
+          <div className="flex overflow-x-auto border-b border-neutral-200 dark:border-white/10 bg-neutral-50/70 dark:bg-[#0F0F0F] px-3">
             {RESULT_TABS.map((tab) => {
               const active = activeTab === tab.key;
               return (
@@ -858,8 +858,8 @@ export function Phase1StructuresView({
                   onClick={() => setActiveTab(tab.key)}
                   className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'border-[#0F0F0F] text-[#0F0F0F] dark:border-rose-500 dark:text-rose-400'
-                      : 'border-transparent text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
+                      ? 'border-[#0F0F0F] text-[#0F0F0F] dark:border-[#F1F1F1] dark:text-[#F1F1F1]'
+                      : 'border-transparent text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-[#F1F1F1]'
                   }`}
                 >
                   {tab.label}
@@ -872,15 +872,15 @@ export function Phase1StructuresView({
           <div className="p-5 space-y-4">
             {activeTab === 'structureSheet' ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100 dark:border-slate-800">
-                  <div className="flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-slate-800 p-0.5 bg-neutral-50 dark:bg-slate-950 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100 dark:border-white/10">
+                  <div className="flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-white/10 p-0.5 bg-neutral-50 dark:bg-[#0F0F0F] text-xs">
                     <button
                       type="button"
                       onClick={() => setIsEditingSheetManually(false)}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                         !isEditingSheetManually
-                          ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-2xs'
-                          : 'text-[#606060] dark:text-slate-400'
+                          ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-2xs'
+                          : 'text-[#606060] dark:text-[#AAAAAA]'
                       }`}
                     >
                       <Eye className="h-3.5 w-3.5" />
@@ -891,8 +891,8 @@ export function Phase1StructuresView({
                       onClick={() => setIsEditingSheetManually(true)}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                         isEditingSheetManually
-                          ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-2xs'
-                          : 'text-[#606060] dark:text-slate-400'
+                          ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-2xs'
+                          : 'text-[#606060] dark:text-[#AAAAAA]'
                       }`}
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -903,11 +903,11 @@ export function Phase1StructuresView({
                   <button
                     type="button"
                     onClick={handleCopySheet}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#606060] dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-white/10 text-xs font-semibold text-[#606060] dark:text-[#F1F1F1] hover:bg-neutral-100 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] cursor-pointer"
                   >
                     {copiedSheet ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>Copiada</span>
                       </>
                     ) : (
@@ -928,17 +928,17 @@ export function Phase1StructuresView({
                       )
                     }
                     rows={18}
-                    className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
+                    className="w-full rounded-xl border border-[#CCCCCC] dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-[#F1F1F1] focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-[#1C62B9]"
                   />
                 ) : (
                   <MarkdownRenderer content={activeRecord.structureSheetMarkdown} />
                 )}
 
                 {/* Acción: Pedir ajuste a la IA */}
-                <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-slate-800 space-y-3">
+                <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-white/10 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="text-xs font-bold text-[#0F0F0F] dark:text-white flex items-center gap-1.5">
-                      <Wand2 className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
+                      <Wand2 className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                       <span>Pedir ajuste a la IA sobre esta Ficha de Estructura</span>
                     </label>
                     <ModelExecutionSelector
@@ -961,13 +961,13 @@ export function Phase1StructuresView({
                         }
                       }}
                       placeholder="Ej: Haz más abstracta la etapa 3, separa mejor el puente a la oferta o añade un ejemplo de finanzas personales..."
-                      className="flex-1 rounded-full border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-4 py-2 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
+                      className="flex-1 rounded-full border border-[#CCCCCC] dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-4 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-[#1C62B9]"
                     />
                     <button
                       type="button"
                       onClick={handleRequestAiAdjustment}
                       disabled={isAdjusting || !adjustInstruction.trim()}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] dark:bg-slate-800 hover:bg-[#272727] dark:hover:bg-slate-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] hover:bg-[#272727] dark:hover:bg-[#D9D9D9] px-4 py-2 text-xs font-bold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
                       {isAdjusting ? (
                         <>

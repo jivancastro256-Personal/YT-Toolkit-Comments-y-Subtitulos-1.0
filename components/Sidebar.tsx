@@ -139,10 +139,10 @@ export function Sidebar({
   };
 
   const sidebarContent = (compact: boolean, showMobileHeader: boolean) => (
-    <div className="flex flex-col h-full bg-white dark:bg-slate-950 select-none transition-all duration-200">
+    <div className="flex flex-col h-full bg-white dark:bg-[#0F0F0F] select-none transition-all duration-200">
       {/* Header únicamente en el drawer móvil para cerrar */}
       {showMobileHeader && (
-        <div className="border-b border-black/[0.06] dark:border-slate-800/80 px-4 py-3 flex items-center justify-between gap-2">
+        <div className="border-b border-black/[0.06] dark:border-white/10 px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="flex h-7 w-9 items-center justify-center rounded-lg bg-[#FF0000] text-white shadow-2xs shrink-0">
               <Youtube className="h-4.5 w-4.5 fill-current" />
@@ -158,7 +158,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={onCloseMobile}
-              className="flex items-center justify-center h-8 w-8 rounded-full text-[#606060] hover:bg-[#F2F2F2] dark:text-slate-400 dark:hover:bg-slate-900 cursor-pointer"
+              className="flex items-center justify-center h-8 w-8 rounded-full text-[#606060] hover:bg-[#F2F2F2] dark:text-[#AAAAAA] dark:hover:bg-[#272727] dark:hover:text-white cursor-pointer"
               aria-label="Cerrar barra lateral"
             >
               <X className="h-5 w-5" />
@@ -186,15 +186,15 @@ export function Sidebar({
                   : 'gap-4 px-3 py-2.5 text-left text-[14px]'
               } ${
                 isActive
-                  ? 'bg-[#F2F2F2] text-[#0F0F0F] font-medium dark:bg-slate-800/90 dark:text-white'
-                  : 'text-[#0F0F0F] font-normal hover:bg-[#F2F2F2] dark:text-slate-300 dark:hover:bg-slate-900/60'
+                  ? 'bg-[#F2F2F2] text-[#0F0F0F] font-medium dark:bg-[#272727] dark:text-white'
+                  : 'text-[#0F0F0F] font-normal hover:bg-[#F2F2F2] dark:text-[#F1F1F1] dark:hover:bg-[#272727]/80'
               }`}
             >
               <Icon
                 className={`h-5 w-5 shrink-0 transition-colors ${
                   isActive
                     ? 'text-[#0F0F0F] dark:text-white stroke-[2.2]'
-                    : 'text-[#0F0F0F] dark:text-slate-400 stroke-[1.75]'
+                    : 'text-[#0F0F0F] dark:text-[#F1F1F1] stroke-[1.75]'
                 }`}
               />
               {compact ? (
@@ -210,15 +210,15 @@ export function Sidebar({
 
         {/* Tarjeta de Video en Curso (únicamente cuando la barra está expandida) */}
         {!compact && metadata && (
-          <div className="pt-3 mt-3 border-t border-black/[0.06] dark:border-slate-800/80">
+          <div className="pt-3 mt-3 border-t border-black/[0.06] dark:border-white/10">
             <div className="px-2 pb-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-semibold tracking-wide text-[#606060] dark:text-slate-400 uppercase">
+              <span className="text-[11px] font-semibold tracking-wide text-[#606060] dark:text-[#AAAAAA] uppercase">
                 Video en curso
               </span>
               <button
                 type="button"
                 onClick={onResetDashboard}
-                className="text-[11px] text-[#606060] hover:text-[#0F0F0F] dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-[11px] text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-white hover:underline flex items-center gap-1 cursor-pointer"
                 title="Cerrar video actual"
               >
                 <RotateCcw className="h-2.5 w-2.5" />
@@ -226,7 +226,7 @@ export function Sidebar({
               </button>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-[#F8F8F8] dark:border dark:border-slate-800 dark:bg-slate-900/40 space-y-2">
+            <div className="p-2.5 rounded-xl bg-[#F8F8F8] dark:border dark:border-white/10 dark:bg-[#181818] space-y-2">
               <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-black">
                 <img
                   src={metadata.thumbnails.hq.url}
@@ -241,12 +241,12 @@ export function Sidebar({
 
               <div className="space-y-0.5">
                 <h4
-                  className="text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 line-clamp-1"
+                  className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] line-clamp-1"
                   title={metadata.title}
                 >
                   {metadata.title}
                 </h4>
-                <p className="text-[11px] text-[#606060] dark:text-slate-400 truncate">
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] truncate">
                   {metadata.channelTitle}
                 </p>
               </div>
@@ -255,7 +255,7 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={() => handleItemClick('downloads')}
-                  className="w-full flex items-center justify-center gap-1 rounded-lg bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border dark:border-emerald-800/40 py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-center gap-1 rounded-lg bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:text-[#F1F1F1] py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
                 >
                   <Download className="h-3 w-3" />
                   <span>Descargas</span>
@@ -263,7 +263,7 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={() => handleItemClick('repurpose')}
-                  className="w-full flex items-center justify-center gap-1 rounded-lg bg-[#0F0F0F] hover:bg-[#272727] text-white dark:bg-rose-950/60 dark:text-rose-300 dark:border dark:border-rose-800/40 py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-center gap-1 rounded-lg bg-[#0F0F0F] hover:bg-[#272727] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:hover:bg-[#D9D9D9] py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>Guiones IA</span>
@@ -276,17 +276,17 @@ export function Sidebar({
 
       {/* Footer de la Barra Lateral */}
       <div
-        className={`border-t border-black/[0.06] dark:border-slate-800/80 bg-white dark:bg-slate-900/40 ${
+        className={`border-t border-black/[0.06] dark:border-white/10 bg-white dark:bg-[#0F0F0F] ${
           compact ? 'p-1.5 space-y-1.5 flex flex-col items-center' : 'p-3 space-y-2.5'
         }`}
       >
         {!compact && (
-          <div className="flex items-center justify-between text-[11px] text-[#606060] dark:text-slate-400 px-1 font-mono">
+          <div className="flex items-center justify-between text-[11px] text-[#606060] dark:text-[#AAAAAA] px-1 font-mono">
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-[#2BA640]" />
               <span>Almacenamiento:</span>
             </span>
-            <span className="font-semibold text-[#0F0F0F] dark:text-slate-300">
+            <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
               {storageUsageFormatted || 'Supabase'}
             </span>
           </div>
@@ -299,7 +299,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={onToggleTheme}
-            className={`flex items-center justify-center rounded-xl bg-[#F2F2F2] hover:bg-[#E5E5E5] py-2 text-xs font-medium text-[#0F0F0F] dark:border dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white transition-all cursor-pointer ${
+            className={`flex items-center justify-center rounded-xl bg-[#F2F2F2] hover:bg-[#E5E5E5] py-2 text-xs font-medium text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-all cursor-pointer ${
               compact ? 'w-10 h-10 p-0' : 'gap-1.5 px-2'
             }`}
             title={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
@@ -328,8 +328,8 @@ export function Sidebar({
               compact ? 'w-10 h-10 p-0' : 'gap-1.5 px-2'
             } ${
               activeTab === 'settings'
-                ? 'bg-[#0F0F0F] text-white dark:border dark:border-rose-500 dark:bg-slate-800 dark:text-white'
-                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+                ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
             }`}
             title="Configuración y Ajustes"
             aria-label="Configuración y Ajustes"
@@ -341,19 +341,19 @@ export function Sidebar({
 
         {/* Cuenta de Usuario */}
         {!compact ? (
-          <div className="pt-2 border-t border-black/[0.06] dark:border-slate-800/60">
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#F8F8F8] dark:bg-slate-900 dark:border dark:border-slate-800">
+          <div className="pt-2 border-t border-black/[0.06] dark:border-white/10">
+            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#F8F8F8] dark:bg-[#181818] dark:border dark:border-white/10">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="relative h-8 w-8 rounded-full bg-[#0F0F0F] dark:bg-slate-700 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="relative h-8 w-8 rounded-full bg-[#0F0F0F] dark:bg-[#272727] text-white flex items-center justify-center font-bold text-xs shrink-0">
                   <span>IC</span>
-                  <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-slate-900" />
+                  <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-[#181818]" />
                 </div>
 
                 <div className="min-w-0">
-                  <span className="text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 block truncate leading-tight">
+                  <span className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] block truncate leading-tight">
                     Iván Castro
                   </span>
-                  <span className="text-[10px] text-[#606060] dark:text-slate-400 truncate block">
+                  <span className="text-[10px] text-[#606060] dark:text-[#AAAAAA] truncate block">
                     Creador · Plan Pro
                   </span>
                 </div>
@@ -362,7 +362,7 @@ export function Sidebar({
               <button
                 type="button"
                 onClick={handleSimulateLogout}
-                className="flex items-center justify-center h-7 w-7 rounded-lg text-[#606060] hover:text-[#0F0F0F] hover:bg-[#E5E5E5] dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
+                className="flex items-center justify-center h-7 w-7 rounded-lg text-[#606060] hover:text-[#0F0F0F] hover:bg-[#E5E5E5] dark:text-[#AAAAAA] dark:hover:text-white dark:hover:bg-[#272727] transition-colors shrink-0 cursor-pointer"
                 title="Cerrar sesión"
                 aria-label="Cerrar sesión"
               >
@@ -371,8 +371,8 @@ export function Sidebar({
             </div>
 
             {logoutToast && (
-              <div className="mt-1.5 p-2 rounded-lg bg-[#F2F2F2] dark:bg-slate-800 border border-black/[0.08] dark:border-slate-700 text-[10px] text-[#0F0F0F] dark:text-rose-400 font-medium flex items-center gap-1.5 animate-in fade-in duration-150">
-                <Check className="h-3 w-3 shrink-0 text-emerald-600" />
+              <div className="mt-1.5 p-2 rounded-lg bg-[#F2F2F2] dark:bg-[#282828] border border-black/[0.08] dark:border-white/10 text-[10px] text-[#0F0F0F] dark:text-[#F1F1F1] font-medium flex items-center gap-1.5 animate-in fade-in duration-150">
+                <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-[#2BA640]" />
                 <span>{logoutToast}</span>
               </div>
             )}
@@ -380,10 +380,10 @@ export function Sidebar({
         ) : (
           <div
             title="Iván Castro · Plan Pro"
-            className="relative h-8 w-8 rounded-full bg-[#0F0F0F] dark:bg-slate-700 text-white flex items-center justify-center font-bold text-xs shrink-0"
+            className="relative h-8 w-8 rounded-full bg-[#0F0F0F] dark:bg-[#272727] text-white flex items-center justify-center font-bold text-xs shrink-0"
           >
             <span>IC</span>
-            <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-slate-900" />
+            <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-[#0F0F0F]" />
           </div>
         )}
       </div>
@@ -394,7 +394,7 @@ export function Sidebar({
     <>
       {/* Barra lateral fija en Desktop/Tablet (md+), colapsada muestra iconos + etiqueta corta */}
       <aside
-        className={`hidden md:flex flex-col shrink-0 dark:border-r dark:border-slate-800/80 h-[calc(100vh-3.5rem)] sticky top-14 z-30 transition-all duration-200 overflow-hidden ${
+        className={`hidden md:flex flex-col shrink-0 h-[calc(100vh-3.5rem)] sticky top-14 z-30 transition-all duration-200 overflow-hidden ${
           isCollapsed ? 'w-[72px]' : 'w-60 lg:w-60'
         }`}
       >

@@ -150,9 +150,9 @@ export function RepurposingStudioTab({
   return (
     <div className="space-y-8">
       {/* Encabezado */}
-      <div className="border-b border-neutral-200/80 dark:border-slate-800 pb-4">
-        <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">Estudio de Repurposing con IA</h2>
-        <p className="text-xs text-[#606060] dark:text-slate-400 mt-0.5">
+      <div className="border-b border-neutral-200/80 dark:border-white/10 pb-4">
+        <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">Estudio de Repurposing con IA</h2>
+        <p className="text-xs text-[#606060] dark:text-[#AAAAAA] mt-0.5">
           Transforma la transcripción real de este video en formatos listos para publicar mediante Gemini 3.8 Flash.
         </p>
       </div>
@@ -162,7 +162,7 @@ export function RepurposingStudioTab({
         <div className="lg:col-span-5 space-y-5">
           {/* Selector de formato */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-300 font-heading">
+            <label className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               1. Selecciona el formato:
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -176,15 +176,15 @@ export function RepurposingStudioTab({
                     onClick={() => setSelectedType(type.id)}
                     className={`flex flex-col items-start p-3.5 rounded-2xl border text-left transition-all ${
                       isSelected
-                        ? 'border-[#0F0F0F] bg-[#F2F2F2] text-[#0F0F0F] shadow-2xs dark:border-rose-500 dark:bg-rose-950/30 dark:text-white'
-                        : 'border-neutral-200 bg-white text-[#606060] hover:border-neutral-300 hover:bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-900'
+                        ? 'border-[#0F0F0F] bg-[#F2F2F2] text-[#0F0F0F] shadow-2xs dark:border-white/25 dark:bg-[#272727] dark:text-[#F1F1F1]'
+                        : 'border-neutral-200 bg-white text-[#606060] hover:border-neutral-300 hover:bg-[#F8F8F8] dark:border-white/10 dark:bg-[#181818] dark:text-[#AAAAAA] dark:hover:border-white/20 dark:hover:bg-[#272727]'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <IconComponent className={`h-4 w-4 ${isSelected ? 'text-[#0F0F0F] dark:text-rose-400' : 'text-[#606060] dark:text-slate-400'}`} />
+                      <IconComponent className={`h-4 w-4 ${isSelected ? 'text-[#0F0F0F] dark:text-[#F1F1F1]' : 'text-[#606060] dark:text-[#AAAAAA]'}`} />
                       <span className="text-xs font-bold font-heading">{type.label}</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-[#606060] dark:text-slate-400 line-clamp-2 leading-relaxed">{type.description}</p>
+                    <p className="mt-1 text-[11px] text-[#606060] dark:text-[#AAAAAA] line-clamp-2 leading-relaxed">{type.description}</p>
                   </button>
                 );
               })}
@@ -193,16 +193,16 @@ export function RepurposingStudioTab({
 
           {/* Tono de comunicación */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-300 font-heading">
+            <label className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               2. Tono de comunicación:
             </label>
             <select
               value={selectedTone}
               onChange={(e) => setSelectedTone(e.target.value)}
-              className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900 px-3 py-2.5 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 focus:border-[#1C62B9] dark:focus:border-rose-500 focus:outline-none shadow-xs"
+              className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-[#303030] dark:bg-[#121212] px-3 py-2.5 text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#1C62B9] dark:focus:border-[#1C62B9] focus:outline-none shadow-xs"
             >
               {TONE_OPTIONS.map((t) => (
-                <option key={t} value={t}>
+                <option key={t} value={t} className="dark:bg-[#181818]">
                   {t}
                 </option>
               ))}
@@ -211,7 +211,7 @@ export function RepurposingStudioTab({
 
           {/* Instrucciones adicionales opcionales */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-300 font-heading">
+            <label className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               3. Instrucciones adicionales (opcional):
             </label>
             <textarea
@@ -219,7 +219,7 @@ export function RepurposingStudioTab({
               onChange={(e) => setCustomInstructions(e.target.value)}
               placeholder="Ej: Incluye una mención al enlace en la descripción, enfatiza el segundo consejo..."
               rows={3}
-              className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900 p-3 text-xs text-[#0F0F0F] dark:text-slate-200 placeholder-[#606060]/70 dark:placeholder-slate-500 focus:border-[#1C62B9] dark:focus:border-rose-500 focus:outline-none shadow-xs leading-relaxed"
+              className="w-full rounded-xl border border-[#CCCCCC] bg-white dark:border-[#303030] dark:bg-[#121212] p-3 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] placeholder-[#606060]/70 dark:placeholder-[#AAAAAA] focus:border-[#1C62B9] dark:focus:border-[#1C62B9] focus:outline-none shadow-xs leading-relaxed"
             />
           </div>
 
@@ -227,7 +227,7 @@ export function RepurposingStudioTab({
           <button
             onClick={handleGenerate}
             disabled={isGenerating || (!transcript && !metadata.description)}
-            className="w-full flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 py-3 px-4 text-xs font-bold text-white shadow-xs hover:shadow-md disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] py-3 px-4 text-xs font-bold text-white shadow-xs hover:shadow-md disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer"
           >
             {isGenerating ? (
               <>
@@ -243,15 +243,15 @@ export function RepurposingStudioTab({
           </button>
 
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-900/50 dark:bg-rose-950/30 p-3 text-xs font-medium text-rose-700 dark:text-rose-300">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 dark:border-[#FF8983]/30 dark:bg-[#2A1517] p-3 text-xs font-medium text-rose-700 dark:text-[#FF8983]">
               {error}
             </div>
           )}
 
           {/* Borradores previos para este video */}
           {savedDrafts.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-neutral-200/80 dark:border-slate-800">
-              <span className="text-[11px] font-bold text-[#606060] dark:text-slate-400 font-heading">
+            <div className="space-y-2 pt-2 border-t border-neutral-200/80 dark:border-white/10">
+              <span className="text-[11px] font-bold text-[#606060] dark:text-[#AAAAAA] font-heading">
                 Borradores creados para este video ({savedDrafts.length}):
               </span>
               <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
@@ -262,11 +262,11 @@ export function RepurposingStudioTab({
                       setGeneratedText(draft.content);
                       setSelectedType(draft.type);
                     }}
-                    className="w-full text-left p-2.5 rounded-xl border border-neutral-200 bg-white hover:border-[#0F0F0F] hover:bg-[#F8F8F8] dark:border-slate-800/80 dark:bg-slate-900/40 dark:hover:bg-slate-800 dark:hover:border-slate-700 transition-all shadow-2xs"
+                    className="w-full text-left p-2.5 rounded-xl border border-neutral-200 bg-white hover:border-[#0F0F0F] hover:bg-[#F8F8F8] dark:border-white/10 dark:bg-[#181818] dark:hover:bg-[#272727] dark:hover:border-white/20 transition-all shadow-2xs"
                   >
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-[#0F0F0F] dark:text-slate-200 truncate">{draft.title}</span>
-                      <span className="text-[#606060] dark:text-slate-500 font-mono text-[10px]">
+                      <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] truncate">{draft.title}</span>
+                      <span className="text-[#606060] dark:text-[#AAAAAA] font-mono text-[10px]">
                         {formatDateSafe(draft.createdAt)}
                       </span>
                     </div>
@@ -280,7 +280,7 @@ export function RepurposingStudioTab({
         {/* Panel derecho de resultado y edición */}
         <div className="lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-300 font-heading">
+            <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               Resultado generado {generatedText && '(Editable)'}:
             </span>
 
@@ -288,7 +288,7 @@ export function RepurposingStudioTab({
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleCopy}
-                  className="flex items-center gap-1 rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-300 hover:bg-[#FAFAFA] dark:hover:bg-slate-800 transition-colors shadow-2xs"
+                  className="flex items-center gap-1 rounded-xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#272727] px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-[#FAFAFA] dark:hover:bg-[#3F3F3F] transition-colors shadow-2xs"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                   <span>{copied ? 'Copiado' : 'Copiar'}</span>
@@ -305,22 +305,22 @@ export function RepurposingStudioTab({
             )}
           </div>
 
-          <div className="relative rounded-2xl border border-neutral-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900/60 overflow-hidden min-h-[480px] flex flex-col">
+          <div className="relative rounded-2xl border border-neutral-200/90 bg-white shadow-xs dark:border-white/10 dark:bg-[#181818] overflow-hidden min-h-[480px] flex flex-col">
             {generatedText ? (
               <textarea
                 value={generatedText}
                 onChange={(e) => setGeneratedText(e.target.value)}
-                className="w-full flex-1 p-5 bg-transparent text-xs sm:text-sm text-[#0F0F0F] dark:text-slate-100 font-mono leading-relaxed resize-none focus:outline-none"
+                className="w-full flex-1 p-5 bg-transparent text-xs sm:text-sm text-[#0F0F0F] dark:text-[#F1F1F1] font-mono leading-relaxed resize-none focus:outline-none"
                 placeholder="El contenido generado aparecerá aquí..."
               />
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-[#606060] dark:text-slate-500 space-y-3">
-                <div className="h-12 w-12 rounded-2xl bg-[#F2F2F2] dark:bg-slate-950 flex items-center justify-center text-[#0F0F0F] dark:text-slate-600 border border-neutral-200 dark:border-slate-800">
-                  <Sparkles className="h-6 w-6 text-[#0F0F0F] dark:text-rose-400" />
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-[#606060] dark:text-[#AAAAAA] space-y-3">
+                <div className="h-12 w-12 rounded-2xl bg-[#F2F2F2] dark:bg-[#272727] flex items-center justify-center text-[#0F0F0F] dark:text-[#F1F1F1] border border-neutral-200 dark:border-white/10">
+                  <Sparkles className="h-6 w-6 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-xs text-[#0F0F0F] dark:text-slate-300 font-bold font-heading">No se ha generado contenido todavía</p>
-                  <p className="text-xs text-[#606060] dark:text-slate-500 max-w-sm">
+                  <p className="text-xs text-[#0F0F0F] dark:text-[#F1F1F1] font-bold font-heading">No se ha generado contenido todavía</p>
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-sm">
                     Selecciona un formato en el panel izquierdo y pulsa &quot;Generar Contenido&quot; para iniciar la transformación.
                   </p>
                 </div>

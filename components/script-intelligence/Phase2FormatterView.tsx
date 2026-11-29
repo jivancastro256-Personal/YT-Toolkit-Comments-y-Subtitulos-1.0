@@ -934,18 +934,18 @@ export function Phase2FormatterView({
   return (
     <div className="space-y-5">
       {/* Cabecera */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-slate-800 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-white/10 pb-4">
         <div>
           <h2 className="text-lg font-bold text-[#0F0F0F] dark:text-white font-heading">
             2. Formatear guion — Formatter, Refiner &amp; Persuader (Prompts 2, 2.1 y 2.2)
           </h2>
-          <p className="text-xs text-[#606060] dark:text-slate-400">
+          <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
             Convierte transcripciones en documentos editoriales limpios (Prompt 2), refínalos (Prompt 2.1) y púlelos en versión persuasiva (Prompt 2.2).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-950 p-0.5 text-xs">
+          <div className="inline-flex items-center rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0F0F0F] p-0.5 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -955,8 +955,8 @@ export function Phase2FormatterView({
               }}
               className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 activeDocTab !== 'persuader'
-                  ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-rose-400 shadow-2xs'
-                  : 'text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-2xs'
+                  : 'text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-[#F1F1F1]'
               }`}
             >
               Formatter y Refiner (2 / 2.1)
@@ -966,8 +966,8 @@ export function Phase2FormatterView({
               onClick={() => setActiveDocTab('persuader')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 activeDocTab === 'persuader'
-                  ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-rose-400 shadow-2xs'
-                  : 'text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-2xs'
+                  : 'text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-[#F1F1F1]'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
@@ -979,7 +979,7 @@ export function Phase2FormatterView({
             <button
               type="button"
               onClick={handleNewFormatting}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-white/10 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-[#F2F2F2] dark:hover:bg-[#272727] cursor-pointer whitespace-nowrap shrink-0"
             >
               <FilePlus2 className="h-3.5 w-3.5" />
               <span>Nuevo documento</span>
@@ -988,9 +988,9 @@ export function Phase2FormatterView({
           <button
             type="button"
             onClick={() => setShowHistoryDrawer((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-white/10 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-[#F2F2F2] dark:hover:bg-[#272727] cursor-pointer whitespace-nowrap shrink-0"
           >
-            <History className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
+            <History className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#F1F1F1]" />
             <span>Documentos ({savedDocs.length})</span>
           </button>
         </div>
@@ -998,25 +998,25 @@ export function Phase2FormatterView({
 
       {/* Historial rápido de documentos de Fase 2 */}
       {showHistoryDrawer && (
-        <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+        <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-[#AAAAAA]">
               Historial de transcripciones formateadas (Supabase)
             </h3>
             <button
               type="button"
               onClick={() => setShowHistoryDrawer(false)}
-              className="text-xs font-semibold text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+              className="text-xs font-semibold text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-white cursor-pointer"
             >
               Cerrar
             </button>
           </div>
           {savedDocs.length === 0 ? (
-            <p className="text-xs text-[#606060] dark:text-slate-400 py-2">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] py-2">
               Aún no hay documentos guardados en Fase 2.
             </p>
           ) : (
-            <div className="divide-y divide-neutral-100 dark:divide-slate-800">
+            <div className="divide-y divide-neutral-100 dark:divide-white/10">
               {savedDocs.map((doc) => {
                 const isConfirming = confirmDeleteId === doc.id;
                 const docMeta = (doc.metadata || {}) as Record<string, any>;
@@ -1039,12 +1039,12 @@ export function Phase2FormatterView({
                     <button
                       type="button"
                       onClick={() => handleLoadSavedDoc(doc)}
-                      className="font-bold text-[#0F0F0F] dark:text-slate-100 hover:text-[#065FD4] dark:hover:text-rose-400 text-left truncate cursor-pointer"
+                      className="font-bold text-[#0F0F0F] dark:text-white hover:text-[#065FD4] dark:hover:text-[#3EA6FF] text-left truncate cursor-pointer"
                     >
                       {doc.title}
                     </button>
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-[11px] font-mono text-[#606060] dark:text-slate-400">
+                      <span className="text-[11px] font-mono text-[#606060] dark:text-[#AAAAAA]">
                         {labelText} · {formatDateSafe(doc.updatedAt)}
                       </span>
                       {isConfirming ? (
@@ -1055,14 +1055,14 @@ export function Phase2FormatterView({
                               setConfirmDeleteId(null);
                               void onDeleteDoc(doc.id);
                             }}
-                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
+                            className="px-2 py-0.5 rounded bg-rose-600 dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white text-[11px] font-bold cursor-pointer"
                           >
                             Borrar
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="px-1.5 py-0.5 rounded border border-neutral-200 dark:border-slate-700 text-[11px] cursor-pointer"
+                            className="px-1.5 py-0.5 rounded border border-neutral-200 dark:border-white/10 dark:text-[#F1F1F1] text-[11px] cursor-pointer"
                           >
                             No
                           </button>
@@ -1071,7 +1071,7 @@ export function Phase2FormatterView({
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(doc.id)}
-                          className="p-1 rounded-lg text-[#606060] hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 cursor-pointer"
+                          className="p-1 rounded-lg text-[#606060] hover:text-rose-600 dark:text-[#AAAAAA] dark:hover:text-[#FF8983] dark:hover:bg-[#2A1517] cursor-pointer"
                           title="Eliminar documento"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1167,7 +1167,7 @@ export function Phase2FormatterView({
         <>
           {/* Alertas */}
           {errorMsg && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/30 px-4 py-3 text-xs text-rose-800 dark:text-rose-200">
+            <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 dark:border-[#FF8983]/30 dark:bg-[#2A1517] px-4 py-3 text-xs text-rose-800 dark:text-[#FF8983]">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div className="flex-1 space-y-1">
                 <p className="font-medium">{errorMsg}</p>
@@ -1185,7 +1185,7 @@ export function Phase2FormatterView({
           )}
 
           {feedbackMsg && (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/30 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-950/30 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{feedbackMsg}</span>
             </div>
@@ -1196,7 +1196,7 @@ export function Phase2FormatterView({
             <button
               type="button"
               onClick={() => setShowInputPanel((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
             >
               {showInputPanel ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
               <span>{showInputPanel ? 'Ocultar transcripción de entrada y parámetros' : 'Mostrar transcripción original y re-ejecutar'}</span>
@@ -1205,7 +1205,7 @@ export function Phase2FormatterView({
 
           {/* PANEL DE ENTRADA Y PARÁMETROS */}
           {showInputPanel && (
-            <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
+            <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-5 space-y-5">
           {/* Archivo o URL YouTube */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div
@@ -1223,8 +1223,8 @@ export function Phase2FormatterView({
               onClick={() => fileInputRef.current?.click()}
               className={`rounded-xl border border-dashed p-4 flex items-center gap-3 cursor-pointer transition-colors ${
                 isDraggingFile
-                  ? 'border-[#0F0F0F] bg-[#F2F2F2]/60 dark:border-rose-500 dark:bg-rose-950/20'
-                  : 'border-neutral-300 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800/40'
+                  ? 'border-[#0F0F0F] bg-[#F2F2F2]/60 dark:border-white/30 dark:bg-[#272727]'
+                  : 'border-neutral-300 dark:border-white/15 hover:bg-neutral-50 dark:hover:bg-[#212121]'
               }`}
             >
               <input
@@ -1238,26 +1238,26 @@ export function Phase2FormatterView({
                   e.target.value = '';
                 }}
               />
-              <div className="h-9 w-9 rounded-lg bg-[#F2F2F2] dark:bg-slate-800 flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-lg bg-[#F2F2F2] dark:bg-[#272727] flex items-center justify-center shrink-0">
                 {isExtracting ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0F0F0F] dark:text-rose-400" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0F0F0F] dark:text-[#F1F1F1]" />
                 ) : (
-                  <UploadCloud className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                  <UploadCloud className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                 )}
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[#0F0F0F] dark:text-white">
                   Arrastra o selecciona archivo de transcripción
                 </p>
-                <p className="text-[11px] text-[#606060] dark:text-slate-400">
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                   TXT, MD, SRT o PDF (máx. 15 MB)
                 </p>
               </div>
             </div>
 
-            <div className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/40 p-4 flex flex-col justify-center gap-2">
+            <div className="rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50/70 dark:bg-[#0F0F0F] p-4 flex flex-col justify-center gap-2">
               <label className="text-xs font-bold text-[#0F0F0F] dark:text-white flex items-center gap-1.5">
-                <Youtube className="h-3.5 w-3.5 text-rose-600" />
+                <Youtube className="h-3.5 w-3.5 text-rose-600 dark:text-[#FF0000]" />
                 <span>O extraer transcripción desde URL de YouTube</span>
               </label>
               <div className="flex gap-2">
@@ -1266,13 +1266,13 @@ export function Phase2FormatterView({
                   value={youtubeUrlInput}
                   onChange={(e) => setYoutubeUrlInput(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=..."
-                  className="flex-1 min-w-0 rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-[#0F0F0F] dark:text-white"
+                  className="flex-1 min-w-0 rounded-lg border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] px-3 py-1.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] focus:outline-none dark:focus:border-[#1C62B9]"
                 />
                 <button
                   type="button"
                   onClick={handleExtractYouTube}
                   disabled={isExtracting || !youtubeUrlInput.trim()}
-                  className="px-3 py-1.5 rounded-lg bg-neutral-900 dark:bg-slate-800 hover:bg-neutral-800 dark:hover:bg-slate-700 text-xs font-semibold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-neutral-900 dark:bg-[#272727] hover:bg-neutral-800 dark:hover:bg-[#3F3F3F] text-xs font-semibold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {isExtracting ? 'Extrayendo...' : 'Extraer'}
                 </button>
@@ -1289,7 +1289,7 @@ export function Phase2FormatterView({
           {/* Título opcional + Transcripción */}
           <div className="space-y-3">
             <div className="space-y-1">
-              <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
+              <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                 Título del documento (opcional)
               </label>
               <input
@@ -1297,16 +1297,16 @@ export function Phase2FormatterView({
                 value={sourceTitle}
                 onChange={(e) => setSourceTitle(e.target.value)}
                 placeholder="Si se deja vacío, se conservará el original o se asignará uno descriptivo"
-                className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
+                className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] focus:outline-none dark:focus:border-[#1C62B9]"
               />
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200">
+                <label className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
                   Transcripción en bruto
                 </label>
-                <span className="text-[11px] font-mono tabular-nums text-[#606060] dark:text-slate-400">
+                <span className="text-[11px] font-mono tabular-nums text-[#606060] dark:text-[#AAAAAA]">
                   {wordCount.toLocaleString()} palabras · {charCount.toLocaleString()} caracteres
                 </span>
               </div>
@@ -1315,20 +1315,20 @@ export function Phase2FormatterView({
                 onChange={(e) => setTranscriptText(e.target.value)}
                 rows={8}
                 placeholder="Pega aquí la transcripción en bruto (de YouTube, podcast, webinar, clase o entrevista)..."
-                className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
+                className="w-full rounded-xl border border-[#CCCCCC] dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] p-3.5 text-xs leading-relaxed text-[#0F0F0F] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:border-[#1C62B9] dark:focus:ring-[#1C62B9]"
               />
             </div>
           </div>
 
           {/* Parámetros de Prompt 2 y Prompt 2.1 */}
-          <div className="border-t border-neutral-100 dark:border-slate-800 pt-4 space-y-4">
+          <div className="border-t border-neutral-100 dark:border-white/10 pt-4 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* Nivel de intervención */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
+                <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                   Nivel de intervención (Prompt 2)
                 </label>
-                <div className="grid grid-cols-3 gap-1 rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-950 p-1 text-xs">
+                <div className="grid grid-cols-3 gap-1 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0F0F0F] p-1 text-xs">
                   {([1, 2, 3] as const).map((lvl) => {
                     const active = interventionLevel === lvl;
                     return (
@@ -1338,8 +1338,8 @@ export function Phase2FormatterView({
                         onClick={() => setInterventionLevel(lvl)}
                         className={`py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                           active
-                            ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-rose-400 shadow-2xs'
-                            : 'text-[#606060] dark:text-slate-400'
+                            ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-2xs'
+                            : 'text-[#606060] dark:text-[#AAAAAA] hover:dark:text-[#F1F1F1]'
                         }`}
                       >
                         Nivel {lvl}
@@ -1347,7 +1347,7 @@ export function Phase2FormatterView({
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-[#606060] dark:text-slate-400">
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                   {interventionLevel === 1 && 'Transcripción fiel: ortografía y párrafos mínimos.'}
                   {interventionLevel === 2 && 'Predeterminado: limpia muletillas, ordena y añade encabezados.'}
                   {interventionLevel === 3 && 'Estructurado: títulos jerárquicos y formato visual de reporte.'}
@@ -1356,17 +1356,17 @@ export function Phase2FormatterView({
 
               {/* Timestamps */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
+                <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                   Timestamps en Formateado (Prompt 2)
                 </label>
-                <div className="grid grid-cols-2 gap-1 rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-950 p-1 text-xs">
+                <div className="grid grid-cols-2 gap-1 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0F0F0F] p-1 text-xs">
                   <button
                     type="button"
                     onClick={() => setTimestamps('keep')}
                     className={`py-1.5 rounded-lg font-semibold cursor-pointer ${
                       timestamps === 'keep'
-                        ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-2xs'
-                        : 'text-[#606060] dark:text-slate-400'
+                        ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-2xs'
+                        : 'text-[#606060] dark:text-[#AAAAAA] hover:dark:text-[#F1F1F1]'
                     }`}
                   >
                     Conservar
@@ -1376,31 +1376,31 @@ export function Phase2FormatterView({
                     onClick={() => setTimestamps('remove')}
                     className={`py-1.5 rounded-lg font-semibold cursor-pointer ${
                       timestamps === 'remove'
-                        ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-2xs'
-                        : 'text-[#606060] dark:text-slate-400'
+                        ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-2xs'
+                        : 'text-[#606060] dark:text-[#AAAAAA] hover:dark:text-[#F1F1F1]'
                     }`}
                   >
                     Retirar
                   </button>
                 </div>
-                <p className="text-[11px] text-[#606060] dark:text-slate-400">
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                   Nota: el paso de Refinado (2.1) siempre entrega lectura limpia sin timestamps.
                 </p>
               </div>
 
               {/* Refinar después */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
+                <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                   Refinar después con Prompt 2.1
                 </label>
-                <div className="grid grid-cols-2 gap-1 rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-950 p-1 text-xs">
+                <div className="grid grid-cols-2 gap-1 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0F0F0F] p-1 text-xs">
                   <button
                     type="button"
                     onClick={() => setRefineAfter(true)}
                     className={`py-1.5 rounded-lg font-semibold cursor-pointer ${
                       refineAfter
-                        ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-rose-400 shadow-2xs'
-                        : 'text-[#606060] dark:text-slate-400'
+                        ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-2xs'
+                        : 'text-[#606060] dark:text-[#AAAAAA] hover:dark:text-[#F1F1F1]'
                     }`}
                   >
                     Sí (2 → 2.1)
@@ -1410,14 +1410,14 @@ export function Phase2FormatterView({
                     onClick={() => setRefineAfter(false)}
                     className={`py-1.5 rounded-lg font-semibold cursor-pointer ${
                       !refineAfter
-                        ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-2xs'
-                        : 'text-[#606060] dark:text-slate-400'
+                        ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-2xs'
+                        : 'text-[#606060] dark:text-[#AAAAAA] hover:dark:text-[#F1F1F1]'
                     }`}
                   >
                     No (Solo 2)
                   </button>
                 </div>
-                <p className="text-[11px] text-[#606060] dark:text-slate-400">
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                   Encadena automáticamente el Prompt 2.1 pasando solo el documento limpio.
                 </p>
               </div>
@@ -1425,23 +1425,23 @@ export function Phase2FormatterView({
 
             {/* Parámetros específicos de Prompt 2.1 */}
             {refineAfter && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-neutral-100 dark:border-slate-800">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-neutral-100 dark:border-white/10">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
+                  <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                     Intensidad de refinamiento (2.1)
                   </label>
                   <select
                     value={intensity}
                     onChange={(e) => setIntensity(e.target.value as 'suave' | 'intermedia')}
-                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
+                    className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] focus:outline-none dark:focus:border-[#1C62B9]"
                   >
-                    <option value="suave">Suave (predeterminada)</option>
-                    <option value="intermedia">Intermedia</option>
+                    <option value="suave" className="dark:bg-[#181818]">Suave (predeterminada)</option>
+                    <option value="intermedia" className="dark:bg-[#181818]">Intermedia</option>
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
+                  <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                     Conservar párrafos y oraciones
                   </label>
                   <select
@@ -1449,16 +1449,16 @@ export function Phase2FormatterView({
                     onChange={(e) =>
                       setPreserveParagraphs(e.target.value as 'auto' | 'yes' | 'no')
                     }
-                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
+                    className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] focus:outline-none dark:focus:border-[#1C62B9]"
                   >
-                    <option value="auto">Automático</option>
-                    <option value="yes">Sí (conservar cantidad exacta)</option>
-                    <option value="no">No (permitir ajuste editorial)</option>
+                    <option value="auto" className="dark:bg-[#181818]">Automático</option>
+                    <option value="yes" className="dark:bg-[#181818]">Sí (conservar cantidad exacta)</option>
+                    <option value="no" className="dark:bg-[#181818]">No (permitir ajuste editorial)</option>
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
+                  <label className="block text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                     Idioma de destino (2.1)
                   </label>
                   <input
@@ -1466,7 +1466,7 @@ export function Phase2FormatterView({
                     value={targetLanguage}
                     onChange={(e) => setTargetLanguage(e.target.value)}
                     placeholder="Español latinoamericano"
-                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white"
+                    className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] focus:outline-none dark:focus:border-[#1C62B9]"
                   />
                 </div>
               </div>
@@ -1474,7 +1474,7 @@ export function Phase2FormatterView({
           </div>
 
           {/* Barra de ejecución */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-100 dark:border-white/10">
             <ModelExecutionSelector
               config={config}
               provider={effectiveProvider}
@@ -1488,7 +1488,7 @@ export function Phase2FormatterView({
               type="button"
               onClick={handleRunPhase2}
               disabled={isRunning || isExtracting || (!transcriptText.trim() && !youtubeUrlInput.trim())}
-              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isRunning ? (
                 <>
@@ -1518,9 +1518,9 @@ export function Phase2FormatterView({
       {/* RESULTADO: PESTAÑAS FORMATEADO / REFINADO + NOTA DE CONTROL APARTE */}
       {result && (
         <div className="space-y-4">
-          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+          <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] overflow-hidden">
             {/* Cabecera del documento resultante */}
-            <div className="p-5 border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/40 dark:bg-slate-950/30 flex flex-wrap items-center justify-between gap-4">
+            <div className="p-5 border-b border-neutral-200 dark:border-white/10 bg-neutral-50/40 dark:bg-[#212121] flex flex-wrap items-center justify-between gap-4">
               <div className="flex-1 min-w-[220px] space-y-1">
                 <input
                   type="text"
@@ -1528,9 +1528,9 @@ export function Phase2FormatterView({
                   onChange={(e) =>
                     setResult((prev) => (prev ? { ...prev, title: e.target.value } : prev))
                   }
-                  className="w-full bg-transparent text-base font-bold text-[#0F0F0F] dark:text-white font-heading focus:outline-none border-b border-transparent focus:border-[#1C62B9] dark:focus:border-rose-500"
+                  className="w-full bg-transparent text-base font-bold text-[#0F0F0F] dark:text-white font-heading focus:outline-none border-b border-transparent focus:border-[#1C62B9] dark:focus:border-[#1C62B9]"
                 />
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-[#606060] dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-[#606060] dark:text-[#AAAAAA]">
                   <span>Nivel {result.appliedParams.interventionLevel}</span>
                   <span>·</span>
                   <span>
@@ -1556,11 +1556,11 @@ export function Phase2FormatterView({
                   type="button"
                   onClick={handleCopyActiveDoc}
                   title="Copiar como texto plano limpio listo para pegar en Word o Docs"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] hover:bg-neutral-100 dark:hover:bg-[#3F3F3F] px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {copiedDoc ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>Texto copiado</span>
                     </>
                   ) : (
@@ -1575,16 +1575,16 @@ export function Phase2FormatterView({
                   type="button"
                   onClick={handleDownloadActivePdf}
                   title="Descargar el documento actual en formato PDF"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] hover:bg-neutral-100 dark:hover:bg-[#3F3F3F] px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <FileDown className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
+                  <FileDown className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                   <span>Descargar PDF</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleDownloadActiveMd}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Descargar .md</span>
@@ -1593,7 +1593,7 @@ export function Phase2FormatterView({
             </div>
 
             {/* Pestañas Formateado / Refinado + toggle lectura/edición */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 dark:border-slate-800 bg-neutral-50/70 dark:bg-slate-950/50 px-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 dark:border-white/10 bg-neutral-50/70 dark:bg-[#0F0F0F] px-3">
               <div className="flex items-center">
                 <button
                   type="button"
@@ -1603,8 +1603,8 @@ export function Phase2FormatterView({
                   }}
                   className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     activeDocTab === 'formatted'
-                      ? 'border-[#0F0F0F] text-[#0F0F0F] dark:border-rose-500 dark:text-rose-400'
-                      : 'border-transparent text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
+                      ? 'border-[#0F0F0F] text-[#0F0F0F] dark:border-[#F1F1F1] dark:text-[#F1F1F1]'
+                      : 'border-transparent text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-[#F1F1F1]'
                   }`}
                 >
                   Formateado (Prompt 2)
@@ -1619,8 +1619,8 @@ export function Phase2FormatterView({
                     }}
                     className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       activeDocTab === 'refined'
-                        ? 'border-[#0F0F0F] text-[#0F0F0F] dark:border-rose-500 dark:text-rose-400'
-                        : 'border-transparent text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
+                        ? 'border-[#0F0F0F] text-[#0F0F0F] dark:border-[#F1F1F1] dark:text-[#F1F1F1]'
+                        : 'border-transparent text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-[#F1F1F1]'
                     }`}
                   >
                     Refinado (Prompt 2.1)
@@ -1631,7 +1631,7 @@ export function Phase2FormatterView({
                       type="button"
                       onClick={handleRefineFormattedNow}
                       disabled={isRefiningOnDemand}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#065FD4] dark:text-rose-400 hover:bg-[#F2F2F2] dark:hover:bg-rose-950/30 cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[#065FD4] dark:text-[#3EA6FF] hover:bg-[#F2F2F2] dark:hover:bg-[#272727] cursor-pointer whitespace-nowrap shrink-0"
                     >
                       {isRefiningOnDemand ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1662,21 +1662,21 @@ export function Phase2FormatterView({
                     setActiveDocTab('persuader');
                     setIsEditingManually(false);
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-[#F1F1F1] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                   <span>Persuader (Prompt 2.2)</span>
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-slate-800 p-0.5 bg-white dark:bg-slate-900 text-xs my-1.5">
+              <div className="flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-white/10 p-0.5 bg-white dark:bg-[#181818] text-xs my-1.5">
                 <button
                   type="button"
                   onClick={() => setIsEditingManually(false)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                     !isEditingManually
-                      ? 'bg-[#0F0F0F] text-white dark:bg-slate-800 dark:text-white'
-                      : 'text-[#606060] dark:text-slate-400'
+                      ? 'bg-[#0F0F0F] text-white dark:bg-[#272727] dark:text-white'
+                      : 'text-[#606060] dark:text-[#AAAAAA] hover:dark:text-[#F1F1F1]'
                   }`}
                 >
                   <Eye className="h-3.5 w-3.5" />
@@ -1687,8 +1687,8 @@ export function Phase2FormatterView({
                   onClick={() => setIsEditingManually(true)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                     isEditingManually
-                      ? 'bg-[#0F0F0F] text-white dark:bg-slate-800 dark:text-white'
-                      : 'text-[#606060] dark:text-slate-400'
+                      ? 'bg-[#0F0F0F] text-white dark:bg-[#272727] dark:text-white'
+                      : 'text-[#606060] dark:text-[#AAAAAA] hover:dark:text-[#F1F1F1]'
                   }`}
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -1705,7 +1705,7 @@ export function Phase2FormatterView({
                     value={activeDocumentText}
                     onChange={(e) => handleUpdateActiveDocumentText(e.target.value)}
                     rows={20}
-                    className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
+                    className="w-full rounded-xl border border-[#CCCCCC] dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-[#F1F1F1] focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:border-[#1C62B9] dark:focus:ring-[#1C62B9]"
                   />
                   <div className="flex justify-end">
                     <button
@@ -1714,7 +1714,7 @@ export function Phase2FormatterView({
                         await persistResultToSupabase(result);
                         setFeedbackMsg('Edición manual guardada en Supabase.');
                       }}
-                      className="px-4 py-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-800 text-xs font-bold text-white cursor-pointer transition-colors"
+                      className="px-4 py-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:hover:bg-[#D9D9D9] dark:text-[#0F0F0F] text-xs font-bold text-white cursor-pointer transition-colors"
                     >
                       Guardar edición manual
                     </button>
@@ -1727,12 +1727,12 @@ export function Phase2FormatterView({
 
             {/* Botón contextual debajo del Refiner (2.1) para convertir directamente con Prompt 2.2 */}
             {activeDocTab === 'refined' && result.refineApplied && result.refinedDocument.trim() && (
-              <div className="px-5 sm:px-6 py-4 border-t border-neutral-200 dark:border-slate-800 bg-[#F8F8F8] dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3">
+              <div className="px-5 sm:px-6 py-4 border-t border-neutral-200 dark:border-white/10 bg-[#F8F8F8] dark:bg-[#212121] flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <p className="text-xs font-bold text-[#0F0F0F] dark:text-white">
                     ¿Listo para dar ritmo persuasivo estilo carta de ventas o advertorial?
                   </p>
-                  <p className="text-[11px] text-[#606060] dark:text-slate-400">
+                  <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                     Envía el texto actual del Refiner tal como está en pantalla (incluidas tus ediciones manuales) al Prompt 2.2.
                   </p>
                 </div>
@@ -1741,7 +1741,7 @@ export function Phase2FormatterView({
                   type="button"
                   onClick={() => void handleLaunchPersuaderFromRefiner()}
                   disabled={isPersuaderRunning}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>Convertir a versión persuasiva</span>
@@ -1751,9 +1751,9 @@ export function Phase2FormatterView({
           </section>
 
           {/* NOTA DE CONTROL APARTE (siempre separada del documento) */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-neutral-50/60 dark:bg-slate-900/60 p-5 space-y-4">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
-              <Info className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+          <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-neutral-50/60 dark:bg-[#181818] p-5 space-y-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-[#AAAAAA]">
+              <Info className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
               <span>Nota de control editorial (separada del documento)</span>
             </div>
 
@@ -1761,8 +1761,8 @@ export function Phase2FormatterView({
               <div className="space-y-4">
                 <MarkdownRenderer content={result.refinedNote || 'Sin incidencias relevantes.'} />
                 {result.formattedNote && (
-                  <details className="pt-3 border-t border-neutral-200 dark:border-slate-800">
-                    <summary className="text-xs font-semibold text-[#606060] dark:text-slate-400 cursor-pointer hover:text-[#0F0F0F] dark:hover:text-white">
+                  <details className="pt-3 border-t border-neutral-200 dark:border-white/10">
+                    <summary className="text-xs font-semibold text-[#606060] dark:text-[#AAAAAA] cursor-pointer hover:text-[#0F0F0F] dark:hover:text-white">
                       Ver también nota de edición del paso Formateado (Prompt 2)
                     </summary>
                     <div className="pt-3">

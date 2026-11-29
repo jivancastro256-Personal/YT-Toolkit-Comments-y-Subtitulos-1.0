@@ -350,9 +350,9 @@ export function YouTubeSearchTab({
   return (
     <div className="space-y-5">
       {/* 1. Encabezado y Barra de Búsqueda */}
-      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-4 sm:p-5 shadow-xs space-y-3.5">
+      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-4 sm:p-5 shadow-xs space-y-3.5">
         <div>
-          <h2 className="text-lg sm:text-xl font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
+          <h2 className="text-lg sm:text-xl font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
             {filters.type === 'short'
               ? 'Buscador de YouTube Shorts'
               : filters.type === 'live'
@@ -366,7 +366,7 @@ export function YouTubeSearchTab({
         {/* Formulario de búsqueda con botón de Filtros */}
         <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-center gap-2">
           <div className="relative w-full order-1">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#606060] dark:text-slate-500">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#606060] dark:text-[#AAAAAA]">
               <Search className="h-4 w-4" />
             </div>
             <input
@@ -382,13 +382,13 @@ export function YouTubeSearchTab({
                   ? 'Buscar usuario por @handle, URL completa o nombre de canal...'
                   : 'Buscar en YouTube por palabra clave, tema o canal...'
               }
-              className="w-full rounded-full border border-[#CCCCCC] bg-white py-3 pl-10 pr-10 text-xs sm:text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-rose-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)]"
+              className="w-full rounded-full border border-[#CCCCCC] bg-white py-3 pl-10 pr-10 text-xs sm:text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none dark:border-[#303030] dark:bg-[#121212] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] dark:focus:border-[#1C62B9] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)]"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="absolute right-3 top-3.5 text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                className="absolute right-3 top-3.5 text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -401,14 +401,14 @@ export function YouTubeSearchTab({
             onClick={() => setIsFilterModalOpen(true)}
             className={`order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-2 rounded-full border px-4 py-3 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer shadow-2xs ${
               activeFiltersCount > 0
-                ? 'border-[#0F0F0F] bg-[#0F0F0F] text-white dark:border-rose-500 dark:bg-rose-950/40 dark:text-rose-300'
-                : 'border-black/[0.08] bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                ? 'border-[#0F0F0F] bg-[#0F0F0F] text-white dark:border-[#F1F1F1] dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                : 'border-black/[0.08] bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
             <span>Filtros</span>
             {activeFiltersCount > 0 && (
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#0F0F0F] dark:bg-rose-600 dark:text-white text-[11px] font-bold">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-[#F1F1F1] text-[11px] font-bold">
                 {activeFiltersCount}
               </span>
             )}
@@ -417,7 +417,7 @@ export function YouTubeSearchTab({
           <button
             type="submit"
             disabled={isLoading || !query.trim()}
-            className="order-2 sm:order-3 w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:shadow-md disabled:opacity-50 transition-all whitespace-nowrap cursor-pointer"
+            className="order-2 sm:order-3 w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:shadow-md disabled:opacity-50 transition-all whitespace-nowrap cursor-pointer"
           >
             {isLoading ? (
               <>
@@ -440,8 +440,8 @@ export function YouTubeSearchTab({
             onClick={() => handleChangeType('video')}
             className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               filters.type === 'video'
-                ? 'bg-[#0F0F0F] dark:bg-rose-600 text-white shadow-xs'
-                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-slate-900'
+                ? 'bg-[#0F0F0F] dark:bg-[#F1F1F1] text-white dark:text-[#0F0F0F] shadow-xs'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
             }`}
           >
             <Play className="h-3.5 w-3.5 fill-current" />
@@ -453,8 +453,8 @@ export function YouTubeSearchTab({
             onClick={() => handleChangeType('short')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               filters.type === 'short'
-                ? 'bg-[#0F0F0F] dark:bg-red-600 text-white shadow-xs'
-                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-900/50 dark:text-slate-400 dark:hover:text-red-400'
+                ? 'bg-[#0F0F0F] dark:bg-[#F1F1F1] text-white dark:text-[#0F0F0F] shadow-xs'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
             }`}
           >
             <Flame className="h-3.5 w-3.5" />
@@ -466,8 +466,8 @@ export function YouTubeSearchTab({
             onClick={() => handleChangeType('live')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               filters.type === 'live'
-                ? 'bg-[#0F0F0F] dark:bg-rose-600 text-white shadow-xs'
-                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-900/50 dark:text-slate-400 dark:hover:text-rose-400'
+                ? 'bg-[#0F0F0F] dark:bg-[#F1F1F1] text-white dark:text-[#0F0F0F] shadow-xs'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
             }`}
           >
             <Radio className="h-3.5 w-3.5" />
@@ -479,8 +479,8 @@ export function YouTubeSearchTab({
             onClick={() => handleChangeType('channel')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               filters.type === 'channel'
-                ? 'bg-[#0F0F0F] dark:bg-purple-600 text-white shadow-xs'
-                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-900/50 dark:text-slate-400 dark:hover:text-purple-400'
+                ? 'bg-[#0F0F0F] dark:bg-[#F1F1F1] text-white dark:text-[#0F0F0F] shadow-xs'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
             }`}
           >
             <User className="h-3.5 w-3.5" />
@@ -492,8 +492,8 @@ export function YouTubeSearchTab({
             onClick={() => handleChangeType('video_and_shorts')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               filters.type === 'video_and_shorts'
-                ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-900 dark:text-white'
-                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-900/50 dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
             }`}
           >
             Videos y Shorts
@@ -501,37 +501,37 @@ export function YouTubeSearchTab({
         </div>
 
         {/* 2. BARRA EXTERIOR DE ORDENACIÓN Y FILTROS RÁPIDOS (En móvil agrupada y minimizada por defecto en "Filtros adicionales") */}
-        <div className="rounded-xl border border-neutral-200/90 bg-[#F9F9F9] dark:border-slate-800 dark:bg-slate-900/50 sm:rounded-none sm:border-0 sm:border-t sm:border-neutral-100 sm:dark:border-slate-800/80 sm:bg-transparent sm:pt-3">
+        <div className="rounded-xl border border-neutral-200/90 bg-[#F9F9F9] dark:border-white/10 dark:bg-[#212121] sm:rounded-none sm:border-0 sm:border-t sm:border-neutral-100 sm:dark:border-white/10 sm:bg-transparent sm:pt-3">
           <button
             type="button"
             onClick={() => setShowMobileExtraFilters((prev) => !prev)}
             aria-expanded={showMobileExtraFilters}
-            className="sm:hidden w-full flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer"
+            className="sm:hidden w-full flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] cursor-pointer"
           >
             <span className="flex items-center gap-2">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#606060] dark:text-slate-400" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#606060] dark:text-[#AAAAAA]" />
               <span>Filtros adicionales</span>
               {(filters.sortBy !== 'relevance' || filters.duration !== 'all' || filters.uploadDate !== 'all') && (
-                <span className="inline-flex h-2 w-2 rounded-full bg-[#CC0000] dark:bg-rose-500" />
+                <span className="inline-flex h-2 w-2 rounded-full bg-[#CC0000] dark:bg-[#FF0000]" />
               )}
             </span>
             {showMobileExtraFilters ? (
-              <ChevronUp className="h-4 w-4 text-[#606060] dark:text-slate-400 shrink-0" />
+              <ChevronUp className="h-4 w-4 text-[#606060] dark:text-[#AAAAAA] shrink-0" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-[#606060] dark:text-slate-400 shrink-0" />
+              <ChevronDown className="h-4 w-4 text-[#606060] dark:text-[#AAAAAA] shrink-0" />
             )}
           </button>
 
           <div
             className={`${
               showMobileExtraFilters
-                ? 'block px-3.5 pb-3.5 pt-2.5 border-t border-neutral-200/80 dark:border-slate-800'
+                ? 'block px-3.5 pb-3.5 pt-2.5 border-t border-neutral-200/80 dark:border-white/10'
                 : 'hidden sm:block'
             } sm:p-0 sm:border-0 space-y-2.5`}
           >
             {/* Opciones de Ordenamiento Exterior */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-            <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#606060] dark:text-slate-400 flex items-center gap-1.5">
+            <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1.5">
               <ArrowUpDown className="h-3.5 w-3.5 shrink-0" />
               <span>Ordenar por:</span>
             </span>
@@ -551,8 +551,8 @@ export function YouTubeSearchTab({
                     onClick={() => handleChangeSort(opt.id as any)}
                     className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
                       filters.sortBy === opt.id
-                        ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100 shadow-2xs'
-                        : 'bg-neutral-100 text-[#606060] border-transparent hover:text-[#0F0F0F] hover:bg-neutral-200/70 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                        ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:border-[#F1F1F1] shadow-2xs'
+                        : 'bg-neutral-100 text-[#606060] border-transparent hover:text-[#0F0F0F] hover:bg-neutral-200/70 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
                     }`}
                   >
                     {opt.label}
@@ -564,7 +564,7 @@ export function YouTubeSearchTab({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="text-[11px] text-[#065FD4] dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer font-medium shrink-0"
+                  className="text-[11px] text-[#065FD4] dark:text-[#3EA6FF] hover:underline flex items-center gap-1 cursor-pointer font-medium shrink-0"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>Restablecer filtros ({activeFiltersCount})</span>
@@ -575,7 +575,7 @@ export function YouTubeSearchTab({
 
           {/* Filtros rápidos: Duración (<5m, 5-20m, >20m, >60m) */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-            <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#606060] dark:text-slate-400 flex items-center gap-1.5">
+            <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 shrink-0" />
               <span>Duración:</span>
             </span>
@@ -602,8 +602,8 @@ export function YouTubeSearchTab({
                     }}
                     className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer font-semibold ${
                       isSelected
-                        ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100'
-                        : 'bg-white text-[#606060] border-neutral-200 hover:bg-neutral-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
+                        ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:border-[#F1F1F1]'
+                        : 'bg-white text-[#606060] border-neutral-200 hover:bg-neutral-50 dark:bg-[#272727] dark:text-[#F1F1F1] dark:border-white/10 dark:hover:bg-[#3F3F3F]'
                     }`}
                   >
                     {d.label}
@@ -615,7 +615,7 @@ export function YouTubeSearchTab({
 
           {/* Grupo de Fecha de subida */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-            <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#606060] dark:text-slate-400 flex items-center gap-1.5">
+            <span className="sm:w-32 shrink-0 text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 shrink-0" />
               <span>Fecha de subida:</span>
             </span>
@@ -644,8 +644,8 @@ export function YouTubeSearchTab({
                     }}
                     className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer whitespace-nowrap font-semibold ${
                       isActive
-                        ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-rose-600 dark:border-rose-600 shadow-xs'
-                        : 'bg-[#F2F2F2] text-[#0F0F0F] border-transparent hover:bg-[#E5E5E5] dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
+                        ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:border-[#F1F1F1] shadow-xs'
+                        : 'bg-[#F2F2F2] text-[#0F0F0F] border-transparent hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:border-white/10 dark:hover:bg-[#3F3F3F]'
                     }`}
                   >
                     {f.label}
@@ -660,7 +660,7 @@ export function YouTubeSearchTab({
 
       {/* Alerta de error si ocurre */}
       {(error || channelError) && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/20 dark:text-rose-400 flex items-center gap-2">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-[#FF8983]/30 dark:bg-[#2A1517] dark:text-[#FF8983] flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error || channelError}</span>
         </div>
@@ -669,11 +669,11 @@ export function YouTubeSearchTab({
       {/* Estado cargando */}
       {isLoading && (
         <div className="flex flex-col items-center justify-center py-20 text-center space-y-3">
-          <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-rose-500" />
-          <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+          <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-[#F1F1F1]" />
+          <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
             Obteniendo videos y métricas exactas...
           </h3>
-          <p className="text-xs text-[#606060] dark:text-slate-400 max-w-sm">
+          <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-sm">
             Consultando duración en minutos y número de vistas en tiempo real.
           </p>
         </div>
@@ -681,25 +681,25 @@ export function YouTubeSearchTab({
 
       {/* Estado vacío inicial (o accesos rápidos de canal en modo Por Usuario) */}
       {!isLoading && (!hasSearched || filters.type === 'channel') && (
-        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-8 sm:p-10 text-center space-y-5">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-slate-400 shadow-2xs border border-black/[0.08] dark:border-slate-800">
+        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8F8F8] dark:border-white/10 dark:bg-[#181818] p-8 sm:p-10 text-center space-y-5">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-[#F1F1F1] shadow-2xs border border-black/[0.08] dark:border-white/10">
             {filters.type === 'channel' ? (
-              <User className="h-6 w-6 text-[#0F0F0F] dark:text-purple-400" />
+              <User className="h-6 w-6 text-[#0F0F0F] dark:text-[#F1F1F1]" />
             ) : filters.type === 'short' ? (
-              <Flame className="h-6 w-6 text-[#0F0F0F] dark:text-red-400" />
+              <Flame className="h-6 w-6 text-[#0F0F0F] dark:text-[#FF0000]" />
             ) : (
-              <Search className="h-6 w-6 text-[#0F0F0F] dark:text-rose-400" />
+              <Search className="h-6 w-6 text-[#0F0F0F] dark:text-[#F1F1F1]" />
             )}
           </div>
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               {filters.type === 'channel'
                 ? 'Búsqueda por Usuario o Canal de YouTube'
                 : filters.type === 'short'
                 ? 'Buscador de YouTube Shorts (< 60 segundos)'
                 : 'Buscador completo con duración, visitas y comentarios'}
             </h3>
-            <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md mx-auto">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-md mx-auto">
               {filters.type === 'channel'
                 ? 'Ingresa un @handle (ej. @MrBeast), URL del canal o elige uno popular para ver todo su catálogo ordenable.'
                 : 'Escribe una palabra clave o selecciona 1. Videos (predeterminado), Shorts o Por Usuario (@) debajo del buscador.'}
@@ -718,15 +718,15 @@ export function YouTubeSearchTab({
                   key={s.handle}
                   type="button"
                   onClick={() => onOpenChannel(s.handle)}
-                  className="flex flex-col p-3 rounded-xl border border-neutral-200/90 bg-white hover:border-[#0F0F0F]/40 hover:shadow-xs transition-all dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-purple-700 cursor-pointer"
+                  className="flex flex-col p-3 rounded-xl border border-neutral-200/90 bg-white hover:border-[#0F0F0F]/40 hover:shadow-xs transition-all dark:border-white/10 dark:bg-[#212121] dark:hover:border-white/25 cursor-pointer"
                 >
-                  <span className="text-xs font-bold text-[#0F0F0F] dark:text-white truncate">
+                  <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] truncate">
                     {s.name}
                   </span>
-                  <span className="text-[11px] font-mono text-[#065FD4] dark:text-purple-400">
+                  <span className="text-[11px] font-mono text-[#065FD4] dark:text-[#3EA6FF]">
                     {s.handle}
                   </span>
-                  <span className="text-[10px] text-[#606060] dark:text-slate-500 mt-0.5">
+                  <span className="text-[10px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
                     {s.category}
                   </span>
                 </button>
@@ -739,11 +739,11 @@ export function YouTubeSearchTab({
       {/* 3. RESULTADOS DE BÚSQUEDA */}
       {!isLoading && hasSearched && filters.type !== 'channel' && displayedResults.length > 0 && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#606060] dark:text-slate-400 px-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#606060] dark:text-[#AAAAAA] px-1">
             <span>
-              Resultados encontrados: <strong className="text-[#0F0F0F] dark:text-white font-mono">{displayedResults.length}</strong> {filters.type === 'short' ? 'Shorts' : filters.type === 'live' ? 'transmisiones en vivo' : 'videos'}
+              Resultados encontrados: <strong className="text-[#0F0F0F] dark:text-[#F1F1F1] font-mono">{displayedResults.length}</strong> {filters.type === 'short' ? 'Shorts' : filters.type === 'live' ? 'transmisiones en vivo' : 'videos'}
             </span>
-            <span className="text-[11px] text-[#606060] dark:text-rose-400 font-medium">
+            <span className="text-[11px] text-[#606060] dark:text-[#AAAAAA] font-medium">
               Haz clic en cualquier video para reproducirlo, ver sus etiquetas, descripción completa y comentarios
             </span>
           </div>
@@ -762,7 +762,7 @@ export function YouTubeSearchTab({
                 <div
                   key={video.id}
                   onClick={() => handleSelectVideo(video)}
-                  className="group flex flex-col rounded-xl border border-neutral-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 cursor-pointer relative"
+                  className="group flex flex-col rounded-xl border border-neutral-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-white/10 dark:bg-[#181818] dark:hover:border-white/25 cursor-pointer relative"
                 >
                   {/* Miniatura con duración destacada */}
                   <div className="relative aspect-video w-full overflow-hidden bg-neutral-900">
@@ -783,7 +783,7 @@ export function YouTubeSearchTab({
                       {copiedVideoId === video.id ? (
                         <Check className="h-3.5 w-3.5 text-emerald-400 stroke-[2.5]" />
                       ) : (
-                        <Copy className="h-3.5 w-3.5 text-slate-200" />
+                        <Copy className="h-3.5 w-3.5 text-[#F1F1F1]" />
                       )}
                     </button>
 
@@ -819,7 +819,7 @@ export function YouTubeSearchTab({
                   <div className="p-3 xl:p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
                     <div className="space-y-1.5">
                       <h3
-                        className="text-xs xl:text-[13px] font-bold text-[#0F0F0F] dark:text-slate-100 font-heading line-clamp-2 leading-snug transition-colors"
+                        className="text-xs xl:text-[13px] font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading line-clamp-2 leading-snug transition-colors"
                         title={video.title}
                       >
                         {video.title}
@@ -833,24 +833,24 @@ export function YouTubeSearchTab({
                             onOpenChannel(video.channelId || video.channelUrl || video.channelTitle);
                           }
                         }}
-                        className="flex items-center gap-1.5 text-[11px] xl:text-xs text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-rose-400 font-semibold group/ch transition-colors cursor-pointer text-left w-full"
+                        className="flex items-center gap-1.5 text-[11px] xl:text-xs text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1] font-semibold group/ch transition-colors cursor-pointer text-left w-full"
                         title={onOpenChannel ? `Ver canal y todos los videos de ${video.channelTitle}` : undefined}
                       >
-                        <User className="h-3 w-3 shrink-0 text-[#606060] dark:text-rose-400" />
+                        <User className="h-3 w-3 shrink-0 text-[#606060] dark:text-[#AAAAAA]" />
                         <span className="truncate group-hover/ch:underline">{video.channelTitle}</span>
                       </button>
 
                       {/* DATOS DE VISITAS, COMENTARIOS Y DURACIÓN */}
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] xl:text-[11px] font-mono pt-0.5 text-[#606060] dark:text-slate-400 tabular-nums">
-                        <span className="flex items-center gap-1 font-semibold text-[#0F0F0F] dark:text-slate-200" title="Número de visitas">
-                          <Eye className="h-3 w-3 shrink-0 text-[#606060] dark:text-rose-400" />
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] xl:text-[11px] font-mono pt-0.5 text-[#606060] dark:text-[#AAAAAA] tabular-nums">
+                        <span className="flex items-center gap-1 font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]" title="Número de visitas">
+                          <Eye className="h-3 w-3 shrink-0 text-[#606060] dark:text-[#AAAAAA]" />
                           <span>{video.viewCountText || '0 vistas'}</span>
                         </span>
 
                         {/* CANTIDAD REAL DE COMENTARIOS (solo cuando está disponible) */}
                         {video.commentCountText && (
-                          <span className="flex items-center gap-1 font-semibold text-[#606060] dark:text-indigo-400" title="Cantidad real de comentarios del video">
-                            <MessageSquare className="h-3 w-3 shrink-0 text-[#606060] dark:text-indigo-400" />
+                          <span className="flex items-center gap-1 font-semibold text-[#606060] dark:text-[#3EA6FF]" title="Cantidad real de comentarios del video">
+                            <MessageSquare className="h-3 w-3 shrink-0 text-[#606060] dark:text-[#3EA6FF]" />
                             <span>
                               {video.commentCountText.toLowerCase().includes('comentario')
                                 ? video.commentCountText
@@ -873,13 +873,13 @@ export function YouTubeSearchTab({
                       </div>
 
                       {video.description && (
-                        <p className="text-[11px] text-[#606060] dark:text-slate-400 line-clamp-2 leading-snug pt-0.5">
+                        <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] line-clamp-2 leading-snug pt-0.5">
                           {video.description}
                         </p>
                       )}
                     </div>
 
-                    <div className="pt-2 border-t border-neutral-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-[#0F0F0F] dark:text-rose-400 font-semibold">
+                    <div className="pt-2 border-t border-neutral-100 dark:border-white/10 flex items-center justify-between text-[11px] text-[#0F0F0F] dark:text-[#3EA6FF] font-semibold">
                       <span>Ver ficha, tags y comentarios</span>
                       <span className="group-hover:translate-x-1 transition-transform">→</span>
                     </div>
@@ -895,15 +895,15 @@ export function YouTubeSearchTab({
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + 12)}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-slate-900 dark:hover:bg-slate-800 text-[#0F0F0F] dark:text-white border border-black/[0.08] dark:border-slate-700 text-xs sm:text-sm font-bold transition-all cursor-pointer group"
+                className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] text-[#0F0F0F] dark:text-[#F1F1F1] border border-black/[0.08] dark:border-white/10 text-xs sm:text-sm font-bold transition-all cursor-pointer group"
               >
                 <span>Mostrar más videos</span>
-                <span className="text-xs text-[#606060] dark:text-slate-400 font-normal">
+                <span className="text-xs text-[#606060] dark:text-[#AAAAAA] font-normal">
                   ({Math.min(visibleCount, displayedResults.length)} de {displayedResults.length})
                 </span>
-                <span className="group-hover:translate-y-0.5 transition-transform text-[#0F0F0F] dark:text-rose-400 font-bold">↓</span>
+                <span className="group-hover:translate-y-0.5 transition-transform text-[#0F0F0F] dark:text-[#F1F1F1] font-bold">↓</span>
               </button>
-              <p className="text-[11px] text-[#606060] dark:text-slate-500">
+              <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                 Mostrando tandas de 12 videos para mantener una navegación rápida y fluida
               </p>
             </div>
@@ -913,16 +913,16 @@ export function YouTubeSearchTab({
 
       {/* Estado sin resultados */}
       {!isLoading && hasSearched && filters.type !== 'channel' && displayedResults.length === 0 && !error && (
-        <div className="py-14 text-center rounded-2xl border border-dashed border-neutral-200 dark:border-slate-800 space-y-3">
-          <p className="text-sm font-semibold text-[#0F0F0F] dark:text-slate-300">
+        <div className="py-14 text-center rounded-2xl border border-dashed border-neutral-200 dark:border-white/10 space-y-3">
+          <p className="text-sm font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
             No se encontraron {filters.type === 'short' ? 'Shorts' : filters.type === 'live' ? 'transmisiones en vivo' : 'videos'} para &quot;{query}&quot; con los filtros actuales.
           </p>
-          <p className="text-xs text-[#606060] dark:text-slate-500 max-w-sm mx-auto">
+          <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-sm mx-auto">
             Prueba seleccionando <strong>Todos</strong> o relajando la fecha de carga.
           </p>
           <button
             onClick={handleResetFilters}
-            className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-white/10 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-4 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Restablecer filtros</span>
@@ -935,19 +935,19 @@ export function YouTubeSearchTab({
       {/* ======================================================== */}
       {isFilterModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 border border-neutral-200 dark:border-slate-800 shadow-2xl p-6 sm:p-8 space-y-6">
+          <div className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#212121] border border-neutral-200 dark:border-white/10 shadow-2xl p-6 sm:p-8 space-y-6">
             {/* Header del modal */}
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-white/10">
               <div className="flex items-center gap-2.5">
-                <SlidersHorizontal className="h-5 w-5 text-[#0F0F0F] dark:text-rose-500" />
-                <h3 className="text-lg font-bold text-[#0F0F0F] dark:text-white font-heading">
+                <SlidersHorizontal className="h-5 w-5 text-[#0F0F0F] dark:text-[#F1F1F1]" />
+                <h3 className="text-lg font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                   Filtros de búsqueda
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsFilterModalOpen(false)}
-                className="flex items-center justify-center h-8 w-8 rounded-full text-[#606060] hover:bg-neutral-100 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="flex items-center justify-center h-8 w-8 rounded-full text-[#606060] hover:bg-neutral-100 dark:text-[#AAAAAA] dark:hover:bg-[#272727] dark:hover:text-[#F1F1F1] transition-colors cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -957,7 +957,7 @@ export function YouTubeSearchTab({
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6 text-xs">
               {/* Columna 1: TIPO */}
               <div className="space-y-3">
-                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-slate-400 uppercase block pb-1 border-b border-neutral-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-[#AAAAAA] uppercase block pb-1 border-b border-neutral-100 dark:border-white/10">
                   TIPO
                 </span>
                 <div className="space-y-2">
@@ -975,12 +975,12 @@ export function YouTubeSearchTab({
                       onClick={() => setFilters({ ...filters, type: item.id as any })}
                       className={`w-full text-left py-1 text-xs transition-colors flex items-center justify-between cursor-pointer ${
                         filters.type === item.id
-                          ? 'font-bold text-[#0F0F0F] dark:text-white'
-                          : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                          ? 'font-bold text-[#0F0F0F] dark:text-[#F1F1F1]'
+                          : 'text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1]'
                       }`}
                     >
                       <span>{item.label}</span>
-                      {filters.type === item.id && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-500" />}
+                      {filters.type === item.id && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />}
                     </button>
                   ))}
                 </div>
@@ -988,7 +988,7 @@ export function YouTubeSearchTab({
 
               {/* Columna 2: DURACIÓN */}
               <div className="space-y-3">
-                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-slate-400 uppercase block pb-1 border-b border-neutral-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-[#AAAAAA] uppercase block pb-1 border-b border-neutral-100 dark:border-white/10">
                   DURACIÓN
                 </span>
                 <div className="space-y-2">
@@ -1005,12 +1005,12 @@ export function YouTubeSearchTab({
                       onClick={() => setFilters({ ...filters, duration: item.id as SearchFiltersState['duration'] })}
                       className={`w-full text-left py-1 text-xs transition-colors flex items-center justify-between cursor-pointer ${
                         filters.duration === item.id
-                          ? 'font-bold text-[#0F0F0F] dark:text-white'
-                          : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                          ? 'font-bold text-[#0F0F0F] dark:text-[#F1F1F1]'
+                          : 'text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1]'
                       }`}
                     >
                       <span>{item.label}</span>
-                      {filters.duration === item.id && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-500" />}
+                      {filters.duration === item.id && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />}
                     </button>
                   ))}
                 </div>
@@ -1018,7 +1018,7 @@ export function YouTubeSearchTab({
 
               {/* Columna 3: FECHA DE CARGA */}
               <div className="space-y-3">
-                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-slate-400 uppercase block pb-1 border-b border-neutral-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-[#AAAAAA] uppercase block pb-1 border-b border-neutral-100 dark:border-white/10">
                   FECHA DE CARGA
                 </span>
                 <div className="space-y-2">
@@ -1037,12 +1037,12 @@ export function YouTubeSearchTab({
                       onClick={() => setFilters({ ...filters, uploadDate: item.id as any })}
                       className={`w-full text-left py-1 text-xs transition-colors flex items-center justify-between cursor-pointer ${
                         filters.uploadDate === item.id
-                          ? 'font-bold text-[#0F0F0F] dark:text-white'
-                          : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                          ? 'font-bold text-[#0F0F0F] dark:text-[#F1F1F1]'
+                          : 'text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1]'
                       }`}
                     >
                       <span>{item.label}</span>
-                      {filters.uploadDate === item.id && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-500" />}
+                      {filters.uploadDate === item.id && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />}
                     </button>
                   ))}
                 </div>
@@ -1050,7 +1050,7 @@ export function YouTubeSearchTab({
 
               {/* Columna 4: CARACTERÍSTICAS */}
               <div className="space-y-3">
-                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-slate-400 uppercase block pb-1 border-b border-neutral-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-[#AAAAAA] uppercase block pb-1 border-b border-neutral-100 dark:border-white/10">
                   CARACTERÍSTICAS
                 </span>
                 <div className="space-y-2">
@@ -1075,12 +1075,12 @@ export function YouTubeSearchTab({
                         onClick={() => handleToggleFeature(item.id)}
                         className={`w-full text-left py-1 text-xs transition-colors flex items-center justify-between cursor-pointer ${
                           isSelected
-                            ? 'font-bold text-[#0F0F0F] dark:text-white'
-                            : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                            ? 'font-bold text-[#0F0F0F] dark:text-[#F1F1F1]'
+                            : 'text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1]'
                         }`}
                       >
                         <span>{item.label}</span>
-                        {isSelected && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-500" />}
+                        {isSelected && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />}
                       </button>
                     );
                   })}
@@ -1089,7 +1089,7 @@ export function YouTubeSearchTab({
 
               {/* Columna 5: PRIORIDAD */}
               <div className="space-y-3">
-                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-slate-400 uppercase block pb-1 border-b border-neutral-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold tracking-wider text-[#606060] dark:text-[#AAAAAA] uppercase block pb-1 border-b border-neutral-100 dark:border-white/10">
                   PRIORIDAD
                 </span>
                 <div className="space-y-2">
@@ -1107,12 +1107,12 @@ export function YouTubeSearchTab({
                       onClick={() => setFilters({ ...filters, sortBy: item.id as any })}
                       className={`w-full text-left py-1 text-xs transition-colors flex items-center justify-between cursor-pointer ${
                         filters.sortBy === item.id
-                          ? 'font-bold text-[#0F0F0F] dark:text-white'
-                          : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                          ? 'font-bold text-[#0F0F0F] dark:text-[#F1F1F1]'
+                          : 'text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1]'
                       }`}
                     >
                       <span>{item.label}</span>
-                      {filters.sortBy === item.id && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-500" />}
+                      {filters.sortBy === item.id && <Check className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />}
                     </button>
                   ))}
                 </div>
@@ -1120,11 +1120,11 @@ export function YouTubeSearchTab({
             </div>
 
             {/* Footer del Modal */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-neutral-100 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-neutral-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 px-4 py-2.5 text-xs font-semibold text-[#606060] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 px-4 py-2.5 text-xs font-semibold text-[#606060] dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Restablecer todos los filtros</span>
@@ -1134,7 +1134,7 @@ export function YouTubeSearchTab({
                 <button
                   type="button"
                   onClick={() => setIsFilterModalOpen(false)}
-                  className="w-full sm:w-auto rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 px-5 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 transition-colors cursor-pointer"
+                  className="w-full sm:w-auto rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 px-5 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
                 >
                   Cerrar
                 </button>
@@ -1146,7 +1146,7 @@ export function YouTubeSearchTab({
                       handleSearch(query, filters);
                     }
                   }}
-                  className="w-full sm:w-auto rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-6 py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
+                  className="w-full sm:w-auto rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-6 py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
                 >
                   Aplicar filtros
                 </button>

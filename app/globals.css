@@ -21,7 +21,16 @@ html {
 
 html.dark {
   color-scheme: dark;
-  background-color: #020617;
+  background-color: #0f0f0f;
+  --yt-bg: #0f0f0f;
+  --yt-surface: #272727;
+  --yt-surface-hover: #3f3f3f;
+  --yt-raised: #212121;
+  --yt-container: #181818;
+  --yt-menu: #282828;
+  --yt-text-primary: #f1f1f1;
+  --yt-text-secondary: #aaaaaa;
+  --yt-border: rgba(255, 255, 255, 0.1);
 }
 
 body {

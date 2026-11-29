@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Home,
   Search,
   Menu,
   X,
@@ -64,7 +65,7 @@ function renderMobileDescription(text: string) {
   const lines = text.split('\n');
 
   return (
-    <div className="space-y-1.5 text-xs text-[#0F0F0F] dark:text-[#E5E5E5] leading-relaxed select-text">
+    <div className="space-y-1.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed select-text">
       {lines.map((line, lineIdx) => {
         if (!line.trim()) return <div key={lineIdx} className="h-1.5" />;
         const parts = line.split(urlRegex);
@@ -128,6 +129,7 @@ export interface MobileYouTubeWatchSkinProps {
   onLoadMoreComments: () => void;
   onSelectVideo: (nextVideo: YouTubeSearchResultItem) => void;
   onBackToResults: () => void;
+  onGoHome?: () => void;
   onNavigateToSearch: (searchTerm?: string) => void;
   onOpenChannel?: (channelQuery: string) => void;
   onToggleFavorite: () => void;
@@ -184,6 +186,7 @@ export function MobileYouTubeWatchSkin({
   onLoadMoreComments,
   onSelectVideo,
   onBackToResults,
+  onGoHome,
   onNavigateToSearch,
   onOpenChannel,
   onToggleFavorite,
@@ -513,7 +516,7 @@ export function MobileYouTubeWatchSkin({
               {title}
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#606060] dark:text-[#AAAAAA]">
-              <span className="font-medium text-[#0F0F0F] dark:text-[#E5E5E5] truncate max-w-[160px]">
+              <span className="font-medium text-[#0F0F0F] dark:text-[#F1F1F1] truncate max-w-[160px]">
                 {channelTitle}
               </span>
               {viewsText && (
@@ -536,7 +539,7 @@ export function MobileYouTubeWatchSkin({
 
           {/* DESCRIPCIÓN Y ETIQUETAS EXPANDIBLES */}
           {isDescExpanded && (
-            <div className="mt-2 rounded-xl bg-[#F2F2F2] dark:bg-[#212121] p-3.5 space-y-3 border border-black/10 dark:border-white/10">
+            <div className="mt-2 rounded-xl bg-[#F2F2F2] dark:bg-[#272727] p-3.5 space-y-3 border border-black/10 dark:border-white/10">
               <div className="flex items-center justify-between text-xs text-[#606060] dark:text-[#AAAAAA] border-b border-black/10 dark:border-white/10 pb-2">
                 <div className="flex items-center gap-3">
                   {durationText && <span>Duración: {durationText}</span>}
@@ -558,7 +561,7 @@ export function MobileYouTubeWatchSkin({
                   {displayTags.slice(0, 12).map((t, idx) => (
                     <span
                       key={`${t}-${idx}`}
-                      className="rounded-md bg-white dark:bg-[#2F2F2F] border border-black/5 dark:border-transparent px-2 py-0.5 text-[11px] text-[#0F0F0F] dark:text-[#E5E5E5]"
+                      className="rounded-md bg-white dark:bg-[#181818] border border-black/5 dark:border-transparent px-2 py-0.5 text-[11px] text-[#0F0F0F] dark:text-[#3EA6FF]"
                     >
                       #{t}
                     </span>
@@ -576,7 +579,7 @@ export function MobileYouTubeWatchSkin({
             className={`flex items-center gap-2.5 ${onOpenChannel ? 'cursor-pointer' : ''}`}
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F2F2] dark:bg-[#272727] text-[#0F0F0F] dark:text-white font-bold text-sm border border-black/10 dark:border-white/10">
-              <User className="h-4 w-4 text-[#606060] dark:text-[#E5E5E5]" />
+              <User className="h-4 w-4 text-[#606060] dark:text-[#F1F1F1]" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-[#0F0F0F] dark:text-white truncate">{channelTitle}</p>
@@ -593,27 +596,27 @@ export function MobileYouTubeWatchSkin({
               disabled={isSavingFavorite}
               className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-medium transition-colors cursor-pointer ${
                 isFavorite
-                  ? 'bg-[#0F0F0F] text-white dark:bg-amber-500 dark:text-black font-semibold'
-                  : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#333333] dark:text-white'
+                  ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F] font-semibold'
+                  : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:text-[#F1F1F1]'
               }`}
             >
-              <Star className={`h-3.5 w-3.5 shrink-0 ${isFavorite ? 'fill-current text-amber-400 dark:text-black' : 'text-[#0F0F0F] dark:text-amber-400'}`} />
+              <Star className={`h-3.5 w-3.5 shrink-0 ${isFavorite ? 'fill-current text-amber-400 dark:text-amber-500' : 'text-[#0F0F0F] dark:text-[#F1F1F1]'}`} />
               <span className="truncate">{isFavorite ? 'En Favoritos' : 'Favorito'}</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenPlaylistModal}
-              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] px-2 py-2 text-[11px] font-medium text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#333333] dark:text-white transition-colors cursor-pointer"
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] px-2 py-2 text-[11px] font-medium text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
             >
-              <ListPlus className="h-3.5 w-3.5 shrink-0 text-[#0F0F0F] dark:text-[#3EA6FF]" />
+              <ListPlus className="h-3.5 w-3.5 shrink-0 text-[#0F0F0F] dark:text-[#F1F1F1]" />
               <span className="truncate">Añadir a lista</span>
             </button>
 
             <button
               type="button"
               onClick={onCopyVideoLink}
-              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] px-2 py-2 text-[11px] font-medium text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#333333] dark:text-white transition-colors cursor-pointer"
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] px-2 py-2 text-[11px] font-medium text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
             >
               {copiedVideoLink ? (
                 <>
@@ -622,7 +625,7 @@ export function MobileYouTubeWatchSkin({
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5 shrink-0 text-[#0F0F0F] dark:text-[#E5E5E5]" />
+                  <Copy className="h-3.5 w-3.5 shrink-0 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                   <span className="truncate">Copiar enlace</span>
                 </>
               )}
@@ -631,14 +634,14 @@ export function MobileYouTubeWatchSkin({
 
           {/* Avisos rápidos de favorito o lista */}
           {favoriteToast && (
-            <div className="rounded-xl bg-amber-50 border border-amber-300 text-amber-800 dark:bg-[#212121] dark:border-amber-500/40 px-3 py-2 text-xs dark:text-amber-300 flex items-center gap-2">
-              <Star className="h-3.5 w-3.5 fill-current shrink-0" />
+            <div className="rounded-xl bg-amber-50 border border-amber-300 text-amber-800 dark:bg-[#212121] dark:border-white/10 px-3 py-2 text-xs dark:text-[#F1F1F1] flex items-center gap-2">
+              <Star className="h-3.5 w-3.5 fill-current text-amber-500 shrink-0" />
               <span>{favoriteToast}</span>
             </div>
           )}
           {playlistToast && (
-            <div className="rounded-xl bg-red-50 border border-red-200 text-[#CC0000] dark:bg-[#212121] dark:border-indigo-500/40 px-3 py-2 text-xs dark:text-indigo-300 flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <div className="rounded-xl bg-red-50 border border-red-200 text-[#CC0000] dark:bg-[#212121] dark:border-white/10 px-3 py-2 text-xs dark:text-[#F1F1F1] flex items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span>{playlistToast}</span>
             </div>
           )}
@@ -650,7 +653,7 @@ export function MobileYouTubeWatchSkin({
             <button
               type="button"
               onClick={() => setIsCommentsExpanded(true)}
-              className="w-full text-left rounded-xl bg-[#F2F2F2] hover:bg-[#EAEAEA] dark:bg-[#212121] dark:hover:bg-[#2A2A2A] p-3.5 space-y-2 transition-colors cursor-pointer"
+              className="w-full text-left rounded-xl bg-[#F2F2F2] hover:bg-[#EAEAEA] dark:bg-[#272727] dark:hover:bg-[#333333] p-3.5 space-y-2 transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -669,7 +672,7 @@ export function MobileYouTubeWatchSkin({
                 </div>
               ) : topPreviewComment ? (
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-300 dark:bg-[#333333] text-[10px] font-bold text-[#0F0F0F] dark:text-white overflow-hidden">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-300 dark:bg-[#3F3F3F] text-[10px] font-bold text-[#0F0F0F] dark:text-white overflow-hidden">
                     {topPreviewComment.authorProfileImageUrl ? (
                       <img
                         src={topPreviewComment.authorProfileImageUrl}
@@ -681,7 +684,7 @@ export function MobileYouTubeWatchSkin({
                       topPreviewComment.authorName.slice(0, 1).toUpperCase()
                     )}
                   </div>
-                  <p className="text-xs text-[#0F0F0F] dark:text-[#E5E5E5] line-clamp-2 leading-snug flex-1">
+                  <p className="text-xs text-[#0F0F0F] dark:text-[#F1F1F1] line-clamp-2 leading-snug flex-1">
                     {topPreviewComment.text}
                   </p>
                 </div>
@@ -694,7 +697,7 @@ export function MobileYouTubeWatchSkin({
               )}
             </button>
           ) : (
-            <div className="rounded-xl bg-[#F8F8F8] dark:bg-[#1A1A1A] border border-black/10 dark:border-white/10 overflow-hidden">
+            <div className="rounded-xl bg-[#F8F8F8] dark:bg-[#181818] border border-black/10 dark:border-white/10 overflow-hidden">
               {/* Cabecera del panel desplegado */}
               <div className="flex items-center justify-between px-3.5 py-3 border-b border-black/10 dark:border-white/10 bg-[#F2F2F2] dark:bg-[#212121]">
                 <div className="flex items-center gap-2">
@@ -707,7 +710,7 @@ export function MobileYouTubeWatchSkin({
                 <button
                   type="button"
                   onClick={() => setIsCommentsExpanded(false)}
-                  className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-neutral-100 border border-black/10 dark:border-transparent dark:bg-[#2F2F2F] px-2.5 py-1 text-xs font-medium text-[#0F0F0F] dark:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-neutral-100 border border-black/10 dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-2.5 py-1 text-xs font-medium text-[#0F0F0F] dark:text-white cursor-pointer"
                 >
                   <span>Minimizar</span>
                   <ChevronUp className="h-3.5 w-3.5" />
@@ -722,8 +725,8 @@ export function MobileYouTubeWatchSkin({
                     onClick={() => onChangeCommentsViewMode('normal')}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
                       commentsViewMode === 'normal'
-                        ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-black'
-                        : 'bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#E5E5E5]'
+                        ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                        : 'bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1]'
                     }`}
                   >
                     <MessageSquare className="h-3 w-3" />
@@ -736,7 +739,7 @@ export function MobileYouTubeWatchSkin({
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
                       commentsViewMode === 'live'
                         ? 'bg-red-600 text-white'
-                        : 'bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#E5E5E5]'
+                        : 'bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1]'
                     }`}
                   >
                     <Radio className="h-3 w-3" />
@@ -801,7 +804,7 @@ export function MobileYouTubeWatchSkin({
 
                           <div className="flex-1 min-w-0 space-y-1">
                             <div className="flex items-center gap-2 text-[11px] text-[#606060] dark:text-[#AAAAAA]">
-                              <span className="font-semibold text-[#0F0F0F] dark:text-[#E5E5E5] truncate">
+                              <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] truncate">
                                 {comment.authorName}
                               </span>
                               <span>·</span>
@@ -838,7 +841,7 @@ export function MobileYouTubeWatchSkin({
                               <div className="mt-2.5 pl-3 border-l border-black/15 dark:border-white/15 space-y-2.5">
                                 {comment.replies!.map((reply) => (
                                   <div key={reply.id} className="flex items-start gap-2">
-                                    <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-neutral-200 dark:bg-[#333333] text-[9px] font-bold text-[#0F0F0F] dark:text-white overflow-hidden">
+                                    <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-neutral-200 dark:bg-[#272727] text-[9px] font-bold text-[#0F0F0F] dark:text-white overflow-hidden">
                                       {reply.authorProfileImageUrl ? (
                                         <img
                                           src={reply.authorProfileImageUrl}
@@ -852,13 +855,13 @@ export function MobileYouTubeWatchSkin({
                                     </div>
                                     <div className="flex-1 min-w-0 space-y-0.5">
                                       <div className="flex items-center gap-1.5 text-[10px] text-[#606060] dark:text-[#AAAAAA]">
-                                        <span className="font-semibold text-[#0F0F0F] dark:text-[#E5E5E5] truncate">
+                                        <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] truncate">
                                           {reply.authorName}
                                         </span>
                                         <span>·</span>
                                         <span>{reply.publishedAt}</span>
                                       </div>
-                                      <p className="text-[11px] text-[#0F0F0F] dark:text-[#E5E5E5] leading-relaxed whitespace-pre-wrap break-words">
+                                      <p className="text-[11px] text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed whitespace-pre-wrap break-words">
                                         {reply.text}
                                       </p>
                                     </div>
@@ -875,7 +878,7 @@ export function MobileYouTubeWatchSkin({
                   {hasMoreComments && (
                     <div className="pt-2 flex flex-col items-center gap-2">
                       {commentsLoadMoreError && (
-                        <p className="text-[11px] text-rose-600 dark:text-rose-400 text-center">
+                        <p className="text-[11px] text-rose-600 dark:text-[#FF8983] text-center">
                           {commentsLoadMoreError}
                         </p>
                       )}
@@ -883,7 +886,7 @@ export function MobileYouTubeWatchSkin({
                         type="button"
                         onClick={onLoadMoreComments}
                         disabled={isLoadingMoreComments}
-                        className="w-full flex items-center justify-center gap-2 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] border border-black/10 text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#333333] dark:border-white/10 py-2.5 px-4 text-xs font-semibold dark:text-white transition-colors disabled:opacity-60 cursor-pointer"
+                        className="w-full flex items-center justify-center gap-2 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] border border-black/10 text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:border-white/10 py-2.5 px-4 text-xs font-semibold dark:text-white transition-colors disabled:opacity-60 cursor-pointer"
                       >
                         {isLoadingMoreComments ? (
                           <>
@@ -904,7 +907,7 @@ export function MobileYouTubeWatchSkin({
                   <div className="py-6 text-center space-y-2">
                     {commentsError ? (
                       <>
-                        <p className="text-xs text-rose-600 dark:text-rose-400">{commentsError}</p>
+                        <p className="text-xs text-rose-600 dark:text-[#FF8983]">{commentsError}</p>
                         <button
                           type="button"
                           onClick={onRetryComments}
@@ -931,7 +934,7 @@ export function MobileYouTubeWatchSkin({
         {/* 4.5 LISTA DE REPRODUCCIÓN ACTIVA */}
         {playlist && playlist.items.length > 0 && (
           <div className="mt-2 px-3.5 py-3 border-t border-black/10 dark:border-white/10">
-            <div className="rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-black/10 dark:border-white/10 overflow-hidden">
+            <div className="rounded-xl bg-[#F8F8F8] dark:bg-[#181818] border border-black/10 dark:border-white/10 overflow-hidden">
               {/* Cabecera de la playlist */}
               <div className="px-3.5 py-3 bg-[#F2F2F2] dark:bg-[#212121] border-b border-black/10 dark:border-white/10 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -963,7 +966,7 @@ export function MobileYouTubeWatchSkin({
                       type="button"
                       onClick={() => onPlaylistPrev?.()}
                       disabled={playlist.items.length <= 1}
-                      className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-neutral-100 border border-black/10 dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#333333] disabled:opacity-40 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-white cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-neutral-100 border border-black/10 dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#3F3F3F] disabled:opacity-40 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-white cursor-pointer"
                     >
                       <SkipBack className="h-3 w-3" />
                       <span>Anterior</span>
@@ -973,7 +976,7 @@ export function MobileYouTubeWatchSkin({
                       type="button"
                       onClick={() => onPlaylistNext?.()}
                       disabled={playlist.items.length <= 1}
-                      className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-neutral-100 border border-black/10 dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#333333] disabled:opacity-40 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-white cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-neutral-100 border border-black/10 dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#3F3F3F] disabled:opacity-40 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-white cursor-pointer"
                     >
                       <span>Siguiente</span>
                       <SkipForward className="h-3 w-3" />
@@ -987,7 +990,7 @@ export function MobileYouTubeWatchSkin({
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                         playlistShuffle
                           ? 'bg-[#0F0F0F] dark:bg-[#CC0000] text-white'
-                          : 'bg-white border border-black/10 text-[#0F0F0F] hover:bg-neutral-100 dark:border-transparent dark:bg-[#272727] dark:text-[#E5E5E5] dark:hover:bg-[#333333]'
+                          : 'bg-white border border-black/10 text-[#0F0F0F] hover:bg-neutral-100 dark:border-transparent dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
                       }`}
                     >
                       <Shuffle className="h-3 w-3" />
@@ -999,8 +1002,8 @@ export function MobileYouTubeWatchSkin({
                       onClick={() => onTogglePlaylistAutoplay?.()}
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                         playlistAutoplay
-                          ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-black'
-                          : 'bg-white border border-black/10 text-[#606060] hover:bg-neutral-100 dark:border-transparent dark:bg-[#272727] dark:text-[#AAAAAA] dark:hover:bg-[#333333]'
+                          ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                          : 'bg-white border border-black/10 text-[#606060] hover:bg-neutral-100 dark:border-transparent dark:bg-[#272727] dark:text-[#AAAAAA] dark:hover:bg-[#3F3F3F]'
                       }`}
                     >
                       <Repeat className="h-3 w-3" />
@@ -1062,15 +1065,15 @@ export function MobileYouTubeWatchSkin({
                           : isDropTarget
                           ? 'bg-[#E5E5E5] border-y border-[#0F0F0F] dark:bg-red-500/15 dark:border-red-500'
                           : isCurrent
-                          ? 'bg-[#F2F2F2] dark:bg-red-600/15'
-                          : 'hover:bg-neutral-100 dark:hover:bg-[#1F1F1F]'
+                          ? 'bg-[#F2F2F2] dark:bg-[#272727]'
+                          : 'hover:bg-neutral-100 dark:hover:bg-[#272727]/60'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         {onReorderPlaylistItems && (
                           <span
                             onClick={(e) => e.stopPropagation()}
-                            className="text-neutral-400 hover:text-[#0F0F0F] dark:text-[#777777] dark:hover:text-white cursor-grab shrink-0"
+                            className="text-neutral-400 hover:text-[#0F0F0F] dark:text-[#717171] dark:hover:text-white cursor-grab shrink-0"
                             title="Arrastrar para reordenar"
                           >
                             <GripVertical className="h-3.5 w-3.5" />
@@ -1079,13 +1082,13 @@ export function MobileYouTubeWatchSkin({
 
                         <span className="w-5 text-center font-mono text-[11px] font-bold shrink-0">
                           {isCurrent ? (
-                            <Play className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-red-500 fill-current mx-auto" />
+                            <Play className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-white fill-current mx-auto" />
                           ) : (
                             <span className="text-[#606060] dark:text-[#AAAAAA]">{idx + 1}</span>
                           )}
                         </span>
 
-                        <div className="relative w-20 aspect-video rounded-md overflow-hidden bg-neutral-200 dark:bg-[#212121] shrink-0">
+                        <div className="relative w-20 aspect-video rounded-md overflow-hidden bg-neutral-200 dark:bg-[#272727] shrink-0">
                           <img
                             src={
                               item.thumbnailUrl ||
@@ -1105,7 +1108,7 @@ export function MobileYouTubeWatchSkin({
                         <div className="min-w-0 flex-1">
                           <p
                             className={`text-xs font-semibold truncate ${
-                              isCurrent ? 'text-[#0F0F0F] dark:text-red-400' : 'text-[#0F0F0F] dark:text-white'
+                              isCurrent ? 'text-[#0F0F0F] dark:text-white' : 'text-[#0F0F0F] dark:text-[#F1F1F1]'
                             }`}
                           >
                             {item.title}
@@ -1129,7 +1132,7 @@ export function MobileYouTubeWatchSkin({
                               onReorderPlaylistItems(idx, idx - 1);
                             }}
                             aria-label="Subir en la lista"
-                            className="p-1.5 rounded-md bg-white hover:bg-neutral-100 border border-black/10 text-[#0F0F0F] dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#383838] dark:text-[#E5E5E5] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                            className="p-1.5 rounded-md bg-white hover:bg-neutral-100 border border-black/10 text-[#0F0F0F] dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:text-[#F1F1F1] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                           >
                             <ArrowUp className="h-3 w-3" />
                           </button>
@@ -1141,7 +1144,7 @@ export function MobileYouTubeWatchSkin({
                               onReorderPlaylistItems(idx, idx + 1);
                             }}
                             aria-label="Bajar en la lista"
-                            className="p-1.5 rounded-md bg-white hover:bg-neutral-100 border border-black/10 text-[#0F0F0F] dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#383838] dark:text-[#E5E5E5] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                            className="p-1.5 rounded-md bg-white hover:bg-neutral-100 border border-black/10 text-[#0F0F0F] dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:text-[#F1F1F1] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                           >
                             <ArrowDown className="h-3 w-3" />
                           </button>
@@ -1186,17 +1189,17 @@ export function MobileYouTubeWatchSkin({
             <div className="space-y-3">
               {[0, 1, 2, 3].map((idx) => (
                 <div key={idx} className="flex gap-3 animate-pulse">
-                  <div className="w-40 aspect-video rounded-lg bg-[#F2F2F2] dark:bg-[#212121] shrink-0" />
+                  <div className="w-40 aspect-video rounded-lg bg-[#F2F2F2] dark:bg-[#272727] shrink-0" />
                   <div className="flex-1 space-y-2 py-1">
-                    <div className="h-3.5 bg-[#F2F2F2] dark:bg-[#212121] rounded w-11/12" />
-                    <div className="h-3.5 bg-[#F2F2F2] dark:bg-[#212121] rounded w-3/4" />
-                    <div className="h-3 bg-[#F2F2F2] dark:bg-[#212121] rounded w-1/2" />
+                    <div className="h-3.5 bg-[#F2F2F2] dark:bg-[#272727] rounded w-11/12" />
+                    <div className="h-3.5 bg-[#F2F2F2] dark:bg-[#272727] rounded w-3/4" />
+                    <div className="h-3 bg-[#F2F2F2] dark:bg-[#272727] rounded w-1/2" />
                   </div>
                 </div>
               ))}
             </div>
           ) : relatedVideos.length === 0 ? (
-            <div className="rounded-xl bg-[#F8F8F8] dark:bg-[#1A1A1A] p-4 text-center text-xs text-[#606060] dark:text-[#AAAAAA]">
+            <div className="rounded-xl bg-[#F8F8F8] dark:bg-[#181818] p-4 text-center text-xs text-[#606060] dark:text-[#AAAAAA]">
               No hay videos relacionados disponibles para este elemento.
             </div>
           ) : (
@@ -1209,7 +1212,7 @@ export function MobileYouTubeWatchSkin({
                   className="w-full flex items-start gap-3 text-left group cursor-pointer active:opacity-80 transition-opacity"
                 >
                   {/* Miniatura compacta izquierda 16:9 con badge duración */}
-                  <div className="relative w-40 aspect-video rounded-lg overflow-hidden bg-neutral-200 dark:bg-[#212121] shrink-0">
+                  <div className="relative w-40 aspect-video rounded-lg overflow-hidden bg-neutral-200 dark:bg-[#272727] shrink-0">
                     <img
                       src={rel.thumbnailUrl || `https://i.ytimg.com/vi/${rel.id}/hqdefault.jpg`}
                       alt={rel.title}
@@ -1225,7 +1228,7 @@ export function MobileYouTubeWatchSkin({
 
                   {/* Info derecha compacta */}
                   <div className="flex-1 min-w-0 space-y-1">
-                    <h3 className="text-[13px] font-medium text-[#0F0F0F] dark:text-white leading-snug line-clamp-2">
+                    <h3 className="text-[13px] font-medium text-[#0F0F0F] dark:text-[#F1F1F1] leading-snug line-clamp-2">
                       {rel.title}
                     </h3>
                     <p className="text-xs text-[#606060] dark:text-[#AAAAAA] truncate">{rel.channelTitle}</p>
@@ -1244,7 +1247,7 @@ export function MobileYouTubeWatchSkin({
                     type="button"
                     onClick={onLoadMoreRelated}
                     disabled={isLoadingMoreRelated}
-                    className="w-full flex items-center justify-center gap-2 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] border border-black/10 text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#333333] dark:border-white/10 py-2.5 px-4 text-xs font-semibold dark:text-white transition-colors disabled:opacity-60 cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] border border-black/10 text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:border-white/10 py-2.5 px-4 text-xs font-semibold dark:text-white transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     {isLoadingMoreRelated ? (
                       <>
@@ -1263,6 +1266,30 @@ export function MobileYouTubeWatchSkin({
             </div>
           )}
         </div>
+      </div>
+
+      {/* BOTÓN FLOTANTE INFERIOR IZQUIERDO: IR AL HOME */}
+      <div className="fixed bottom-5 left-5 z-[45]">
+        <button
+          type="button"
+          onClick={() => {
+            setIsFabOpen(false);
+            if (onGoHome) {
+              onGoHome();
+            } else {
+              onBackToResults();
+            }
+          }}
+          aria-label="Ir al inicio"
+          title="Ir al inicio"
+          className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-2xl transition-all cursor-pointer ${
+            isLandscape
+              ? 'bg-[#212121]/60 hover:bg-[#212121]/90 text-white/85 border-white/15 backdrop-blur-md'
+              : 'bg-white/95 hover:bg-neutral-100 text-[#0F0F0F] border-black/15 dark:bg-[#212121]/90 dark:hover:bg-[#2F2F2F] dark:text-white dark:border-white/20 backdrop-blur-md'
+          }`}
+        >
+          <Home className="h-5 w-5" />
+        </button>
       </div>
 
       {/* 6. BOTÓN FLOTANTE INFERIOR DERECHO */}
@@ -1289,7 +1316,7 @@ export function MobileYouTubeWatchSkin({
               <span className="rounded-full bg-white border border-black/10 text-[#0F0F0F] dark:bg-[#212121] dark:border-white/15 px-2.5 py-1 text-[11px] font-semibold dark:text-white shadow-md whitespace-nowrap">
                 Atrás
               </span>
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white hover:bg-neutral-100 border border-black/15 text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#383838] dark:border-white/20 dark:text-white shadow-xl">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white hover:bg-neutral-100 border border-black/15 text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:border-white/20 dark:text-white shadow-xl">
                 <ArrowLeft className="h-5 w-5" />
               </span>
             </button>
@@ -1322,7 +1349,7 @@ export function MobileYouTubeWatchSkin({
             aria-label={isFabOpen ? 'Cerrar menú flotante' : 'Abrir menú rápido'}
             className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-2xl transition-all cursor-pointer ${
               isFabOpen
-                ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-white dark:text-black dark:border-white'
+                ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:border-[#F1F1F1]'
                 : isLandscape
                 ? 'bg-[#212121]/60 hover:bg-[#212121]/90 text-white/85 border-white/15 backdrop-blur-md'
                 : 'bg-white/95 hover:bg-neutral-100 text-[#0F0F0F] border-black/15 dark:bg-[#212121]/90 dark:hover:bg-[#2F2F2F] dark:text-white dark:border-white/20 backdrop-blur-md'
@@ -1341,11 +1368,11 @@ export function MobileYouTubeWatchSkin({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#141414]/95 border border-black/10 dark:border-white/15 p-5 shadow-2xl space-y-4"
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#212121] border border-black/10 dark:border-white/15 p-5 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-red-600/20 dark:text-red-500">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1]">
                   <Search className="h-4 w-4" />
                 </span>
                 <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
@@ -1356,7 +1383,7 @@ export function MobileYouTubeWatchSkin({
                 type="button"
                 onClick={() => setIsQuickSearchOpen(false)}
                 aria-label="Cerrar buscador rápido"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#606060] hover:text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#333333] dark:text-[#CCCCCC] dark:hover:text-white cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#606060] hover:text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:text-[#F1F1F1] dark:hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1387,7 +1414,7 @@ export function MobileYouTubeWatchSkin({
                   value={quickSearchText}
                   onChange={(e) => setQuickSearchText(e.target.value)}
                   placeholder="Escribe un tema, título o canal..."
-                  className="w-full rounded-xl bg-[#F8F8F8] border border-black/15 px-3.5 py-3 pr-9 text-sm text-[#0F0F0F] placeholder-[#606060] dark:bg-[#212121] dark:border-white/15 dark:text-white dark:placeholder-[#9999A1] focus:border-[#0F0F0F] dark:focus:border-red-500 focus:outline-none"
+                  className="w-full rounded-xl bg-[#F8F8F8] border border-black/15 px-3.5 py-3 pr-9 text-sm text-[#0F0F0F] placeholder-[#606060] dark:bg-[#121212] dark:border-[#303030] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] focus:border-[#0F0F0F] dark:focus:border-[#1C62B9] focus:outline-none"
                 />
                 {quickSearchText && (
                   <button

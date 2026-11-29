@@ -196,22 +196,22 @@ ${result.ideas_pau
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-5 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="flex h-full max-h-[92vh] w-full max-w-6xl flex-col rounded-3xl border border-neutral-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-950 overflow-hidden">
+      <div className="flex h-full max-h-[92vh] w-full max-w-6xl flex-col rounded-3xl border border-neutral-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#212121] overflow-hidden">
         {/* Cabecera Principal */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-neutral-100 bg-[#FAFAFA] p-5 dark:border-slate-800/80 dark:bg-slate-900/60 gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-neutral-100 bg-[#FAFAFA] p-5 dark:border-white/10 dark:bg-[#181818] gap-4">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#0F0F0F] text-white shadow-xs">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#0F0F0F] dark:bg-[#CC0000] text-white shadow-xs">
                 <Sparkles className="h-4 w-4" />
               </span>
-              <h2 className="text-base sm:text-lg font-bold text-[#0F0F0F] dark:text-white font-heading truncate">
+              <h2 className="text-base sm:text-lg font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading truncate">
                 Detector de Problemas Urgentes PAU
               </h2>
-              <span className="rounded-full bg-[#F2F2F2] px-2.5 py-0.5 text-[11px] font-bold text-[#0F0F0F] dark:bg-blue-950/80 dark:text-blue-300">
+              <span className="rounded-full bg-[#F2F2F2] px-2.5 py-0.5 text-[11px] font-bold text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1]">
                 Gemini 3.8 Flash
               </span>
             </div>
-            <p className="text-xs text-[#606060] dark:text-slate-400 truncate max-w-2xl">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] truncate max-w-2xl">
               {videoTitle || result.videoTitle || 'Análisis de Voice of Customer'}
             </p>
           </div>
@@ -220,7 +220,7 @@ ${result.ideas_pau
             {onRetry && (
               <button
                 onClick={onRetry}
-                className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors shadow-2xs"
+                className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors shadow-2xs"
                 title="Volver a ejecutar el análisis"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -229,21 +229,21 @@ ${result.ideas_pau
             )}
             <button
               onClick={handleCopyJson}
-              className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 transition-colors shadow-2xs"
+              className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors shadow-2xs"
             >
               {copiedJson ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
               <span>{copiedJson ? 'Copiado' : 'JSON'}</span>
             </button>
             <button
               onClick={handleDownloadMarkdown}
-              className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 transition-colors shadow-2xs"
+              className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors shadow-2xs"
             >
               {copiedMd ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Download className="h-3.5 w-3.5" />}
               <span>{copiedMd ? 'Descargado' : 'Markdown'}</span>
             </button>
             <button
               onClick={onClose}
-              className="rounded-xl p-1.5 text-[#606060] hover:bg-neutral-200/80 hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+              className="rounded-xl p-1.5 text-[#606060] hover:bg-neutral-200/80 hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:bg-[#272727] dark:hover:text-[#F1F1F1] transition-colors"
             >
               <X className="h-5 w-5" />
             </button>
@@ -251,27 +251,27 @@ ${result.ideas_pau
         </div>
 
         {/* Barra de Auditoría de Comentarios Preprocesados */}
-        <div className="flex flex-wrap items-center justify-between border-b border-neutral-100 bg-white px-5 py-2.5 text-xs text-[#606060] dark:border-slate-800 dark:bg-slate-950 gap-2">
+        <div className="flex flex-wrap items-center justify-between border-b border-neutral-100 bg-white px-5 py-2.5 text-xs text-[#606060] dark:border-white/10 dark:bg-[#0F0F0F] dark:text-[#AAAAAA] gap-2">
           <div className="flex flex-wrap items-center gap-4">
             <span className="flex items-center gap-1.5">
-              <span className="font-medium text-[#0F0F0F] dark:text-slate-200">
+              <span className="font-medium text-[#0F0F0F] dark:text-[#F1F1F1]">
                 {result.meta.comentarios_recibidos}
               </span>{' '}
               recibidos
             </span>
-            <span className="text-neutral-300 dark:text-slate-700">•</span>
+            <span className="text-neutral-300 dark:text-white/20">•</span>
             <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>{result.meta.comentarios_analizados} analizados</span>
             </span>
-            <span className="text-neutral-300 dark:text-slate-700">•</span>
-            <span className="flex items-center gap-1.5 text-neutral-500">
+            <span className="text-neutral-300 dark:text-white/20">•</span>
+            <span className="flex items-center gap-1.5 text-neutral-500 dark:text-[#AAAAAA]">
               <span>{result.meta.comentarios_descartados} descartados (ruido/spam)</span>
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="rounded-lg bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-[#0F0F0F] dark:bg-slate-900 dark:text-slate-300">
+            <span className="rounded-lg bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1]">
               Idioma: {result.meta.idioma || 'Detectado'}
             </span>
             <span
@@ -289,7 +289,7 @@ ${result.ideas_pau
         </div>
 
         {/* Pestañas de Navegación del Visor */}
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-neutral-200/80 bg-[#FAFAFA] px-5 py-2 dark:border-slate-800 dark:bg-slate-900/40">
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-neutral-200/80 bg-[#FAFAFA] px-5 py-2 dark:border-white/10 dark:bg-[#181818]">
           {[
             { id: 'overview', label: '🎯 Cliente Ideal & Avatar', icon: User },
             { id: 'problems', label: '🔥 Problemas & Urgencia', icon: Flame },
@@ -307,17 +307,17 @@ ${result.ideas_pau
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`flex items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-800 dark:text-white dark:ring-slate-700'
-                    : 'text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
+                    ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                    : 'text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:bg-[#272727] dark:hover:text-[#F1F1F1]'
                 }`}
               >
-                <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-white dark:text-blue-400' : ''}`} />
+                <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-white dark:text-[#0F0F0F]' : ''}`} />
                 <span>{tab.label}</span>
                 {tab.id === 'ideas' && result.ideas_pau?.length > 0 && (
                   <span className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] ${
                     isActive
-                      ? 'bg-white text-[#0F0F0F] font-bold'
-                      : 'bg-[#0F0F0F] text-white'
+                      ? 'bg-white text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-[#F1F1F1] font-bold'
+                      : 'bg-[#0F0F0F] text-white dark:bg-[#272727] dark:text-[#F1F1F1]'
                   }`}>
                     {result.ideas_pau.length}
                   </span>
@@ -328,22 +328,22 @@ ${result.ideas_pau
         </div>
 
         {/* Contenido Desplazable */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 dark:bg-[#0F0F0F]">
           {/* TAB 1: OVERVIEW / AVATAR */}
           {activeTab === 'overview' && (
             <div className="space-y-6 max-w-5xl mx-auto">
               {/* Tarjeta del Avatar */}
-              <div className="rounded-2xl border border-neutral-200/90 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900/60 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-neutral-100 dark:border-slate-800 gap-3">
+              <div className="rounded-2xl border-2 border-neutral-200/90 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#181818] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-neutral-100 dark:border-white/10 gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F0F0F] text-white font-bold text-lg shadow-sm">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F0F0F] dark:bg-[#272727] text-white dark:text-[#F1F1F1] font-bold text-lg shadow-sm">
                       {result.avatar.nombre_ficticio?.charAt(0) || 'A'}
                     </div>
                     <div>
-                      <h3 className="text-lg font-bold text-[#0F0F0F] dark:text-white font-heading">
+                      <h3 className="text-lg font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                         {result.avatar.nombre_ficticio}
                       </h3>
-                      <p className="text-xs text-[#606060] dark:text-slate-400">
+                      <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                         {result.avatar.edad_aproximada
                           ? `Edad aprox: ${result.avatar.edad_aproximada}`
                           : 'Edad: No especificada en comentarios'}
@@ -352,8 +352,8 @@ ${result.ideas_pau
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-[#606060] dark:text-slate-400 font-medium">Nivel de Conciencia:</span>
-                    <span className="rounded-full bg-[#F2F2F2] border border-black/[0.08] px-3 py-1 text-xs font-bold text-[#0F0F0F] dark:bg-blue-950/70 dark:border-blue-800 dark:text-blue-300">
+                    <span className="text-xs text-[#606060] dark:text-[#AAAAAA] font-medium">Nivel de Conciencia:</span>
+                    <span className="rounded-full bg-[#F2F2F2] border border-black/[0.08] px-3 py-1 text-xs font-bold text-[#0F0F0F] dark:bg-[#272727] dark:border-white/10 dark:text-[#F1F1F1]">
                       {result.avatar.nivel_conciencia ? `${result.avatar.nivel_conciencia}/5` : '3/5'} - Reconoce problema
                     </span>
                   </div>
@@ -372,22 +372,22 @@ ${result.ideas_pau
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                  <div className="rounded-xl bg-[#FAFAFA] p-4 border border-neutral-200/70 dark:bg-slate-950 dark:border-slate-800">
-                    <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 mb-2 font-heading flex items-center gap-1.5">
-                      <Compass className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-slate-300" />
+                  <div className="rounded-xl bg-[#FAFAFA] p-4 border border-neutral-200/70 dark:bg-[#212121] dark:border-white/10">
+                    <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] mb-2 font-heading flex items-center gap-1.5">
+                      <Compass className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                       <span>Situación Actual</span>
                     </h4>
-                    <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                       {result.avatar.situacion_actual}
                     </p>
                   </div>
 
-                  <div className="rounded-xl bg-[#FAFAFA] p-4 border border-neutral-200/70 dark:bg-slate-950 dark:border-slate-800">
-                    <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 mb-2 font-heading flex items-center gap-1.5">
+                  <div className="rounded-xl bg-[#FAFAFA] p-4 border border-neutral-200/70 dark:bg-[#212121] dark:border-white/10">
+                    <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] mb-2 font-heading flex items-center gap-1.5">
                       <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
                       <span>Qué lo bloquea</span>
                     </h4>
-                    <ul className="space-y-1.5 text-xs text-[#606060] dark:text-slate-400">
+                    <ul className="space-y-1.5 text-xs text-[#606060] dark:text-[#AAAAAA]">
                       {result.avatar.que_lo_bloquea?.map((item, idx) => (
                         <li key={idx} className="flex items-start gap-1.5">
                           <span className="text-rose-500 font-bold">•</span>
@@ -397,12 +397,12 @@ ${result.ideas_pau
                     </ul>
                   </div>
 
-                  <div className="rounded-xl bg-[#FAFAFA] p-4 border border-neutral-200/70 dark:bg-slate-950 dark:border-slate-800">
-                    <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 mb-2 font-heading flex items-center gap-1.5">
+                  <div className="rounded-xl bg-[#FAFAFA] p-4 border border-neutral-200/70 dark:bg-[#212121] dark:border-white/10">
+                    <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] mb-2 font-heading flex items-center gap-1.5">
                       <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
                       <span>Qué quiere conseguir</span>
                     </h4>
-                    <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed font-medium text-emerald-900 dark:text-emerald-300">
+                    <p className="text-xs text-[#606060] dark:text-emerald-300 leading-relaxed font-medium text-emerald-900">
                       {result.avatar.que_quiere_conseguir}
                     </p>
                   </div>
@@ -411,14 +411,14 @@ ${result.ideas_pau
                 {/* Qué ha intentado */}
                 {result.avatar.que_ha_intentado?.length > 0 && (
                   <div className="pt-2">
-                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 mb-2 block">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] mb-2 block">
                       Soluciones que ya ha intentado:
                     </span>
                     <div className="flex flex-wrap gap-2">
                       {result.avatar.que_ha_intentado.map((item, idx) => (
                         <span
                           key={idx}
-                          className="rounded-lg bg-neutral-100 px-3 py-1 text-xs text-[#606060] dark:bg-slate-800 dark:text-slate-300"
+                          className="rounded-lg bg-neutral-100 px-3 py-1 text-xs text-[#606060] dark:bg-[#272727] dark:text-[#F1F1F1]"
                         >
                           {item}
                         </span>
@@ -430,44 +430,44 @@ ${result.ideas_pau
 
               {/* Recomendación Final Destacada */}
               {result.recomendacion_final && (
-                <div className="rounded-2xl border-2 border-[#0F0F0F] bg-[#F8F8F8] p-6 shadow-sm dark:border-blue-600 dark:bg-gradient-to-r dark:from-blue-950/40 dark:to-indigo-950/30 space-y-4">
+                <div className="rounded-2xl border-2 border-[#0F0F0F] bg-[#F8F8F8] p-6 shadow-sm dark:border-white/15 dark:bg-[#181818] space-y-4">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0F0F0F] dark:text-blue-300 font-heading">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                       <Award className="h-4 w-4" />
                       <span>Oportunidad PAU Seleccionada</span>
                     </div>
-                    <span className="rounded-full bg-[#0F0F0F] px-3 py-0.5 text-xs font-bold text-white shadow-2xs">
+                    <span className="rounded-full bg-[#0F0F0F] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] px-3 py-0.5 text-xs font-bold text-white shadow-2xs">
                       Recomendada
                     </span>
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-bold text-[#0F0F0F] dark:text-white font-heading">
+                    <h3 className="text-lg font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                       {result.recomendacion_final.idea_elegida || 'Oportunidad Principal'}
                     </h3>
-                    <p className="text-xs text-[#606060] dark:text-slate-300 mt-1">
+                    <p className="text-xs text-[#606060] dark:text-[#AAAAAA] mt-1">
                       {result.recomendacion_final.problema_que_debe_resolver}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
-                    <div className="rounded-xl bg-white p-3 dark:bg-slate-900/80 border border-black/[0.08] dark:border-blue-900/50">
-                      <span className="font-bold text-[#0F0F0F] dark:text-slate-200 block mb-1">Motivo Estratégico:</span>
-                      <p className="text-[#606060] dark:text-slate-400">{result.recomendacion_final.motivo}</p>
+                    <div className="rounded-xl bg-white p-3 dark:bg-[#212121] border border-black/[0.08] dark:border-white/10">
+                      <span className="font-bold text-[#0F0F0F] dark:text-[#F1F1F1] block mb-1">Motivo Estratégico:</span>
+                      <p className="text-[#606060] dark:text-[#AAAAAA]">{result.recomendacion_final.motivo}</p>
                     </div>
-                    <div className="rounded-xl bg-white p-3 dark:bg-slate-900/80 border border-black/[0.08] dark:border-blue-900/50">
-                      <span className="font-bold text-[#0F0F0F] dark:text-slate-200 block mb-1">Por Qué Ahora:</span>
-                      <p className="text-[#606060] dark:text-slate-400">{result.recomendacion_final.por_que_ahora}</p>
+                    <div className="rounded-xl bg-white p-3 dark:bg-[#212121] border border-black/[0.08] dark:border-white/10">
+                      <span className="font-bold text-[#0F0F0F] dark:text-[#F1F1F1] block mb-1">Por Qué Ahora:</span>
+                      <p className="text-[#606060] dark:text-[#AAAAAA]">{result.recomendacion_final.por_que_ahora}</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-black/[0.08] dark:border-blue-900/40 text-xs">
-                    <span className="font-semibold text-[#0F0F0F] dark:text-blue-300">
+                  <div className="flex items-center justify-between pt-2 border-t border-black/[0.08] dark:border-white/10 text-xs">
+                    <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                       Siguiente paso: {result.recomendacion_final.siguiente_paso}
                     </span>
                     <button
                       onClick={() => setActiveTab('ideas')}
-                      className="flex items-center gap-1 font-bold text-[#065FD4] hover:underline dark:text-blue-400 cursor-pointer"
+                      className="flex items-center gap-1 font-bold text-[#065FD4] hover:underline dark:text-[#3EA6FF] cursor-pointer"
                     >
                       <span>Ver todas las ideas PAU</span>
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -482,7 +482,7 @@ ${result.ideas_pau
           {activeTab === 'problems' && (
             <div className="space-y-6 max-w-5xl mx-auto">
               {/* Problema Principal */}
-              <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900/60 space-y-4">
+              <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#181818] space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="rounded-full bg-rose-100 p-1.5 text-rose-600 dark:bg-rose-950 dark:text-rose-300">
@@ -492,30 +492,30 @@ ${result.ideas_pau
                       Problema Principal de Mercado
                     </span>
                   </div>
-                  <span className="rounded-xl bg-neutral-100 px-3 py-1 text-xs font-semibold text-[#606060] dark:bg-slate-800 dark:text-slate-300">
+                  <span className="rounded-xl bg-neutral-100 px-3 py-1 text-xs font-semibold text-[#606060] dark:bg-[#272727] dark:text-[#F1F1F1]">
                     Frecuencia: {result.problema_principal.frecuencia} (~{result.problema_principal.menciones_estimadas} menciones)
                   </span>
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-bold text-[#0F0F0F] dark:text-white font-heading">
+                  <h3 className="text-lg font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                     {result.problema_principal.titulo}
                   </h3>
-                  <p className="text-xs text-[#606060] dark:text-slate-300 mt-1 leading-relaxed">
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA] mt-1 leading-relaxed">
                     {result.problema_principal.descripcion}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   {/* Urgencia */}
-                  <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] p-3.5 dark:border-slate-800 dark:bg-slate-950">
+                  <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] p-3.5 dark:border-white/10 dark:bg-[#212121]">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200">Nivel de Urgencia</span>
+                      <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">Nivel de Urgencia</span>
                       <span className={`rounded-lg px-2 py-0.5 text-xs font-bold ${getScoreColor(result.problema_principal.urgencia)}`}>
                         {result.problema_principal.urgencia}/10
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-[#272727] overflow-hidden">
                       <div
                         className={`h-full ${getProgressBarColor(result.problema_principal.urgencia)}`}
                         style={{ width: `${result.problema_principal.urgencia * 10}%` }}
@@ -524,14 +524,14 @@ ${result.ideas_pau
                   </div>
 
                   {/* Intensidad */}
-                  <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] p-3.5 dark:border-slate-800 dark:bg-slate-950">
+                  <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] p-3.5 dark:border-white/10 dark:bg-[#212121]">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200">Intensidad Emocional</span>
+                      <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">Intensidad Emocional</span>
                       <span className={`rounded-lg px-2 py-0.5 text-xs font-bold ${getScoreColor(result.problema_principal.intensidad)}`}>
                         {result.problema_principal.intensidad}/10
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-[#272727] overflow-hidden">
                       <div
                         className={`h-full ${getProgressBarColor(result.problema_principal.intensidad)}`}
                         style={{ width: `${result.problema_principal.intensidad * 10}%` }}
@@ -542,29 +542,29 @@ ${result.ideas_pau
 
                 {/* Evidencia Textual */}
                 {result.problema_principal.evidencia?.length > 0 && (
-                  <div className="rounded-xl bg-neutral-50 p-4 border border-neutral-200/70 dark:bg-slate-950 dark:border-slate-800 space-y-2">
-                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 block">
+                  <div className="rounded-xl bg-neutral-50 p-4 border border-neutral-200/70 dark:bg-[#212121] dark:border-white/10 space-y-2">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] block">
                       Evidencia Textual de los Comentarios:
                     </span>
                     {result.problema_principal.evidencia.map((cita, idx) => (
-                      <p key={idx} className="text-xs italic text-[#606060] dark:text-slate-400 pl-3 border-l-2 border-rose-500">
+                      <p key={idx} className="text-xs italic text-[#606060] dark:text-[#AAAAAA] pl-3 border-l-2 border-rose-500">
                         “{cita}”
                       </p>
                     ))}
                   </div>
                 )}
 
-                <div className="pt-2 text-xs text-[#606060] dark:text-slate-400">
-                  <span className="font-bold text-[#0F0F0F] dark:text-slate-200">Por qué es prioritario: </span>
+                <div className="pt-2 text-xs text-[#606060] dark:text-[#AAAAAA]">
+                  <span className="font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">Por qué es prioritario: </span>
                   {result.problema_principal.por_que_es_prioritario}
                 </div>
               </div>
 
               {/* Emoción Raíz y Dolor Futuro */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/60 space-y-3">
+                <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#181818] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-white font-heading">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                       Emoción Raíz Dominante
                     </span>
                     <span className="rounded-lg bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
@@ -574,16 +574,16 @@ ${result.ideas_pau
                   <h4 className="text-base font-bold text-rose-600 dark:text-rose-400">
                     {result.emocion_raiz.emocion_dominante}
                   </h4>
-                  <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                     {result.emocion_raiz.explicacion}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/60 space-y-3">
-                  <span className="text-xs font-bold text-[#0F0F0F] dark:text-white font-heading">
+                <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#181818] space-y-3">
+                  <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                     Dolor Futuro (Consecuencias si no resuelven)
                   </span>
-                  <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                     {result.dolor_futuro.descripcion}
                   </p>
                 </div>
@@ -591,38 +591,38 @@ ${result.ideas_pau
 
               {/* Lista Desglosada de Problemas con Barras Visuales */}
               <div className="space-y-3">
-                <h4 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
+                <h4 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                   Todos los Problemas Detectados (Ordenados por Urgencia e Intensidad)
                 </h4>
                 <div className="space-y-3">
                   {result.problemas?.map((prob, idx) => (
                     <div
                       key={idx}
-                      className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/50 space-y-3"
+                      className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#181818] space-y-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-neutral-100 text-xs font-bold text-[#606060] dark:bg-slate-800 dark:text-slate-300">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-neutral-100 text-xs font-bold text-[#606060] dark:bg-[#272727] dark:text-[#F1F1F1]">
                             #{idx + 1}
                           </span>
-                          <h5 className="text-xs font-bold text-[#0F0F0F] dark:text-white font-heading">
+                          <h5 className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                             {prob.titulo}
                           </h5>
                         </div>
-                        <span className="text-[11px] text-[#606060] dark:text-slate-400">
+                        <span className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                           ~{prob.menciones_estimadas} menciones ({prob.frecuencia})
                         </span>
                       </div>
 
-                      <p className="text-xs text-[#606060] dark:text-slate-400">{prob.descripcion}</p>
+                      <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">{prob.descripcion}</p>
 
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <div>
-                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] mb-1">
+                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] mb-1">
                             <span>Urgencia</span>
                             <span>{prob.urgencia}/10</span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-slate-800 overflow-hidden">
+                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-[#272727] overflow-hidden">
                             <div
                               className="h-full bg-rose-500 rounded-full"
                               style={{ width: `${(prob.urgencia || 5) * 10}%` }}
@@ -631,11 +631,11 @@ ${result.ideas_pau
                         </div>
 
                         <div>
-                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] mb-1">
+                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] mb-1">
                             <span>Intensidad</span>
                             <span>{prob.intensidad}/10</span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-slate-800 overflow-hidden">
+                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-[#272727] overflow-hidden">
                             <div
                               className="h-full bg-amber-500 rounded-full"
                               style={{ width: `${(prob.intensidad || 5) * 10}%` }}
@@ -645,9 +645,9 @@ ${result.ideas_pau
                       </div>
 
                       {prob.citas?.length > 0 && (
-                        <div className="pt-1 border-t border-neutral-100 dark:border-slate-800/80">
+                        <div className="pt-1 border-t border-neutral-100 dark:border-white/10">
                           {prob.citas.map((cita, cIdx) => (
-                            <p key={cIdx} className="text-[11px] italic text-[#606060] dark:text-slate-400">
+                            <p key={cIdx} className="text-[11px] italic text-[#606060] dark:text-[#AAAAAA]">
                               “{cita}”
                             </p>
                           ))}
@@ -672,7 +672,7 @@ ${result.ideas_pau
                   </div>
                   <ul className="space-y-2 text-xs text-rose-950/80 dark:text-rose-200/90">
                     {result.dolores?.map((dolor, idx) => (
-                      <li key={idx} className="flex items-start gap-2 bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-xl border border-rose-100 dark:border-rose-900/30">
+                      <li key={idx} className="flex items-start gap-2 bg-white/70 dark:bg-[#181818] p-2.5 rounded-xl border border-rose-100 dark:border-white/10">
                         <span className="text-rose-500 font-bold">✖</span>
                         <span>{dolor}</span>
                       </li>
@@ -688,7 +688,7 @@ ${result.ideas_pau
                   </div>
                   <ul className="space-y-2 text-xs text-amber-950/80 dark:text-amber-200/90">
                     {result.miedos?.map((miedo, idx) => (
-                      <li key={idx} className="flex items-start gap-2 bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-xl border border-amber-100 dark:border-amber-900/30">
+                      <li key={idx} className="flex items-start gap-2 bg-white/70 dark:bg-[#181818] p-2.5 rounded-xl border border-amber-100 dark:border-white/10">
                         <span className="text-amber-500 font-bold">⚠</span>
                         <span>{miedo}</span>
                       </li>
@@ -704,7 +704,7 @@ ${result.ideas_pau
                   </div>
                   <ul className="space-y-2 text-xs text-emerald-950/80 dark:text-emerald-200/90">
                     {result.deseos?.map((deseo, idx) => (
-                      <li key={idx} className="flex items-start gap-2 bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30">
+                      <li key={idx} className="flex items-start gap-2 bg-white/70 dark:bg-[#181818] p-2.5 rounded-xl border border-emerald-100 dark:border-white/10">
                         <span className="text-emerald-500 font-bold">✔</span>
                         <span>{deseo}</span>
                       </li>
@@ -713,15 +713,15 @@ ${result.ideas_pau
                 </div>
 
                 {/* Qué ha intentado */}
-                <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-5 dark:border-blue-900/40 dark:bg-blue-950/20 space-y-3">
-                  <div className="flex items-center gap-2 text-sky-800 dark:text-blue-300 font-bold text-xs uppercase tracking-wider font-heading">
+                <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-5 dark:border-white/10 dark:bg-[#181818] space-y-3">
+                  <div className="flex items-center gap-2 text-sky-800 dark:text-[#3EA6FF] font-bold text-xs uppercase tracking-wider font-heading">
                     <Clock className="h-4 w-4" />
                     <span>Soluciones que Ya Han Intentado</span>
                   </div>
-                  <ul className="space-y-2 text-xs text-sky-950/80 dark:text-blue-200/90">
+                  <ul className="space-y-2 text-xs text-sky-950/80 dark:text-[#F1F1F1]">
                     {result.que_ha_intentado?.map((intento, idx) => (
-                      <li key={idx} className="flex items-start gap-2 bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-xl border border-sky-100 dark:border-blue-900/30">
-                        <span className="text-sky-500 font-bold">↪</span>
+                      <li key={idx} className="flex items-start gap-2 bg-white/70 dark:bg-[#212121] p-2.5 rounded-xl border border-sky-100 dark:border-white/10">
+                        <span className="text-sky-500 dark:text-[#3EA6FF] font-bold">↪</span>
                         <span>{intento}</span>
                       </li>
                     ))}
@@ -734,16 +734,16 @@ ${result.ideas_pau
           {/* TAB 4: VOZ DEL CLIENTE (VOC) */}
           {activeTab === 'voc' && (
             <div className="space-y-4 max-w-5xl mx-auto">
-              <div className="flex items-center justify-between pb-2 border-b border-neutral-100 dark:border-slate-800">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-100 dark:border-white/10">
                 <div>
-                  <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
+                  <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                     Citas Textuales Extraídas de los Comentarios
                   </h3>
-                  <p className="text-xs text-[#606060] dark:text-slate-400">
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                     Copia exacta de las palabras de la audiencia para usar en copys, títulos y promesas comerciales.
                   </p>
                 </div>
-                <span className="rounded-xl bg-neutral-100 px-3 py-1 text-xs font-semibold text-[#606060] dark:bg-slate-800 dark:text-slate-300">
+                <span className="rounded-xl bg-neutral-100 px-3 py-1 text-xs font-semibold text-[#606060] dark:bg-[#272727] dark:text-[#F1F1F1]">
                   {result.voz_del_cliente?.length || 0} citas destacadas
                 </span>
               </div>
@@ -752,19 +752,19 @@ ${result.ideas_pau
                 {result.voz_del_cliente?.map((voc, idx) => (
                   <div
                     key={idx}
-                    className="flex flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/60 space-y-3"
+                    className="flex flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#181818] space-y-3"
                   >
-                    <blockquote className="text-xs italic text-[#0F0F0F] dark:text-slate-200 leading-relaxed font-medium pl-3 border-l-2 border-[#0F0F0F]">
+                    <blockquote className="text-xs italic text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed font-medium pl-3 border-l-2 border-[#0F0F0F] dark:border-white/30">
                       “{voc.frase}”
                     </blockquote>
 
-                    <div className="flex flex-wrap items-center justify-between text-[11px] pt-2 border-t border-neutral-100 dark:border-slate-800 text-[#606060] dark:text-slate-400 gap-2">
+                    <div className="flex flex-wrap items-center justify-between text-[11px] pt-2 border-t border-neutral-100 dark:border-white/10 text-[#606060] dark:text-[#AAAAAA] gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-neutral-100 px-2 py-0.5 font-medium dark:bg-slate-800">
+                        <span className="rounded-md bg-neutral-100 px-2 py-0.5 font-medium dark:bg-[#272727] dark:text-[#F1F1F1]">
                           {voc.tema}
                         </span>
                         {typeof voc.likes === 'number' && voc.likes > 0 && (
-                          <span className="text-[#606060] dark:text-blue-400 font-semibold">
+                          <span className="text-[#606060] dark:text-[#3EA6FF] font-semibold">
                             👍 {voc.likes} likes
                           </span>
                         )}
@@ -782,8 +782,8 @@ ${result.ideas_pau
                     </div>
 
                     {voc.por_que_es_relevante && (
-                      <p className="text-[11px] text-[#606060] dark:text-slate-400">
-                        <strong className="text-[#0F0F0F] dark:text-slate-300">Por qué importa:</strong> {voc.por_que_es_relevante}
+                      <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
+                        <strong className="text-[#0F0F0F] dark:text-[#F1F1F1]">Por qué importa:</strong> {voc.por_que_es_relevante}
                       </p>
                     )}
                   </div>
@@ -797,9 +797,9 @@ ${result.ideas_pau
             <div className="space-y-6 max-w-5xl mx-auto">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Disposición de Compra */}
-                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900/60 space-y-4">
+                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#181818] space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-white font-heading">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                       Disposición de Compra
                     </span>
                     <span
@@ -815,12 +815,12 @@ ${result.ideas_pau
                     </span>
                   </div>
 
-                  <div className="rounded-xl bg-[#FAFAFA] p-3.5 border border-neutral-200/70 dark:bg-slate-950 dark:border-slate-800">
-                    <div className="flex justify-between text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 mb-1.5">
+                  <div className="rounded-xl bg-[#FAFAFA] p-3.5 border border-neutral-200/70 dark:bg-[#212121] dark:border-white/10">
+                    <div className="flex justify-between text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] mb-1.5">
                       <span>Termómetro Comercial</span>
                       <span>{result.disposicion_compra.nivel_numerico}/10</span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-[#272727] overflow-hidden">
                       <div
                         className={`h-full ${getProgressBarColor(result.disposicion_compra.nivel_numerico)}`}
                         style={{ width: `${(result.disposicion_compra.nivel_numerico || 5) * 10}%` }}
@@ -829,23 +829,23 @@ ${result.ideas_pau
                   </div>
 
                   <div>
-                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 block mb-1">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] block mb-1">
                       Motivo de la Hipótesis Comercial:
                     </span>
-                    <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                       {result.disposicion_compra.motivo}
                     </p>
                   </div>
 
                   {result.disposicion_compra.senales?.length > 0 && (
                     <div>
-                      <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 block mb-1">
+                      <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] block mb-1">
                         Señales Detectadas:
                       </span>
-                      <ul className="space-y-1 text-xs text-[#606060] dark:text-slate-400">
+                      <ul className="space-y-1 text-xs text-[#606060] dark:text-[#AAAAAA]">
                         {result.disposicion_compra.senales.map((s, idx) => (
                           <li key={idx} className="flex items-center gap-1.5">
-                            <span className="text-[#0F0F0F] dark:text-slate-300">•</span>
+                            <span className="text-[#0F0F0F] dark:text-[#F1F1F1]">•</span>
                             <span>{s}</span>
                           </li>
                         ))}
@@ -855,27 +855,27 @@ ${result.ideas_pau
                 </div>
 
                 {/* Brecha de Mercado */}
-                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900/60 space-y-4">
+                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#181818] space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-white font-heading">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                       Brecha y Saturación de Mercado
                     </span>
-                    <span className="rounded-full bg-[#F2F2F2] px-3 py-1 text-xs font-bold text-[#0F0F0F] dark:bg-blue-950 dark:text-blue-300">
+                    <span className="rounded-full bg-[#F2F2F2] px-3 py-1 text-xs font-bold text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1]">
                       Saturación: {result.brecha_mercado.saturacion}
                     </span>
                   </div>
 
-                  <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] p-4 dark:border-blue-900/40 dark:bg-blue-950/20 space-y-1.5">
-                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-blue-300">
+                  <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] p-4 dark:border-white/10 dark:bg-[#212121] space-y-1.5">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
                       Oportunidad Detectada:
                     </span>
-                    <p className="text-xs text-[#606060] dark:text-slate-300 leading-relaxed">
+                    <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                       {result.brecha_mercado.oportunidad}
                     </p>
                   </div>
 
                   <div className="flex items-center justify-between pt-2">
-                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
                       Recomendación de Lanzamiento:
                     </span>
                     <span
@@ -892,7 +892,7 @@ ${result.ideas_pau
                   </div>
 
                   {result.brecha_mercado.limitaciones && (
-                    <p className="text-[11px] text-[#606060] dark:text-slate-400 italic">
+                    <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] italic">
                       Nota: {result.brecha_mercado.limitaciones}
                     </p>
                   )}
@@ -904,12 +904,12 @@ ${result.ideas_pau
           {/* TAB 6: IDEAS PAU */}
           {activeTab === 'ideas' && (
             <div className="space-y-6 max-w-5xl mx-auto">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-neutral-100 dark:border-slate-800 gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-neutral-100 dark:border-white/10 gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
+                  <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                     Productos de Alta Utilidad (PAU) Generados
                   </h3>
-                  <p className="text-xs text-[#606060] dark:text-slate-400">
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                     Herramientas digitales simples, específicas y accionables con resultado en 1 a 3 días.
                   </p>
                 </div>
@@ -932,8 +932,8 @@ ${result.ideas_pau
                         isDeveloped
                           ? 'border-emerald-500 bg-emerald-50/20 ring-2 ring-emerald-500/30 dark:bg-emerald-950/20'
                           : isSelected
-                          ? 'border-[#0F0F0F] bg-[#F8F8F8] ring-2 ring-[#0F0F0F]/15 dark:border-blue-600'
-                          : 'border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900/60'
+                          ? 'border-[#0F0F0F] bg-[#F8F8F8] ring-2 ring-[#0F0F0F]/15 dark:border-white/30 dark:bg-[#212121]'
+                          : 'border-neutral-200 bg-white dark:border-white/10 dark:bg-[#181818]'
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -946,22 +946,22 @@ ${result.ideas_pau
                           />
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <h4 className="text-base font-bold text-[#0F0F0F] dark:text-white font-heading">
+                              <h4 className="text-base font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                                 {idea.nombre}
                               </h4>
-                              <span className="rounded-lg bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-[#606060] dark:bg-slate-800 dark:text-slate-300">
+                              <span className="rounded-lg bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-[#606060] dark:bg-[#272727] dark:text-[#F1F1F1]">
                                 {idea.formato}
                               </span>
                             </div>
-                            <p className="text-xs text-[#606060] dark:text-slate-400 mt-1">
-                              <strong>Problema que resuelve:</strong> {idea.problema_que_resuelve}
+                            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] mt-1">
+                              <strong className="dark:text-[#F1F1F1]">Problema que resuelve:</strong> {idea.problema_que_resuelve}
                             </p>
                           </div>
                         </div>
 
                         {/* Badge de Precio Obligatorio 5, 9, 17, 27, 47 */}
                         <div className="flex items-center gap-2 self-start sm:self-auto">
-                          <span className="rounded-2xl bg-[#1C1C1C] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs dark:bg-slate-800">
+                          <span className="rounded-2xl bg-[#1C1C1C] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs dark:bg-[#272727] dark:text-[#F1F1F1]">
                             ${idea.precio_sugerido_usd} USD
                           </span>
                         </div>
@@ -969,14 +969,14 @@ ${result.ideas_pau
 
                       {/* Promesa y Resultado Visible */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                        <div className="rounded-xl bg-[#FAFAFA] p-3 border border-neutral-200/70 dark:bg-slate-950 dark:border-slate-800">
-                          <span className="font-bold text-[#0F0F0F] dark:text-slate-200 block mb-0.5">
+                        <div className="rounded-xl bg-[#FAFAFA] p-3 border border-neutral-200/70 dark:bg-[#212121] dark:border-white/10">
+                          <span className="font-bold text-[#0F0F0F] dark:text-[#F1F1F1] block mb-0.5">
                             Promesa Concreta:
                           </span>
-                          <p className="text-[#606060] dark:text-slate-400">{idea.promesa}</p>
+                          <p className="text-[#606060] dark:text-[#AAAAAA]">{idea.promesa}</p>
                         </div>
-                        <div className="rounded-xl bg-[#FAFAFA] p-3 border border-neutral-200/70 dark:bg-slate-950 dark:border-slate-800">
-                          <span className="font-bold text-[#0F0F0F] dark:text-slate-200 block mb-0.5">
+                        <div className="rounded-xl bg-[#FAFAFA] p-3 border border-neutral-200/70 dark:bg-[#212121] dark:border-white/10">
+                          <span className="font-bold text-[#0F0F0F] dark:text-[#F1F1F1] block mb-0.5">
                             Resultado en {idea.tiempo_resultado_dias} días:
                           </span>
                           <p className="text-emerald-700 dark:text-emerald-400 font-medium">
@@ -988,11 +988,11 @@ ${result.ideas_pau
                       {/* Barras de Métricas */}
                       <div className="grid grid-cols-3 gap-3 pt-1">
                         <div>
-                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] mb-1">
+                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] mb-1">
                             <span>Urgencia</span>
                             <span>{idea.urgencia}/10</span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-slate-800 overflow-hidden">
+                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-[#272727] overflow-hidden">
                             <div
                               className="h-full bg-rose-500 rounded-full"
                               style={{ width: `${(idea.urgencia || 5) * 10}%` }}
@@ -1001,11 +1001,11 @@ ${result.ideas_pau
                         </div>
 
                         <div>
-                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] mb-1">
+                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] mb-1">
                             <span>Potencial Compra</span>
                             <span>{idea.potencial_compra}/10</span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-slate-800 overflow-hidden">
+                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-[#272727] overflow-hidden">
                             <div
                               className="h-full bg-amber-500 rounded-full"
                               style={{ width: `${(idea.potencial_compra || 5) * 10}%` }}
@@ -1014,11 +1014,11 @@ ${result.ideas_pau
                         </div>
 
                         <div>
-                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] mb-1">
+                          <div className="flex justify-between text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] mb-1">
                             <span>Potencial Comercial</span>
                             <span>{idea.potencial_comercial}/10</span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-slate-800 overflow-hidden">
+                          <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-[#272727] overflow-hidden">
                             <div
                               className="h-full bg-emerald-500 rounded-full"
                               style={{ width: `${(idea.potencial_comercial || 5) * 10}%` }}
@@ -1028,8 +1028,8 @@ ${result.ideas_pau
                       </div>
 
                       {/* Botón Desarrollar este PAU */}
-                      <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-slate-800">
-                        <span className="text-[11px] text-[#606060] dark:text-slate-400">
+                      <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-white/10">
+                        <span className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                           {idea.por_que}
                         </span>
 
@@ -1039,7 +1039,7 @@ ${result.ideas_pau
                           className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-all shadow-xs cursor-pointer ${
                             isDeveloped
                               ? 'bg-emerald-600 text-white'
-                              : 'bg-[#0F0F0F] hover:bg-[#272727] text-white'
+                              : 'bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:hover:bg-[#D9D9D9] text-white dark:text-[#0F0F0F]'
                           }`}
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -1057,20 +1057,20 @@ ${result.ideas_pau
           {activeTab === 'json' && (
             <div className="space-y-4 max-w-5xl mx-auto">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+                <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                   Estructura JSON Devuelta por Gemini (Validada)
                 </span>
                 <button
                   onClick={handleCopyJson}
-                  className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] hover:bg-neutral-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 shadow-2xs"
+                  className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] hover:bg-neutral-100 dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] shadow-2xs"
                 >
                   {copiedJson ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                   <span>{copiedJson ? 'Copiado al portapapeles' : 'Copiar JSON'}</span>
                 </button>
               </div>
 
-              <div className="rounded-2xl border border-neutral-200 bg-[#FAFAFA] p-4 dark:border-slate-800 dark:bg-slate-950 overflow-x-auto">
-                <pre className="font-mono text-xs text-[#0F0F0F] dark:text-slate-300 leading-relaxed">
+              <div className="rounded-2xl border border-neutral-200 bg-[#FAFAFA] p-4 dark:border-white/10 dark:bg-[#181818] overflow-x-auto">
+                <pre className="font-mono text-xs text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed">
                   {JSON.stringify(result, null, 2)}
                 </pre>
               </div>

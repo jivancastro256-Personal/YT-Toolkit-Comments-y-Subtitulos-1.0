@@ -465,18 +465,18 @@ export function DownloadsHubTab({
   return (
     <div className="space-y-6">
       {/* 1. Header del Centro de Descargas */}
-      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-6 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F2F2F2] text-[#0F0F0F] dark:bg-rose-500/20 dark:text-rose-400">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F2F2F2] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#FF0000]">
                 <Download className="h-4 w-4" />
               </div>
-              <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
+              <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                 Centro Unificado de Descargas
               </h2>
             </div>
-            <p className="text-xs text-[#606060] dark:text-slate-400">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
               Descarga audios MP3 en alta fidelidad, videos MP4, miniaturas en 1080p, transcripciones oficiales y listas completas de comentarios sin límites.
             </p>
           </div>
@@ -487,7 +487,7 @@ export function DownloadsHubTab({
                 href={`https://www.youtube.com/watch?v=${metadata.videoId}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#0F0F0F] hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer"
+                className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#0F0F0F] hover:bg-neutral-50 dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors shadow-2xs cursor-pointer"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>Ver en YouTube</span>
@@ -497,9 +497,9 @@ export function DownloadsHubTab({
         </div>
 
         {/* Input rápido para cambiar o cargar video */}
-        <form onSubmit={handleInputSubmit} className="flex flex-col sm:flex-row items-center gap-2 pt-2 border-t border-neutral-100 dark:border-slate-800">
+        <form onSubmit={handleInputSubmit} className="flex flex-col sm:flex-row items-center gap-2 pt-2 border-t border-neutral-100 dark:border-white/10">
           <div className="relative w-full">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#606060] dark:text-slate-500">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#606060] dark:text-[#AAAAAA]">
               <Search className="h-4 w-4" />
             </div>
             <input
@@ -507,7 +507,7 @@ export function DownloadsHubTab({
               value={inputUrl}
               onChange={(e) => setInputUrl(e.target.value)}
               placeholder="Pega cualquier enlace de YouTube o ID (ej: https://www.youtube.com/watch?v=LP9afeSiUpM)..."
-              className="w-full rounded-full border border-[#CCCCCC] bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 shadow-2xs"
+              className="w-full rounded-full border border-[#CCCCCC] bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none dark:border-[#303030] dark:bg-[#121212] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] dark:focus:border-[#1C62B9] shadow-2xs"
             />
           </div>
 
@@ -515,7 +515,7 @@ export function DownloadsHubTab({
             <button
               type="submit"
               disabled={!inputUrl.trim() || isLoadingVideo}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs sm:text-sm font-medium text-white shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-5 py-2.5 text-xs sm:text-sm font-medium text-white shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
             >
               {isLoadingVideo ? (
                 <>
@@ -569,7 +569,7 @@ export function DownloadsHubTab({
         </form>
 
         {/* Selector de Pestañas del Hub (Audio | Video | Miniaturas | Transcripción | Comentarios) */}
-        <div className="pt-2 border-t border-neutral-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
+        <div className="pt-2 border-t border-neutral-100 dark:border-white/10 flex flex-wrap items-center gap-2">
           {categories.map((cat) => {
             const Icon = cat.icon;
             const isActive = activeCategory === cat.id;
@@ -582,14 +582,14 @@ export function DownloadsHubTab({
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   isActive
                     ? `${cat.activeBg} shadow-xs font-bold`
-                    : 'bg-neutral-100 text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-200/70 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    : 'bg-neutral-100 text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-200/70 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{cat.label}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-md font-mono ${
-                    isActive ? 'bg-black/20 text-white' : 'bg-white/80 dark:bg-slate-900/80 text-[#606060] dark:text-slate-400'
+                    isActive ? 'bg-black/20 text-white' : 'bg-white/80 dark:bg-[#181818] text-[#606060] dark:text-[#AAAAAA]'
                   }`}
                 >
                   {cat.badge}
@@ -602,15 +602,15 @@ export function DownloadsHubTab({
 
       {/* 2. Contenido de la categoría seleccionada */}
       {!metadata ? (
-        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#F2F2F2] dark:bg-slate-900 text-[#0F0F0F] dark:text-rose-400 shadow-2xs border border-black/[0.08] dark:border-slate-800">
+        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-white/10 dark:bg-[#181818] p-12 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#F2F2F2] dark:bg-[#272727] text-[#0F0F0F] dark:text-[#F1F1F1] shadow-2xs border border-black/[0.08] dark:border-white/10">
             <Download className="h-6 w-6" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               Ingresa un video para activar las descargas
             </h3>
-            <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md mx-auto">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-md mx-auto">
               Pega el enlace en la barra superior o selecciona cualquier video desde el Buscador para descargar su audio MP3, video MP4, miniatura, transcripción o comentarios.
             </p>
           </div>
@@ -628,20 +628,20 @@ export function DownloadsHubTab({
 
           {/* CATEGORÍA 2: VIDEO MP4 */}
           {activeCategory === 'video' && (
-            <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-6 shadow-xs space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-100 dark:border-slate-800">
+            <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-6 shadow-xs space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-100 dark:border-white/10">
                 <div className="space-y-1">
-                  <h3 className="text-base font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
+                  <h3 className="text-base font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                     Descargar Video MP4: {metadata.title}
                   </h3>
-                  <p className="text-xs text-[#606060] dark:text-slate-400">
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                     Selecciona la resolución óptima para tu pantalla o dispositivo.
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono text-[#606060] dark:text-slate-400">
-                    Canal: <strong className="text-[#0F0F0F] dark:text-white">{metadata.channelTitle}</strong>
+                  <span className="text-xs font-mono text-[#606060] dark:text-[#AAAAAA]">
+                    Canal: <strong className="text-[#0F0F0F] dark:text-[#F1F1F1]">{metadata.channelTitle}</strong>
                   </span>
                 </div>
               </div>
@@ -662,20 +662,20 @@ export function DownloadsHubTab({
                       onClick={() => setVideoDownloadQuality(res.id as any)}
                       className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                         isSelected
-                          ? 'border-[#0F0F0F] bg-[#F8F8F8] dark:border-blue-500 dark:bg-blue-950/20 ring-1 ring-[#0F0F0F]/20 dark:ring-blue-500/40'
-                          : 'border-neutral-200 bg-white hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/40'
+                          ? 'border-[#0F0F0F] bg-[#F8F8F8] dark:border-blue-500 dark:bg-blue-950/30 ring-1 ring-[#0F0F0F]/20 dark:ring-blue-500/40'
+                          : 'border-neutral-200 bg-white hover:border-neutral-300 dark:border-white/10 dark:bg-[#212121] dark:hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100">{res.label}</span>
+                        <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">{res.label}</span>
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
-                          isSelected ? 'bg-[#0F0F0F] dark:bg-blue-600 text-white' : 'bg-[#F2F2F2] dark:bg-slate-800 text-[#606060]'
+                          isSelected ? 'bg-[#0F0F0F] dark:bg-blue-600 text-white' : 'bg-[#F2F2F2] dark:bg-[#272727] text-[#606060] dark:text-[#AAAAAA]'
                         }`}>
                           {res.badge}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#606060] dark:text-slate-400">{res.desc}</p>
-                      <span className="text-[10px] font-mono text-[#606060] dark:text-slate-500 block mt-2">
+                      <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">{res.desc}</p>
+                      <span className="text-[10px] font-mono text-[#606060] dark:text-[#717171] block mt-2">
                         Peso estimado: {res.size}
                       </span>
                     </button>
@@ -721,18 +721,18 @@ export function DownloadsHubTab({
           {activeCategory === 'transcript' && (
             <div className="space-y-4">
               {/* Selector de Idioma de Transcripción (Inglés, Español, Francés, Portugués, Italiano) */}
-              <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-5 shadow-xs space-y-4">
+              <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-5 shadow-xs space-y-4">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
                         <Languages className="h-4 w-4" />
                       </div>
-                      <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
+                      <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                         Idioma de la Transcripción
                       </h3>
                     </div>
-                    <p className="text-xs text-[#606060] dark:text-slate-400">
+                    <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                       Elige un idioma: si existe pista nativa en YouTube se cargará directamente; si no está disponible, se traducirá automáticamente con Gemini API.
                     </p>
                   </div>
@@ -741,7 +741,7 @@ export function DownloadsHubTab({
                   <div className="flex items-center gap-2 shrink-0">
                     <label
                       htmlFor="downloads-transcript-lang-select"
-                      className="text-xs font-semibold text-[#606060] dark:text-slate-400"
+                      className="text-xs font-semibold text-[#606060] dark:text-[#AAAAAA]"
                     >
                       Idioma:
                     </label>
@@ -755,7 +755,7 @@ export function DownloadsHubTab({
                           void handleSelectTranscriptLanguage(val);
                         }
                       }}
-                      className="rounded-xl border border-neutral-200 bg-[#F8F8F8] dark:border-slate-700 dark:bg-slate-900 py-2 px-3 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 focus:border-[#1C62B9] dark:focus:border-rose-500 focus:outline-none cursor-pointer disabled:opacity-50"
+                      className="rounded-xl border border-neutral-200 bg-[#F8F8F8] dark:border-[#303030] dark:bg-[#121212] py-2 px-3 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#1C62B9] dark:focus:border-[#1C62B9] focus:outline-none cursor-pointer disabled:opacity-50"
                     >
                       <option value="">Seleccionar idioma...</option>
                       {TRANSCRIPT_LANGUAGES.map((lang) => (
@@ -786,9 +786,9 @@ export function DownloadsHubTab({
                         className={`flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium border transition-all cursor-pointer disabled:opacity-60 ${
                           isSelected
                             ? activeLangState?.sourceType === 'gemini'
-                              ? 'bg-[#0F0F0F] dark:bg-indigo-600 text-white border-[#0F0F0F] dark:border-indigo-600 shadow-xs'
+                              ? 'bg-[#0F0F0F] dark:bg-[#F1F1F1] text-white dark:text-[#0F0F0F] border-[#0F0F0F] dark:border-[#F1F1F1] shadow-xs'
                               : 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-amber-600 dark:border-amber-600 shadow-xs'
-                            : 'bg-[#F2F2F2] text-[#0F0F0F] border-transparent hover:bg-[#E5E5E5] dark:bg-slate-800/70 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
+                            : 'bg-[#F2F2F2] text-[#0F0F0F] border-transparent hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:border-white/10 dark:hover:bg-[#3F3F3F]'
                         }`}
                       >
                         {isThisLoading ? (
@@ -800,10 +800,10 @@ export function DownloadsHubTab({
                         <span
                           className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
                             isSelected
-                              ? 'bg-black/20 text-white'
+                              ? 'bg-black/20 text-white dark:bg-black/15 dark:text-[#0F0F0F]'
                               : isNativeKnown
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : 'bg-white dark:bg-slate-900 text-[#606060] dark:text-slate-400'
+                              : 'bg-white dark:bg-[#181818] text-[#606060] dark:text-[#AAAAAA]'
                           }`}
                         >
                           {isNativeKnown ? 'YouTube' : lang.short}
@@ -815,13 +815,13 @@ export function DownloadsHubTab({
 
                 {/* Estado de carga, origen (YouTube vs Gemini) o error */}
                 {activeLangState?.isLoading && (
-                  <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] dark:border-blue-900/50 dark:bg-blue-950/20 px-4 py-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 text-xs font-medium text-[#0F0F0F] dark:text-blue-200">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#0F0F0F] dark:text-blue-400 shrink-0" />
+                  <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] dark:border-[#3EA6FF]/30 dark:bg-[#212121] px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1]">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#0F0F0F] dark:text-[#3EA6FF] shrink-0" />
                       <span>{activeLangState.sourceMessage}</span>
                     </div>
                     {activeLangState.progress && (
-                      <span className="text-[11px] font-mono font-bold text-[#0F0F0F] dark:text-blue-300 shrink-0 tabular-nums">
+                      <span className="text-[11px] font-mono font-bold text-[#0F0F0F] dark:text-[#3EA6FF] shrink-0 tabular-nums">
                         {Math.round(
                           (activeLangState.progress.done / Math.max(1, activeLangState.progress.total)) *
                             100
@@ -836,12 +836,12 @@ export function DownloadsHubTab({
                   <div
                     className={`rounded-xl border px-4 py-2.5 flex items-center gap-2.5 text-xs font-medium ${
                       activeLangState.sourceType === 'gemini'
-                        ? 'border-sky-200 bg-sky-50/70 text-sky-950 dark:border-indigo-900/50 dark:bg-indigo-950/20 dark:text-indigo-200'
+                        ? 'border-sky-200 bg-sky-50/70 text-sky-950 dark:border-white/15 dark:bg-[#212121] dark:text-[#F1F1F1]'
                         : 'border-emerald-200 bg-emerald-50/70 text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-200'
                     }`}
                   >
                     {activeLangState.sourceType === 'gemini' ? (
-                      <Sparkles className="h-4 w-4 text-sky-600 dark:text-indigo-400 shrink-0" />
+                      <Sparkles className="h-4 w-4 text-sky-600 dark:text-[#3EA6FF] shrink-0" />
                     ) : (
                       <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     )}
@@ -850,8 +850,8 @@ export function DownloadsHubTab({
                 )}
 
                 {activeLangState?.error && (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50/70 dark:border-rose-900/50 dark:bg-rose-950/20 px-4 py-2.5 flex items-center gap-2.5 text-xs font-medium text-rose-900 dark:text-rose-200">
-                    <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/70 dark:border-[#FF8983]/30 dark:bg-[#2A1517] px-4 py-2.5 flex items-center gap-2.5 text-xs font-medium text-rose-900 dark:text-[#FF8983]">
+                    <AlertCircle className="h-4 w-4 text-rose-600 dark:text-[#FF8983] shrink-0" />
                     <span>{activeLangState.error}</span>
                   </div>
                 )}
@@ -886,16 +886,16 @@ export function DownloadsHubTab({
           {activeCategory === 'comments' && (
             <div className="space-y-4">
               {/* Banner directo para cambiar a Comentarios en Live */}
-              <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] dark:border-red-900/40 dark:bg-red-950/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+              <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] dark:border-white/10 dark:bg-[#181818] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F0F0F] text-white dark:bg-red-600 shrink-0 shadow-xs">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F0F0F] text-white dark:bg-[#CC0000] shrink-0 shadow-xs">
                     <Radio className="h-5 w-5 text-red-400 dark:text-white" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-red-200">
+                    <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
                       ¿Este video fue una Transmisión en Vivo?
                     </h4>
-                    <p className="text-[11px] text-[#606060] dark:text-red-400">
+                    <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                       Los comentarios mostrados aquí abajo son los comentarios estáticos. Si deseas extraer los cientos o miles de mensajes que el público escribió en tiempo real durante el directo, ve a Comentarios en Live.
                     </p>
                   </div>
@@ -903,7 +903,7 @@ export function DownloadsHubTab({
                 <button
                   type="button"
                   onClick={() => setActiveCategory('live-comments')}
-                  className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-red-600 dark:hover:bg-red-700 text-white px-4 py-2 text-xs font-medium shadow-xs whitespace-nowrap cursor-pointer transition-colors"
+                  className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white px-4 py-2 text-xs font-medium shadow-xs whitespace-nowrap cursor-pointer transition-colors"
                 >
                   <Radio className="h-3.5 w-3.5 text-red-400 dark:text-white" />
                   <span>Ver Comentarios en Live →</span>

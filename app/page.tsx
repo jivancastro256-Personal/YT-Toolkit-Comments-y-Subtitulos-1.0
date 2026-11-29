@@ -458,7 +458,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#0F0F0F] dark:bg-slate-950 dark:text-slate-100 flex flex-col transition-colors duration-200">
+    <div className="min-h-screen bg-white text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-[#F1F1F1] flex flex-col transition-colors duration-200">
       {/* 1. BARRA SUPERIOR UNIVERSAL (Escritorio, Tablet y Móvil) */}
       <Navbar
         activeTab={activeTab}
@@ -507,6 +507,7 @@ export default function HomePage() {
                   setActiveWatchVideo(null);
                   setActiveWatchPlaylist(null);
                 }}
+                onGoHome={() => handleSelectTab('home')}
                 apiKey={apiKey}
                 onOpenChannel={handleOpenChannel}
                 onFavoriteChanged={refreshLibraryData}
@@ -535,11 +536,11 @@ export default function HomePage() {
                 {activeTab === 'search' && (
                   isChannelLoading ? (
                     <div className="flex flex-col items-center justify-center py-20 text-center space-y-3">
-                      <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-rose-500" />
-                      <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+                      <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-[#F1F1F1]" />
+                      <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                         Cargando perfil y videos del canal...
                       </h3>
-                      <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md">
+                      <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-md">
                         Obteniendo avatar, portada, suscriptores y catálogo de videos ordenables.
                       </p>
                     </div>
@@ -617,21 +618,21 @@ export default function HomePage() {
                     onSaveToLibrary={handleSaveAiDraft}
                   />
                 ) : (
-                  <div className="rounded-2xl border border-black/[0.08] bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-8 sm:p-12 text-center space-y-4">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-rose-950/40 dark:text-rose-400 border border-black/[0.08] dark:border-rose-800/40 shadow-2xs">
+                  <div className="rounded-2xl border border-black/[0.08] bg-[#F8F8F8] dark:border-white/10 dark:bg-[#181818] p-8 sm:p-12 text-center space-y-4">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1] border border-black/[0.08] dark:border-white/10 shadow-2xs">
                       <Sparkles className="h-7 w-7" />
                     </div>
                     <div className="space-y-1.5 max-w-md mx-auto">
-                      <h3 className="text-base font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+                      <h3 className="text-base font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                         Repurposing de Contenido con IA
                       </h3>
-                      <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+                      <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                         Selecciona o analiza un video desde el <strong>Buscador</strong> o <strong>Historial</strong> para generar guiones virales de Shorts, hilos de X, posts de LinkedIn y boletines con Gemini.
                       </p>
                     </div>
                     <button
                       onClick={() => setActiveTab('search')}
-                      className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-semibold text-white shadow-2xs cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:hover:bg-[#D9D9D9] px-5 py-2.5 text-xs font-semibold text-white shadow-2xs cursor-pointer transition-colors"
                     >
                       <Search className="h-4 w-4" />
                       <span>Ir al Buscador de Videos</span>
@@ -713,10 +714,10 @@ export default function HomePage() {
         </main>
 
         {/* Footer minimalista */}
-        <footer className="mt-auto bg-white py-3.5 px-6 text-[11px] text-[#606060] dark:border-t dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 transition-colors">
+        <footer className="mt-auto bg-white py-3.5 px-6 text-[11px] text-[#606060] dark:border-t dark:border-white/10 dark:bg-[#0F0F0F] dark:text-[#AAAAAA] transition-colors">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
             <span>YouTube Content Kit 2.0 · Persistencia en Supabase (PostgreSQL) activa</span>
-            <span className="text-[#606060] dark:text-slate-400 font-mono text-[11px]">
+            <span className="text-[#606060] dark:text-[#AAAAAA] font-mono text-[11px]">
               Conectado a Supabase Cloud
             </span>
           </div>

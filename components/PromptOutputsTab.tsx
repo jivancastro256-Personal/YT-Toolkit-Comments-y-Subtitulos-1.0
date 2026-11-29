@@ -179,27 +179,27 @@ export function PromptOutputsTab({
     <div className="space-y-6">
       {/* Toast Flotante */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl bg-[#1C1C1C] dark:bg-slate-800 text-white px-4 py-3 text-xs font-semibold shadow-xl border border-white/10 animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl bg-[#1C1C1C] dark:bg-[#212121] text-white px-4 py-3 text-xs font-semibold shadow-xl border border-white/15 animate-in fade-in slide-in-from-bottom-2 duration-200">
           <Check className="h-4 w-4 text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Encabezado Principal */}
-      <div className="rounded-3xl border border-neutral-200/90 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white p-6 sm:p-8 dark:border-slate-800 dark:bg-gradient-to-r dark:from-slate-900/80 dark:via-emerald-950/20 dark:to-slate-950 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+      <div className="rounded-3xl border border-neutral-200/90 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white p-6 sm:p-8 dark:border-white/10 dark:bg-none dark:bg-[#181818] shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
         <div className="space-y-1.5 max-w-2xl">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-xs">
               <Layers className="h-5 w-5" />
             </span>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#0F0F0F] dark:text-white font-heading">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               Salidas de Prompts & Historial IA
             </h2>
-            <span className="text-xs text-[#606060] dark:text-slate-400 font-mono">
+            <span className="text-xs text-[#606060] dark:text-[#AAAAAA] font-mono">
               ({outputs.length} registros)
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#606060] dark:text-slate-300 leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
             Registro histórico de todos los análisis ejecutados con IA (Detector PAU y futuros prompts). Consulta cualquier análisis previo guardado en tu base de datos local sin tener que volver a consumir tokens.
           </p>
         </div>
@@ -208,7 +208,7 @@ export function PromptOutputsTab({
           <button
             type="button"
             onClick={() => setIsClearAllModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-red-400 px-4 py-2 text-xs font-semibold transition-colors shadow-2xs cursor-pointer self-start sm:self-auto"
+            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:border-white/10 dark:bg-[#272727] dark:text-[#AAAAAA] dark:hover:bg-[#2A1517] dark:hover:text-[#FF8983] dark:hover:border-[#FF8983]/30 px-4 py-2 text-xs font-semibold transition-colors shadow-2xs cursor-pointer self-start sm:self-auto"
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>Vaciar historial</span>
@@ -219,36 +219,36 @@ export function PromptOutputsTab({
       {/* Barra de Filtros y Búsqueda */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#606060] dark:text-slate-500" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#606060] dark:text-[#AAAAAA]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar por video, prompt o modelo..."
-            className="w-full rounded-full border border-[#CCCCCC] bg-white py-2 pl-9 pr-4 text-xs text-[#0F0F0F] placeholder-[#606060]/60 focus:border-[#1C62B9] focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 shadow-2xs font-medium"
+            className="w-full rounded-full border border-[#CCCCCC] bg-white py-2 pl-9 pr-4 text-xs text-[#0F0F0F] placeholder-[#606060]/60 dark:placeholder-[#AAAAAA] focus:border-[#1C62B9] focus:outline-none dark:border-[#303030] dark:bg-[#121212] dark:text-[#F1F1F1] shadow-2xs font-medium"
           />
         </div>
 
-        <span className="text-xs text-[#606060] dark:text-slate-400 font-mono">
+        <span className="text-xs text-[#606060] dark:text-[#AAAAAA] font-mono">
           Mostrando {filteredOutputs.length} de {outputs.length} análisis
         </span>
       </div>
 
       {/* Contenido / Tabla de Registros */}
       {isLoading ? (
-        <div className="rounded-2xl border border-neutral-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-950">
-          <p className="text-xs text-[#606060] dark:text-slate-400">Cargando registros históricos de Supabase...</p>
+        <div className="rounded-2xl border border-neutral-200 bg-white p-12 text-center dark:border-white/10 dark:bg-[#181818]">
+          <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">Cargando registros históricos de Supabase...</p>
         </div>
       ) : filteredOutputs.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-slate-900 text-[#606060] dark:text-slate-400 shadow-2xs border border-neutral-200 dark:border-slate-800">
+        <div className="rounded-3xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-white/15 dark:bg-[#181818] p-12 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-[#272727] text-[#606060] dark:text-[#AAAAAA] shadow-2xs border border-neutral-200 dark:border-white/10">
             <FileText className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               {outputs.length === 0 ? 'No hay análisis de prompts guardados todavía' : 'No se encontraron resultados con ese filtro'}
             </h3>
-            <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md mx-auto">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-md mx-auto">
               {outputs.length === 0
                 ? 'Cuando presiones "✨ Analizar comentarios con IA" en cualquier video y elijas "Ver ahora" o "Ver después", se archivará aquí automáticamente.'
                 : 'Intenta buscar con otros términos.'}
@@ -266,11 +266,11 @@ export function PromptOutputsTab({
           )}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-950">
+        <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xs dark:border-white/10 dark:bg-[#181818]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-neutral-200/90 bg-[#FAFAFA] text-[11px] font-bold uppercase tracking-wider text-[#606060] dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 font-heading">
+                <tr className="border-b border-neutral-200/90 bg-[#FAFAFA] text-[11px] font-bold uppercase tracking-wider text-[#606060] dark:border-white/10 dark:bg-[#212121] dark:text-[#AAAAAA] font-heading">
                   <th className="py-3 px-4">Video Analizado</th>
                   <th className="py-3 px-4">Prompt Ejecutado</th>
                   <th className="py-3 px-4">Versión</th>
@@ -280,16 +280,16 @@ export function PromptOutputsTab({
                   <th className="py-3 px-4 text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100 text-xs dark:divide-slate-800/80">
+              <tbody className="divide-y divide-neutral-100 text-xs dark:divide-white/10">
                 {filteredOutputs.map((item) => (
                   <tr
                     key={item.id}
-                    className="hover:bg-neutral-50/70 dark:hover:bg-slate-900/40 transition-colors"
+                    className="hover:bg-neutral-50/70 dark:hover:bg-[#272727] transition-colors"
                   >
                     {/* Columna Video */}
                     <td className="py-3 px-4 max-w-xs">
                       <div className="flex items-center gap-3">
-                        <div className="relative h-11 w-18 shrink-0 overflow-hidden rounded-lg bg-neutral-100 dark:bg-slate-800 border border-neutral-200 dark:border-slate-800">
+                        <div className="relative h-11 w-18 shrink-0 overflow-hidden rounded-lg bg-neutral-100 dark:bg-[#272727] border border-neutral-200 dark:border-white/10">
                           {item.thumbnailUrl ? (
                             <img
                               src={item.thumbnailUrl}
@@ -297,14 +297,14 @@ export function PromptOutputsTab({
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center text-[#606060]">
+                            <div className="flex h-full w-full items-center justify-center text-[#606060] dark:text-[#AAAAAA]">
                               <Play className="h-4 w-4" />
                             </div>
                           )}
                         </div>
                         <div className="space-y-0.5 min-w-0">
                           <p
-                            className="font-bold text-[#0F0F0F] dark:text-white line-clamp-1 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer"
+                            className="font-bold text-[#0F0F0F] dark:text-[#F1F1F1] line-clamp-1 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer"
                             title={item.videoTitle}
                             onClick={() => {
                               if (onOpenVideoWatch) {
@@ -322,7 +322,7 @@ export function PromptOutputsTab({
                           >
                             {item.videoTitle}
                           </p>
-                          <p className="text-[11px] text-[#606060] dark:text-slate-400 truncate">
+                          <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] truncate">
                             {item.channelTitle || 'Canal de YouTube'}
                           </p>
                         </div>
@@ -332,11 +332,11 @@ export function PromptOutputsTab({
                     {/* Columna Prompt */}
                     <td className="py-3 px-4">
                       <div className="space-y-0.5">
-                        <span className="font-semibold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5">
+                        <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5">
                           <Sparkles className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>{item.promptName}</span>
                         </span>
-                        <span className="text-[10px] text-[#606060] dark:text-slate-500 font-mono">
+                        <span className="text-[10px] text-[#606060] dark:text-[#717171] font-mono">
                           ID: {item.promptId}
                         </span>
                       </div>
@@ -344,7 +344,7 @@ export function PromptOutputsTab({
 
                     {/* Columna Versión (solicitada por el usuario antes del modelo Gemini) */}
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#F2F2F2] text-[#0F0F0F] dark:bg-blue-950 dark:text-blue-300 border border-black/[0.08] dark:border-blue-800">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#F2F2F2] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#3EA6FF] border border-black/[0.08] dark:border-white/10">
                         {item.promptVersion || (item.promptId?.includes('v1') ? 'v1.0' : 'v2.0')}
                       </span>
                     </td>
@@ -358,18 +358,18 @@ export function PromptOutputsTab({
 
                     {/* Columna Comentarios */}
                     <td className="py-3 px-4 text-center">
-                      <span className="font-mono font-bold text-[#0F0F0F] dark:text-slate-200 tabular-nums">
+                      <span className="font-mono font-bold text-[#0F0F0F] dark:text-[#F1F1F1] tabular-nums">
                         {item.commentsCount}
                       </span>
-                      <span className="block text-[10px] text-[#606060] dark:text-slate-500">
+                      <span className="block text-[10px] text-[#606060] dark:text-[#AAAAAA]">
                         ({item.commentsSelectedQty === 'all' ? 'Todos' : `Top ${item.commentsSelectedQty}`})
                       </span>
                     </td>
 
                     {/* Columna Fecha */}
-                    <td className="py-3 px-4 text-[#606060] dark:text-slate-400 whitespace-nowrap">
+                    <td className="py-3 px-4 text-[#606060] dark:text-[#AAAAAA] whitespace-nowrap">
                       <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
-                        <Calendar className="h-3.5 w-3.5 text-[#606060] dark:text-slate-500 shrink-0" />
+                        <Calendar className="h-3.5 w-3.5 text-[#606060] dark:text-[#AAAAAA] shrink-0" />
                         <span>{new Date(item.createdAt).toLocaleDateString('es-ES', {
                           day: '2-digit',
                           month: '2-digit',
@@ -397,7 +397,7 @@ export function PromptOutputsTab({
                           type="button"
                           onClick={() => handleCopyJson(item)}
                           title="Copiar JSON"
-                          className="rounded-lg p-1.5 text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          className="rounded-lg p-1.5 text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-100 dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
                         >
                           {copiedId === item.id ? (
                             <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -410,16 +410,16 @@ export function PromptOutputsTab({
                           type="button"
                           onClick={() => handleDownloadMarkdown(item)}
                           title="Descargar informe en formato Markdown (.md)"
-                          className="rounded-lg p-1.5 text-[#606060] hover:text-[#0F0F0F] hover:bg-[#F2F2F2] dark:text-slate-400 dark:hover:text-blue-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          className="rounded-lg p-1.5 text-[#606060] hover:text-[#0F0F0F] hover:bg-[#F2F2F2] dark:text-[#AAAAAA] dark:hover:text-[#3EA6FF] dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
                         >
-                          <FileText className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400" />
+                          <FileText className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />
                         </button>
 
                         <button
                           type="button"
                           onClick={() => handleDownloadJson(item)}
                           title="Descargar archivo JSON"
-                          className="rounded-lg p-1.5 text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          className="rounded-lg p-1.5 text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-100 dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
                         >
                           <Download className="h-3.5 w-3.5" />
                         </button>
@@ -428,7 +428,7 @@ export function PromptOutputsTab({
                           type="button"
                           onClick={() => setRecordToDelete(item)}
                           title="Eliminar registro"
-                          className="rounded-lg p-1.5 text-[#606060] hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                          className="rounded-lg p-1.5 text-[#606060] hover:text-red-600 hover:bg-red-50 dark:text-[#AAAAAA] dark:hover:text-[#FF8983] dark:hover:bg-[#2A1517] transition-colors cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -445,33 +445,33 @@ export function PromptOutputsTab({
       {/* Modal Seguro de Confirmación para Eliminar un Registro */}
       {recordToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950">
+          <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-4 dark:border-white/15 dark:bg-[#212121]">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-[#2A1517] dark:text-[#FF8983]">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
+                <h4 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                   ¿Eliminar este análisis histórico?
                 </h4>
-                <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                   Se eliminará permanentemente la salida de prompt del video &quot;{recordToDelete.videoTitle}&quot; de tu base de datos local.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-neutral-100 dark:border-slate-800">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-neutral-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setRecordToDelete(null)}
-                className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                className="rounded-xl bg-red-600 hover:bg-red-700 dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white px-4 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
               >
                 Eliminar Registro
               </button>
@@ -483,33 +483,33 @@ export function PromptOutputsTab({
       {/* Modal Seguro para Vaciar Todo el Historial */}
       {isClearAllModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950">
+          <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-4 dark:border-white/15 dark:bg-[#212121]">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-[#2A1517] dark:text-[#FF8983]">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
+                <h4 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                   ¿Vaciar todo el historial de salidas de prompts?
                 </h4>
-                <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                   Esta acción eliminará todos los {outputs.length} registros analizados de Supabase. No podrás recuperarlos a menos que vuelvas a analizar los videos.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-neutral-100 dark:border-slate-800">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-neutral-100 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setIsClearAllModalOpen(false)}
-                className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleConfirmClearAll}
-                className="rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                className="rounded-xl bg-red-600 hover:bg-red-700 dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white px-4 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
               >
                 Sí, vaciar todo
               </button>

@@ -768,10 +768,10 @@ export function SettingsDashboardView({
   return (
     <div className="space-y-6 pb-10">
       {/* Encabezado limpio estilo Dashboard (Inicio > Configuración) */}
-      <header className="border-b border-neutral-200 dark:border-slate-800 pb-5 space-y-2">
+      <header className="border-b border-neutral-200 dark:border-white/10 pb-5 space-y-2">
         <nav
           aria-label="Ruta de navegación"
-          className="flex items-center gap-1.5 text-xs text-[#606060] dark:text-slate-400"
+          className="flex items-center gap-1.5 text-xs text-[#606060] dark:text-[#AAAAAA]"
         >
           <button
             type="button"
@@ -781,7 +781,7 @@ export function SettingsDashboardView({
             Inicio
           </button>
           <ChevronRight className="h-3.5 w-3.5 opacity-60" />
-          <span className="font-semibold text-[#0F0F0F] dark:text-slate-200">
+          <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
             Configuración
           </span>
         </nav>
@@ -790,14 +790,14 @@ export function SettingsDashboardView({
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F0F0F] dark:text-white font-heading">
             Configuración
           </h1>
-          <p className="text-xs sm:text-sm text-[#606060] dark:text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-[#606060] dark:text-[#AAAAAA] mt-1">
             Proveedores de IA, claves de API, respaldos locales, preferencias de interfaz y registro de errores.
           </p>
         </div>
       </header>
 
       {/* Barra de pestañas segmentada estilo referencia */}
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-neutral-200/90 dark:border-slate-800 bg-neutral-100/75 dark:bg-slate-900 p-1">
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-neutral-200/90 dark:border-white/10 bg-neutral-100/75 dark:bg-[#181818] p-1">
         {tabs.map((tab) => {
           const isActive = subTab === tab.id;
           return (
@@ -807,13 +807,13 @@ export function SettingsDashboardView({
               onClick={() => setSubTab(tab.id)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 isActive
-                  ? 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white shadow-xs'
-                  : 'text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-white shadow-xs'
+                  : 'text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-[#F1F1F1]'
               }`}
             >
               <span>{tab.label}</span>
               {tab.badge !== undefined && (
-                <span className="inline-flex items-center justify-center rounded-md bg-rose-100 dark:bg-rose-950/60 px-1.5 py-0.5 text-[10px] font-mono font-bold text-rose-700 dark:text-rose-300">
+                <span className="inline-flex items-center justify-center rounded-md bg-rose-100 dark:bg-[#2A1517] px-1.5 py-0.5 text-[10px] font-mono font-bold text-rose-700 dark:text-[#FF8983]">
                   {tab.badge}
                 </span>
               )}
@@ -832,7 +832,7 @@ export function SettingsDashboardView({
               className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
                 providerBanner.type === 'ok'
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300'
-                  : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300'
+                  : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-[#FF8983]/30 dark:bg-[#2A1517] dark:text-[#FF8983]'
               }`}
             >
               {providerBanner.type === 'ok' ? (
@@ -845,13 +845,13 @@ export function SettingsDashboardView({
           )}
 
           {/* Barra superior de acciones */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-4 sm:p-5">
             <div className="space-y-0.5">
               <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading flex items-center gap-2">
-                <Cpu className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                <Cpu className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                 <span>Proveedores de IA principales</span>
               </h2>
-              <p className="text-xs text-[#606060] dark:text-slate-400">
+              <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                 Gemini viene configurado por defecto. Puedes editar modelos, claves de Gemini, DeepSeek, OpenAI y YouTube Data API v3, o añadir proveedores personalizados.
               </p>
             </div>
@@ -860,7 +860,7 @@ export function SettingsDashboardView({
               type="button"
               onClick={() => handleSaveProvidersConfig()}
               disabled={isSavingConfig || isLoadingConfig}
-              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition-colors disabled:opacity-50 cursor-pointer shrink-0"
             >
               {isSavingConfig ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -872,7 +872,7 @@ export function SettingsDashboardView({
           </div>
 
           {isLoadingConfig ? (
-            <div className="flex items-center justify-center py-12 text-xs text-[#606060] dark:text-slate-400 gap-2">
+            <div className="flex items-center justify-center py-12 text-xs text-[#606060] dark:text-[#AAAAAA] gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
               <span>Cargando configuración de proveedores...</span>
             </div>
@@ -900,10 +900,10 @@ export function SettingsDashboardView({
                   return (
                     <div
                       key={prov.id}
-                      className={`rounded-2xl border bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4 transition-all ${
+                      className={`rounded-2xl border bg-white dark:bg-[#181818] p-5 flex flex-col justify-between gap-4 transition-all ${
                         isActive
-                          ? 'border-[#0F0F0F] ring-2 ring-black/10 dark:border-rose-500 dark:ring-rose-500/20'
-                          : 'border-neutral-200 dark:border-slate-800'
+                          ? 'border-[#0F0F0F] ring-2 ring-black/10 dark:border-white/30 dark:ring-white/15'
+                          : 'border-neutral-200 dark:border-white/10'
                       }`}
                     >
                       <div className="space-y-3.5">
@@ -914,12 +914,12 @@ export function SettingsDashboardView({
                                 {prov.name}
                               </h3>
                               {prov.badge && (
-                                <span className="rounded-md bg-[#F2F2F2] dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-[#0F0F0F] dark:text-blue-300 border border-black/[0.08] dark:border-slate-700">
+                                <span className="rounded-md bg-[#F2F2F2] dark:bg-[#272727] px-2 py-0.5 text-[10px] font-semibold text-[#0F0F0F] dark:text-[#3EA6FF] border border-black/[0.08] dark:border-white/10">
                                   {prov.badge}
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-[#606060] dark:text-slate-400 mt-1 leading-relaxed">
+                            <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-1 leading-relaxed">
                               {prov.description}
                             </p>
                           </div>
@@ -936,8 +936,8 @@ export function SettingsDashboardView({
                             }}
                             className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors shrink-0 cursor-pointer ${
                               isActive
-                                ? 'bg-[#0F0F0F] text-white dark:bg-rose-600'
-                                : 'bg-[#F2F2F2] dark:border dark:border-slate-700 dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-200 hover:bg-[#E5E5E5] dark:hover:bg-slate-700'
+                                ? 'bg-[#0F0F0F] text-white dark:bg-[#CC0000]'
+                                : 'bg-[#F2F2F2] dark:border dark:border-white/10 dark:bg-[#272727] text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-[#E5E5E5] dark:hover:bg-[#3F3F3F]'
                             }`}
                           >
                             {isActive ? 'Activo' : 'Activar'}
@@ -946,7 +946,7 @@ export function SettingsDashboardView({
 
                         {/* Campo Modelo */}
                         <div className="space-y-1.5">
-                          <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200">
+                          <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                             Modelo activo
                           </label>
                           <input
@@ -959,7 +959,7 @@ export function SettingsDashboardView({
                               }))
                             }
                             placeholder={prov.presets[0]?.value}
-                            className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:border-[#0F0F0F] dark:focus:border-rose-500 focus:outline-none"
+                            className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#0F0F0F] dark:focus:border-[#1C62B9] focus:outline-none"
                           />
                           <div className="flex flex-wrap gap-1 pt-0.5">
                             {prov.presets.map((preset) => (
@@ -974,8 +974,8 @@ export function SettingsDashboardView({
                                 }
                                 className={`rounded-md px-2 py-0.5 text-[10px] font-mono border cursor-pointer transition-colors ${
                                   modelsByProvider[prov.id] === preset.value
-                                    ? 'border-[#0F0F0F] bg-[#0F0F0F] text-white dark:border-rose-500/40 dark:bg-rose-950/30 dark:text-rose-300'
-                                    : 'border-neutral-200 dark:border-slate-800 text-[#606060] dark:text-slate-400 hover:bg-neutral-100 dark:hover:bg-slate-800'
+                                    ? 'border-[#0F0F0F] bg-[#0F0F0F] text-white dark:border-[#F1F1F1] dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                                    : 'border-neutral-200 dark:border-white/10 text-[#606060] dark:text-[#AAAAAA] hover:bg-neutral-100 dark:hover:bg-[#272727]'
                                 }`}
                               >
                                 {preset.value}
@@ -985,9 +985,9 @@ export function SettingsDashboardView({
                         </div>
 
                         {/* Campo API Key */}
-                        <div className="space-y-1.5 pt-2 border-t border-neutral-100 dark:border-slate-800">
+                        <div className="space-y-1.5 pt-2 border-t border-neutral-100 dark:border-white/10">
                           <div className="flex items-center justify-between gap-2 text-[11px]">
-                            <label className="font-semibold text-[#0F0F0F] dark:text-slate-200">
+                            <label className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                               API Key de {prov.name}
                             </label>
                             {secretStatus?.configured ? (
@@ -1002,7 +1002,7 @@ export function SettingsDashboardView({
                                     onClick={() =>
                                       handleSaveProvidersConfig({ clearSecret: prov.id })
                                     }
-                                    className="text-rose-600 dark:text-rose-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                    className="text-rose-600 dark:text-[#FF8983] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                                     title="Quitar clave guardada"
                                   >
                                     <Trash2 className="h-3 w-3" />
@@ -1010,7 +1010,7 @@ export function SettingsDashboardView({
                                 )}
                               </div>
                             ) : (
-                              <span className="text-[#606060] dark:text-slate-500">
+                              <span className="text-[#606060] dark:text-[#717171]">
                                 Sin clave
                               </span>
                             )}
@@ -1027,7 +1027,7 @@ export function SettingsDashboardView({
                                   : prov.placeholderKey
                               }
                               autoComplete="off"
-                              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 pl-3 pr-9 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:border-[#0F0F0F] dark:focus:border-rose-500 focus:outline-none"
+                              className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] pl-3 pr-9 py-2 text-xs font-mono text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#0F0F0F] dark:focus:border-[#1C62B9] focus:outline-none"
                             />
                             <button
                               type="button"
@@ -1037,7 +1037,7 @@ export function SettingsDashboardView({
                                   [prov.id]: !prev[prov.id],
                                 }))
                               }
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-white cursor-pointer"
                               aria-label="Mostrar u ocultar clave"
                             >
                               {showKey ? (
@@ -1055,10 +1055,10 @@ export function SettingsDashboardView({
               </div>
 
               {/* Bloque YouTube Data API v3 (Google) */}
-              <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+              <div className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <KeyRound className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                    <KeyRound className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                     <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                       YouTube Data API v3 (Google Cloud)
                     </h3>
@@ -1073,7 +1073,7 @@ export function SettingsDashboardView({
                         <button
                           type="button"
                           onClick={() => handleSaveProvidersConfig({ clearSecret: 'youtube' })}
-                          className="text-xs text-rose-600 dark:text-rose-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          className="text-xs text-rose-600 dark:text-[#FF8983] hover:underline inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>Quitar</span>
@@ -1081,13 +1081,13 @@ export function SettingsDashboardView({
                       )}
                     </div>
                   ) : (
-                    <span className="text-xs text-[#606060] dark:text-slate-400">
+                    <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                       {apiKey ? 'Configurada en navegador' : 'Opcional (cuotas ampliadas de YouTube)'}
                     </span>
                   )}
                 </div>
 
-                <p className="text-xs text-[#606060] dark:text-slate-400">
+                <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                   Coloca tu clave de Google Data API v3 para búsquedas intensivas, comentarios y estadísticas extendidas de canales. Se guarda sincronizada para servidor y navegador.
                 </p>
 
@@ -1099,14 +1099,14 @@ export function SettingsDashboardView({
                       onChange={(e) => setYoutubeKeyInput(e.target.value)}
                       placeholder="AIzaSy..."
                       autoComplete="off"
-                      className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 pl-3.5 pr-9 py-2.5 text-xs font-mono text-[#0F0F0F] dark:text-white focus:border-[#0F0F0F] dark:focus:border-rose-500 focus:outline-none"
+                      className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] pl-3.5 pr-9 py-2.5 text-xs font-mono text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#0F0F0F] dark:focus:border-[#1C62B9] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() =>
                         setShowKeyField((prev) => ({ ...prev, youtube: !prev.youtube }))
                       }
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-white cursor-pointer"
                       aria-label="Mostrar u ocultar API Key de YouTube"
                     >
                       {showKeyField.youtube ? (
@@ -1120,7 +1120,7 @@ export function SettingsDashboardView({
                     type="button"
                     onClick={() => handleSaveProvidersConfig()}
                     disabled={isSavingConfig}
-                    className="rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-white cursor-pointer whitespace-nowrap"
+                    className="rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] px-4 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] cursor-pointer whitespace-nowrap"
                   >
                     Aplicar clave Google
                   </button>
@@ -1128,13 +1128,13 @@ export function SettingsDashboardView({
               </div>
 
               {/* Bloque Otros Proveedores Personalizados (Editables) */}
-              <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <div className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                       Otros proveedores de IA (Personalizados / Compatibles con OpenAI)
                     </h3>
-                    <p className="text-xs text-[#606060] dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-[#606060] dark:text-[#AAAAAA] mt-0.5">
                       Agrega y edita otros proveedores como OpenRouter, Groq, Anthropic proxy, Together o servidores locales.
                     </p>
                   </div>
@@ -1142,7 +1142,7 @@ export function SettingsDashboardView({
                   <button
                     type="button"
                     onClick={openCreateCustomForm}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-slate-800 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Agregar proveedor</span>
@@ -1152,7 +1152,7 @@ export function SettingsDashboardView({
                 {isCustomFormOpen && (
                   <form
                     onSubmit={handleSaveCustomProvider}
-                    className="rounded-xl border border-black/[0.12] dark:border-slate-700 bg-[#F8F8F8] dark:bg-slate-950/70 p-4 space-y-3"
+                    className="rounded-xl border border-black/[0.12] dark:border-white/10 bg-[#F8F8F8] dark:bg-[#212121] p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-[#0F0F0F] dark:text-white">
@@ -1161,7 +1161,7 @@ export function SettingsDashboardView({
                       <button
                         type="button"
                         onClick={() => setIsCustomFormOpen(false)}
-                        className="text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                        className="text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-white cursor-pointer"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -1169,7 +1169,7 @@ export function SettingsDashboardView({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200">
+                        <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                           Nombre del proveedor
                         </label>
                         <input
@@ -1178,12 +1178,12 @@ export function SettingsDashboardView({
                           onChange={(e) => setCustomName(e.target.value)}
                           placeholder="Ej. OpenRouter / Groq / Ollama"
                           required
-                          className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white focus:border-[#0F0F0F] dark:focus:border-rose-500 focus:outline-none"
+                          className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#0F0F0F] dark:focus:border-[#1C62B9] focus:outline-none"
                         />
                       </div>
 
                       <div className="space-y-1">
-                        <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200">
+                        <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                           URL Base API (OpenAI-compatible)
                         </label>
                         <input
@@ -1192,12 +1192,12 @@ export function SettingsDashboardView({
                           onChange={(e) => setCustomBaseUrl(e.target.value)}
                           placeholder="https://openrouter.ai/api/v1"
                           required
-                          className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:border-[#0F0F0F] dark:focus:border-rose-500 focus:outline-none"
+                          className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#0F0F0F] dark:focus:border-[#1C62B9] focus:outline-none"
                         />
                       </div>
 
                       <div className="space-y-1">
-                        <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200">
+                        <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                           ID del Modelo
                         </label>
                         <input
@@ -1206,12 +1206,12 @@ export function SettingsDashboardView({
                           onChange={(e) => setCustomModel(e.target.value)}
                           placeholder="anthropic/claude-sonnet-4"
                           required
-                          className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:border-[#0F0F0F] dark:focus:border-rose-500 focus:outline-none"
+                          className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#0F0F0F] dark:focus:border-[#1C62B9] focus:outline-none"
                         />
                       </div>
 
                       <div className="space-y-1">
-                        <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200">
+                        <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                           API Key {editingCustomId ? '(dejar vacío para conservar actual)' : ''}
                         </label>
                         <input
@@ -1220,13 +1220,13 @@ export function SettingsDashboardView({
                           onChange={(e) => setCustomApiKey(e.target.value)}
                           placeholder="sk-..."
                           autoComplete="off"
-                          className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:border-[#0F0F0F] dark:focus:border-rose-500 focus:outline-none"
+                          className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#0F0F0F] dark:focus:border-[#1C62B9] focus:outline-none"
                         />
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <label className="inline-flex items-center gap-2 text-xs text-[#0F0F0F] dark:text-slate-300 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={customActivateNow}
@@ -1240,14 +1240,14 @@ export function SettingsDashboardView({
                         <button
                           type="button"
                           onClick={() => setIsCustomFormOpen(false)}
-                          className="rounded-full border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-[#606060] dark:text-slate-300 cursor-pointer"
+                          className="rounded-full border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] px-3.5 py-1.5 text-xs font-semibold text-[#606060] dark:text-[#F1F1F1] cursor-pointer"
                         >
                           Cancelar
                         </button>
                         <button
                           type="submit"
                           disabled={isSavingConfig}
-                          className="rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                          className="rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                         >
                           {editingCustomId ? 'Actualizar proveedor' : 'Guardar proveedor'}
                         </button>
@@ -1265,8 +1265,8 @@ export function SettingsDashboardView({
                           key={cp.id}
                           className={`rounded-xl border p-4 space-y-2.5 ${
                             isCustomActive
-                              ? 'border-[#0F0F0F] bg-[#F2F2F2] dark:border-rose-500 dark:bg-rose-950/20'
-                              : 'border-neutral-200 dark:border-slate-800 bg-neutral-50/50 dark:bg-slate-950/50'
+                              ? 'border-[#0F0F0F] bg-[#F2F2F2] dark:border-white/30 dark:bg-[#272727]'
+                              : 'border-neutral-200 dark:border-white/10 bg-neutral-50/50 dark:bg-[#0F0F0F]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -1276,15 +1276,15 @@ export function SettingsDashboardView({
                                   {cp.name}
                                 </span>
                                 {isCustomActive && (
-                                  <span className="rounded-full bg-[#0F0F0F] dark:bg-rose-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+                                  <span className="rounded-full bg-[#0F0F0F] dark:bg-[#CC0000] px-2 py-0.5 text-[10px] font-semibold text-white">
                                     Activo
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[11px] font-mono text-[#606060] dark:text-slate-400 truncate mt-0.5">
+                              <p className="text-[11px] font-mono text-[#606060] dark:text-[#AAAAAA] truncate mt-0.5">
                                 {cp.model}
                               </p>
-                              <p className="text-[10px] font-mono text-[#606060]/80 dark:text-slate-500 truncate">
+                              <p className="text-[10px] font-mono text-[#606060]/80 dark:text-[#717171] truncate">
                                 {cp.baseUrl}
                               </p>
                             </div>
@@ -1296,7 +1296,7 @@ export function SettingsDashboardView({
                                   onClick={() =>
                                     handleSaveProvidersConfig({ overrideCustomId: cp.id })
                                   }
-                                  className="rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-100 cursor-pointer"
+                                  className="rounded-lg border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] px-2.5 py-1 text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-100 dark:hover:bg-[#3F3F3F] cursor-pointer"
                                 >
                                   Activar
                                 </button>
@@ -1304,7 +1304,7 @@ export function SettingsDashboardView({
                               <button
                                 type="button"
                                 onClick={() => openEditCustomForm(cp)}
-                                className="rounded-lg p-1.5 text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 cursor-pointer"
+                                className="rounded-lg p-1.5 text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-100 dark:text-[#AAAAAA] dark:hover:text-white dark:hover:bg-[#272727] cursor-pointer"
                                 title="Editar proveedor"
                               >
                                 <Pencil className="h-3.5 w-3.5" />
@@ -1312,7 +1312,7 @@ export function SettingsDashboardView({
                               <button
                                 type="button"
                                 onClick={() => handleDeleteCustomProvider(cp.id)}
-                                className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer"
+                                className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-[#FF8983] dark:hover:bg-[#2A1517] cursor-pointer"
                                 title="Eliminar proveedor"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1320,7 +1320,7 @@ export function SettingsDashboardView({
                             </div>
                           </div>
 
-                          <div className="text-[11px] font-mono text-[#606060] dark:text-slate-400">
+                          <div className="text-[11px] font-mono text-[#606060] dark:text-[#AAAAAA]">
                             Clave:{' '}
                             {cp.apiKeyStatus.configured ? (
                               <span className="text-emerald-700 dark:text-emerald-400">
@@ -1335,7 +1335,7 @@ export function SettingsDashboardView({
                     })}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#606060] dark:text-slate-400 italic">
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA] italic">
                     Aún no has agregado proveedores personalizados. Haz clic en “Agregar proveedor” para configurar uno.
                   </p>
                 )}
@@ -1355,7 +1355,7 @@ export function SettingsDashboardView({
               className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
                 backupFeedback.type === 'ok'
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300'
-                  : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300'
+                  : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-[#FF8983]/30 dark:bg-[#2A1517] dark:text-[#FF8983]'
               }`}
             >
               {backupFeedback.type === 'ok' ? (
@@ -1368,21 +1368,21 @@ export function SettingsDashboardView({
           )}
 
           {/* Card 1: Exportar e importar respaldo */}
-          <section className="rounded-2xl border border-neutral-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
-            <div className="border-b border-neutral-200/80 dark:border-slate-800 px-6 py-4">
+          <section className="rounded-2xl border border-neutral-200/90 dark:border-white/10 bg-white dark:bg-[#181818] overflow-hidden shadow-2xs">
+            <div className="border-b border-neutral-200/80 dark:border-white/10 px-6 py-4">
               <h2 className="text-base font-bold text-[#0F0F0F] dark:text-white font-heading">
                 Exportar e importar respaldo
               </h2>
             </div>
 
             <div className="p-6 space-y-4">
-              <p className="text-xs sm:text-sm text-[#606060] dark:text-slate-400 leading-relaxed max-w-2xl">
+              <p className="text-xs sm:text-sm text-[#606060] dark:text-[#AAAAAA] leading-relaxed max-w-2xl">
                 Descarga una copia completa en JSON con todos tus videos, transcripciones, borradores IA, favoritos, listas de reproducción, prompts, estructuras de guiones y configuración guardados en Supabase.
               </p>
 
-              <p className="text-xs text-[#606060] dark:text-slate-400">
+              <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                 Último respaldo registrado:{' '}
-                <strong className="text-[#0F0F0F] dark:text-slate-200 font-semibold">
+                <strong className="text-[#0F0F0F] dark:text-[#F1F1F1] font-semibold">
                   {formatBackupTimestamp(lastBackupAt)}
                 </strong>
               </p>
@@ -1392,7 +1392,7 @@ export function SettingsDashboardView({
                   type="button"
                   onClick={handleExportBackup}
                   disabled={isExporting || isImporting}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {isExporting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1406,7 +1406,7 @@ export function SettingsDashboardView({
                   type="button"
                   onClick={() => importInputRef.current?.click()}
                   disabled={isExporting || isImporting}
-                  className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-50 dark:hover:bg-slate-800 px-4 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] px-4 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {isImporting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1428,16 +1428,16 @@ export function SettingsDashboardView({
           </section>
 
           {/* Card 2: Zona de limpieza */}
-          <section className="rounded-2xl border border-neutral-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
-            <div className="border-b border-neutral-200/80 dark:border-slate-800 px-6 py-4">
-              <h2 className="text-base font-bold text-[#C63B2F] dark:text-rose-400 font-heading">
+          <section className="rounded-2xl border border-neutral-200/90 dark:border-white/10 bg-white dark:bg-[#181818] overflow-hidden shadow-2xs">
+            <div className="border-b border-neutral-200/80 dark:border-white/10 px-6 py-4">
+              <h2 className="text-base font-bold text-[#C63B2F] dark:text-[#FF8983] font-heading">
                 Zona de limpieza
               </h2>
             </div>
 
             <div className="p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <p className="text-xs sm:text-sm text-[#606060] dark:text-slate-400 leading-relaxed max-w-xl">
+                <p className="text-xs sm:text-sm text-[#606060] dark:text-[#AAAAAA] leading-relaxed max-w-xl">
                   Elimina todos los componentes, videos, transcripciones, listas, prompts, estructuras, guiones y registros guardados en Supabase.
                 </p>
 
@@ -1454,10 +1454,10 @@ export function SettingsDashboardView({
               </div>
 
               {confirmClearOpen && (
-                <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-xl border border-rose-200 dark:border-[#FF8983]/30 bg-rose-50 dark:bg-[#2A1517] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="h-4 w-4 text-[#C63B2F] dark:text-rose-400 shrink-0 mt-0.5" />
-                    <div className="text-xs text-rose-900 dark:text-rose-200">
+                    <AlertTriangle className="h-4 w-4 text-[#C63B2F] dark:text-[#FF8983] shrink-0 mt-0.5" />
+                    <div className="text-xs text-rose-900 dark:text-[#FF8983]">
                       <p className="font-bold">¿Confirmas el borrado definitivo en Supabase?</p>
                       <p className="mt-0.5 opacity-90">
                         Esta acción eliminará toda la información almacenada en tus tablas de Supabase. Si deseas conservar una copia, exporta primero un respaldo JSON.
@@ -1469,7 +1469,7 @@ export function SettingsDashboardView({
                       type="button"
                       onClick={() => setConfirmClearOpen(false)}
                       disabled={isClearingDb}
-                      className="rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer"
+                      className="rounded-lg border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -1496,15 +1496,15 @@ export function SettingsDashboardView({
       {subTab === 'preferences' && (
         <div className="space-y-5 max-w-4xl">
           {/* Tema visual por dispositivo */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
+          <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-6 space-y-6">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Palette className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                <Palette className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                 <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                   Tema de la interfaz por dispositivo
                 </h2>
               </div>
-              <p className="text-xs text-[#606060] dark:text-slate-400">
+              <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
                 Configura de forma independiente el tema para teléfonos/PWA y para escritorio. Se guarda en Supabase y en este navegador para aplicarse antes de pintar la pantalla.
               </p>
             </div>
@@ -1513,12 +1513,12 @@ export function SettingsDashboardView({
             <div className="space-y-3 pt-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Smartphone className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                  <Smartphone className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                   <h3 className="text-xs font-bold text-[#0F0F0F] dark:text-white font-heading">
                     Tema en Móvil / PWA
                   </h3>
                 </div>
-                <span className="rounded-md bg-[#F2F2F2] dark:bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-[#606060] dark:text-slate-300 border border-black/[0.06] dark:border-slate-700">
+                <span className="rounded-md bg-[#F2F2F2] dark:bg-[#272727] px-2 py-0.5 text-[10px] font-medium text-[#606060] dark:text-[#AAAAAA] border border-black/[0.06] dark:border-white/10">
                   Por defecto: Claro (≤ 767px)
                 </span>
               </div>
@@ -1543,8 +1543,8 @@ export function SettingsDashboardView({
                       onClick={() => onChangeMobileTheme(option.id)}
                       className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
                         selected
-                          ? 'border-[#0F0F0F] bg-[#F2F2F2] ring-2 ring-black/10 dark:border-rose-500 dark:bg-rose-950/20 dark:ring-rose-500/20'
-                          : 'border-neutral-200 dark:border-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-800/50'
+                          ? 'border-[#0F0F0F] bg-[#F2F2F2] ring-2 ring-black/10 dark:border-white/30 dark:bg-[#272727] dark:ring-white/15'
+                          : 'border-neutral-200 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-[#272727]/60'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -1552,10 +1552,10 @@ export function SettingsDashboardView({
                           {option.title}
                         </span>
                         {selected && (
-                          <CheckCircle2 className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                          <CheckCircle2 className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                         )}
                       </div>
-                      <p className="text-[11px] text-[#606060] dark:text-slate-400 mt-1">
+                      <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-1">
                         {option.desc}
                       </p>
                     </button>
@@ -1564,18 +1564,18 @@ export function SettingsDashboardView({
               </div>
             </div>
 
-            <div className="border-t border-neutral-100 dark:border-slate-800" />
+            <div className="border-t border-neutral-100 dark:border-white/10" />
 
             {/* Selector 2: Tema en Escritorio (PC) */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Monitor className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                  <Monitor className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                   <h3 className="text-xs font-bold text-[#0F0F0F] dark:text-white font-heading">
                     Tema en Escritorio (PC)
                   </h3>
                 </div>
-                <span className="rounded-md bg-[#F2F2F2] dark:bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-[#606060] dark:text-slate-300 border border-black/[0.06] dark:border-slate-700">
+                <span className="rounded-md bg-[#F2F2F2] dark:bg-[#272727] px-2 py-0.5 text-[10px] font-medium text-[#606060] dark:text-[#AAAAAA] border border-black/[0.06] dark:border-white/10">
                   Por defecto: Claro (≥ 768px)
                 </span>
               </div>
@@ -1600,8 +1600,8 @@ export function SettingsDashboardView({
                       onClick={() => onChangeDesktopTheme(option.id)}
                       className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
                         selected
-                          ? 'border-[#0F0F0F] bg-[#F2F2F2] ring-2 ring-black/10 dark:border-rose-500 dark:bg-rose-950/20 dark:ring-rose-500/20'
-                          : 'border-neutral-200 dark:border-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-800/50'
+                          ? 'border-[#0F0F0F] bg-[#F2F2F2] ring-2 ring-black/10 dark:border-white/30 dark:bg-[#272727] dark:ring-white/15'
+                          : 'border-neutral-200 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-[#272727]/60'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -1609,10 +1609,10 @@ export function SettingsDashboardView({
                           {option.title}
                         </span>
                         {selected && (
-                          <CheckCircle2 className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                          <CheckCircle2 className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                         )}
                       </div>
-                      <p className="text-[11px] text-[#606060] dark:text-slate-400 mt-1">
+                      <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-1">
                         {option.desc}
                       </p>
                     </button>
@@ -1623,23 +1623,23 @@ export function SettingsDashboardView({
           </section>
 
           {/* Skin del reproductor en móvil */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+          <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Smartphone className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+                <Smartphone className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                 <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                   Skin del reproductor en móvil
                 </h2>
               </div>
               {isSavingMobileSkin && (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#606060] dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#606060] dark:text-[#AAAAAA]">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   <span>Guardando en Supabase...</span>
                 </span>
               )}
             </div>
 
-            <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
               Elige la máscara visual que se aplicará automáticamente al reproducir un video desde teléfonos móviles. En escritorio se mantiene siempre el diseño original.
             </p>
 
@@ -1651,7 +1651,7 @@ export function SettingsDashboardView({
             )}
 
             {isLoadingMobileSkins ? (
-              <div className="flex items-center gap-2 py-4 text-xs text-[#606060] dark:text-slate-400">
+              <div className="flex items-center gap-2 py-4 text-xs text-[#606060] dark:text-[#AAAAAA]">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <span>Cargando skins disponibles desde Supabase...</span>
               </div>
@@ -1665,8 +1665,8 @@ export function SettingsDashboardView({
                     onClick={() => handleSelectMobileSkin(skin.id)}
                     className={`rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 disabled:opacity-70 ${
                       skin.isActive
-                        ? 'border-[#0F0F0F] bg-[#F2F2F2] ring-2 ring-black/10 dark:border-rose-500 dark:bg-rose-950/20 dark:ring-rose-500/20'
-                        : 'border-neutral-200 dark:border-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-800/50'
+                        ? 'border-[#0F0F0F] bg-[#F2F2F2] ring-2 ring-black/10 dark:border-white/30 dark:bg-[#272727] dark:ring-white/15'
+                        : 'border-neutral-200 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-[#272727]/60'
                     }`}
                   >
                     <div className="space-y-1.5">
@@ -1675,15 +1675,15 @@ export function SettingsDashboardView({
                           <span className="text-xs font-bold text-[#0F0F0F] dark:text-white">
                             {skin.name}
                           </span>
-                          <span className="rounded-md bg-white dark:bg-slate-800 px-2 py-0.5 text-[10px] font-mono font-semibold text-[#606060] dark:text-slate-300 border border-neutral-200/70 dark:border-slate-700">
+                          <span className="rounded-md bg-white dark:bg-[#181818] px-2 py-0.5 text-[10px] font-mono font-semibold text-[#606060] dark:text-[#AAAAAA] border border-neutral-200/70 dark:border-white/10">
                             {skin.badgeLabel}
                           </span>
                         </div>
                         {skin.isActive && (
-                          <CheckCircle2 className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1] shrink-0" />
                         )}
                       </div>
-                      <p className="text-[11px] text-[#606060] dark:text-slate-400 leading-relaxed">
+                      <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                         {skin.description}
                       </p>
                     </div>
@@ -1692,8 +1692,8 @@ export function SettingsDashboardView({
                       <span
                         className={
                           skin.isActive
-                            ? 'text-[#0F0F0F] dark:text-rose-400'
-                            : 'text-[#606060] dark:text-slate-500'
+                            ? 'text-[#0F0F0F] dark:text-[#F1F1F1]'
+                            : 'text-[#606060] dark:text-[#717171]'
                         }
                       >
                         {skin.isActive ? 'Activa en móvil' : 'Activar esta skin'}
@@ -1706,7 +1706,7 @@ export function SettingsDashboardView({
           </section>
 
           {/* Aplicación Instalable (PWA) */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+          <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <img
@@ -1718,7 +1718,7 @@ export function SettingsDashboardView({
                   <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                     Aplicación Instalable (PWA) · YT Content
                   </h2>
-                  <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                     Lleva YT Content en la pantalla de inicio de tu celular o escritorio como aplicación independiente sin barra de navegador.
                   </p>
                 </div>
@@ -1731,22 +1731,22 @@ export function SettingsDashboardView({
           </section>
 
           {/* Barra lateral y comportamiento */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+          <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
+              <Sliders className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
               <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                 Navegación y flujo de trabajo
               </h2>
             </div>
 
-            <div className="divide-y divide-neutral-100 dark:divide-slate-800">
+            <div className="divide-y divide-neutral-100 dark:divide-white/10">
               <div className="py-3 flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5">
-                    <PanelLeftClose className="h-3.5 w-3.5 text-[#606060]" />
+                  <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5">
+                    <PanelLeftClose className="h-3.5 w-3.5 text-[#606060] dark:text-[#AAAAAA]" />
                     <span>Barra lateral izquierda retraída</span>
                   </p>
-                  <p className="text-[11px] text-[#606060] dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
                     Reduce la barra de navegación a solo iconos para ampliar el espacio central de lectura y edición.
                   </p>
                 </div>
@@ -1755,8 +1755,8 @@ export function SettingsDashboardView({
                   onClick={onToggleSidebarCollapse}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
                     isSidebarCollapsed
-                      ? 'bg-[#0F0F0F] text-white dark:bg-rose-600'
-                      : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-slate-700 dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-200'
+                      ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                      : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-white/10 dark:bg-[#272727] text-[#0F0F0F] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
                   }`}
                 >
                   {isSidebarCollapsed ? 'Retraída' : 'Expandida'}
@@ -1765,11 +1765,11 @@ export function SettingsDashboardView({
 
               <div className="py-3 flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-[#606060]" />
+                  <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-[#606060] dark:text-[#AAAAAA]" />
                     <span>Análisis automático al cargar video</span>
                   </p>
-                  <p className="text-[11px] text-[#606060] dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
                     Extrae metadatos, transcripción y prepara la ficha de descarga automáticamente al abrir un video.
                   </p>
                 </div>
@@ -1778,8 +1778,8 @@ export function SettingsDashboardView({
                   onClick={() => onToggleAutoAnalyze(!autoAnalyze)}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
                     autoAnalyze
-                      ? 'bg-[#0F0F0F] text-white dark:bg-rose-600'
-                      : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-slate-700 dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-200'
+                      ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                      : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-white/10 dark:bg-[#272727] text-[#0F0F0F] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
                   }`}
                 >
                   {autoAnalyze ? 'Activado' : 'Desactivado'}
@@ -1795,14 +1795,14 @@ export function SettingsDashboardView({
       {/* ===================================================================== */}
       {subTab === 'errors' && (
         <div className="space-y-4 max-w-5xl">
-          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+          <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   <span>Registro de errores del software</span>
                 </h2>
-                <p className="text-xs text-[#606060] dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[#606060] dark:text-[#AAAAAA] mt-0.5">
                   Cada fallo de API, análisis o ejecución JS se registra automáticamente en Supabase con su número secuencial, código y origen.
                 </p>
               </div>
@@ -1812,10 +1812,10 @@ export function SettingsDashboardView({
                   type="button"
                   onClick={handleCopyErrorReport}
                   disabled={errorLogs.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] disabled:opacity-40 cursor-pointer"
                 >
                   {copiedErrors ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
@@ -1826,7 +1826,7 @@ export function SettingsDashboardView({
                   type="button"
                   onClick={handleExportErrorLogs}
                   disabled={errorLogs.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] disabled:opacity-40 cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Exportar JSON</span>
@@ -1836,7 +1836,7 @@ export function SettingsDashboardView({
                   type="button"
                   onClick={handleClearErrorLogs}
                   disabled={errorLogs.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-[#FF8983]/30 bg-rose-50/70 dark:bg-[#2A1517] px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-[#FF8983] hover:bg-rose-100 dark:hover:bg-[#3A1B1E] disabled:opacity-40 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Limpiar registro</span>
@@ -1846,26 +1846,26 @@ export function SettingsDashboardView({
 
             {errorLogs.length > 0 && (
               <div className="relative">
-                <Search className="h-3.5 w-3.5 text-[#606060] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="h-3.5 w-3.5 text-[#606060] dark:text-[#AAAAAA] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={errorSearch}
                   onChange={(e) => setErrorSearch(e.target.value)}
                   placeholder="Buscar por # número, código (HTTP-500), módulo o mensaje..."
-                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 pl-9 pr-3.5 py-2 text-xs text-[#0F0F0F] dark:text-white focus:border-[#0F0F0F] dark:focus:border-rose-500 focus:outline-none"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] pl-9 pr-3.5 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#0F0F0F] dark:focus:border-[#1C62B9] focus:outline-none"
                 />
               </div>
             )}
 
             {filteredErrors.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-neutral-200 dark:border-slate-800 bg-neutral-50/50 dark:bg-slate-950/40 py-10 px-4 text-center space-y-2">
+              <div className="rounded-xl border border-dashed border-neutral-200 dark:border-white/10 bg-neutral-50/50 dark:bg-[#0F0F0F] py-10 px-4 text-center space-y-2">
                 <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-emerald-400 mx-auto" />
-                <p className="text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
+                <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                   {errorLogs.length === 0
                     ? 'No hay errores registrados hasta el momento.'
                     : 'Ningún error coincide con tu búsqueda.'}
                 </p>
-                <p className="text-[11px] text-[#606060] dark:text-slate-400">
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">
                   Cualquier error futuro en APIs o ejecución aparecerá aquí con su código y detalles técnicos.
                 </p>
               </div>
@@ -1877,23 +1877,23 @@ export function SettingsDashboardView({
                   return (
                     <div
                       key={keyId}
-                      className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50/40 dark:bg-slate-950/60 p-3.5 space-y-2"
+                      className="rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50/40 dark:bg-[#0F0F0F] p-3.5 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-md bg-neutral-900 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-mono font-bold text-white">
+                          <span className="rounded-md bg-neutral-900 dark:bg-[#272727] px-2 py-0.5 text-[11px] font-mono font-bold text-white">
                             #{String(item.errorNumber).padStart(3, '0')}
                           </span>
-                          <span className="rounded-md bg-rose-100 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/50 px-2 py-0.5 text-[11px] font-mono font-semibold text-rose-800 dark:text-rose-300">
+                          <span className="rounded-md bg-rose-100 dark:bg-[#2A1517] border border-rose-200 dark:border-[#FF8983]/30 px-2 py-0.5 text-[11px] font-mono font-semibold text-rose-800 dark:text-[#FF8983]">
                             {item.errorCode}
                           </span>
-                          <span className="text-xs font-semibold text-[#0F0F0F] dark:text-slate-200">
+                          <span className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                             {item.source}
                           </span>
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-mono text-[#606060] dark:text-slate-400">
+                          <span className="text-[11px] font-mono text-[#606060] dark:text-[#AAAAAA]">
                             {formatErrorDate(item.timestamp)}
                           </span>
                           {item.details && (
@@ -1905,7 +1905,7 @@ export function SettingsDashboardView({
                                   [keyId]: !prev[keyId],
                                 }))
                               }
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#065FD4] dark:text-blue-400 hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#065FD4] dark:text-[#3EA6FF] hover:underline cursor-pointer"
                             >
                               <span>{isExpanded ? 'Ocultar' : 'Detalles'}</span>
                               {isExpanded ? (
@@ -1918,12 +1918,12 @@ export function SettingsDashboardView({
                         </div>
                       </div>
 
-                      <p className="text-xs text-[#0F0F0F] dark:text-slate-200 leading-relaxed break-words">
+                      <p className="text-xs text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed break-words">
                         {item.message}
                       </p>
 
                       {isExpanded && item.details && (
-                        <pre className="rounded-lg border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-[11px] font-mono text-[#606060] dark:text-slate-300 overflow-x-auto whitespace-pre-wrap break-all">
+                        <pre className="rounded-lg border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-3 text-[11px] font-mono text-[#606060] dark:text-[#AAAAAA] overflow-x-auto whitespace-pre-wrap break-all">
                           {item.details}
                         </pre>
                       )}
@@ -1946,14 +1946,14 @@ export function SettingsDashboardView({
               <Shield className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>Esquema SQL completo de Supabase (16 tablas + Relaciones FK)</span>
             </div>
-            <p className="text-xs text-emerald-900/80 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs text-emerald-900/80 dark:text-[#F1F1F1] leading-relaxed">
               Incluye todas las tablas migradas desde IndexedDB y localStorage: <code className="font-mono font-semibold">videos</code>, <code className="font-mono font-semibold">watch_history</code>, <code className="font-mono font-semibold">transcripts</code>, <code className="font-mono font-semibold">comments</code>, <code className="font-mono font-semibold">generated_content</code>, <code className="font-mono font-semibold">operations</code>, <code className="font-mono font-semibold">favorite_channels</code>, <code className="font-mono font-semibold">playlists</code>, <code className="font-mono font-semibold">prompt_library</code>, <code className="font-mono font-semibold">prompt_outputs</code>, <code className="font-mono font-semibold">script_structures</code>, <code className="font-mono font-semibold">script_workspace_docs</code>, <code className="font-mono font-semibold">error_logs</code>, <code className="font-mono font-semibold">app_settings</code>, <code className="font-mono font-semibold">pau_video_states</code> y <code className="font-mono font-semibold">mobile_player_skins</code>.
             </p>
           </div>
 
-          <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+          <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#606060] dark:text-slate-400">
+              <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#606060] dark:text-[#AAAAAA]">
                 <Database className="h-4 w-4 text-[#0F0F0F] dark:text-emerald-400" />
                 <span>supabase_schema.sql</span>
               </div>
@@ -1966,10 +1966,10 @@ export function SettingsDashboardView({
                     setCopiedSql(true);
                     setTimeout(() => setCopiedSql(false), 2000);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#272727] px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] cursor-pointer"
                 >
                   {copiedSql ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
@@ -1991,7 +1991,7 @@ export function SettingsDashboardView({
                     document.body.removeChild(a);
                     URL.revokeObjectURL(url);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Descargar .sql</span>
@@ -1999,8 +1999,8 @@ export function SettingsDashboardView({
               </div>
             </div>
 
-            <div className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-[#FAFAFA] dark:bg-slate-950 p-4 max-h-[480px] overflow-y-auto">
-              <pre className="font-mono text-[11px] text-[#0F0F0F] dark:text-slate-300 leading-relaxed">
+            <div className="rounded-xl border border-neutral-200 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#0F0F0F] p-4 max-h-[480px] overflow-y-auto">
+              <pre className="font-mono text-[11px] text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed">
                 {SUPABASE_SCHEMA_SQL}
               </pre>
             </div>

@@ -79,10 +79,10 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
   return (
     <div className="space-y-8">
       {/* Encabezado de la pestaña */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200/80 dark:border-slate-800 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200/80 dark:border-white/10 pb-4">
         <div>
-          <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">Estudio de Miniaturas Oficiales</h2>
-          <p className="text-xs text-[#606060] dark:text-slate-400 mt-0.5">
+          <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">Estudio de Miniaturas Oficiales</h2>
+          <p className="text-xs text-[#606060] dark:text-[#AAAAAA] mt-0.5">
             Descarga las miniaturas originales generadas por YouTube en máxima fidelidad sin pérdida de compresión.
           </p>
           {downloadSuccess && (
@@ -92,7 +92,7 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
             </p>
           )}
           {downloadError && (
-            <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 mt-1.5">
+            <p className="text-xs font-semibold text-rose-600 dark:text-[#FF8983] mt-1.5">
               {downloadError}
             </p>
           )}
@@ -102,7 +102,7 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
         <button
           onClick={() => handleDownload('maxres')}
           disabled={downloadingQuality === 'maxres'}
-          className="flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-medium text-white shadow-xs hover:shadow-md transition-all whitespace-nowrap self-start sm:self-auto cursor-pointer"
+          className="flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-5 py-2.5 text-xs font-medium text-white shadow-xs hover:shadow-md transition-all whitespace-nowrap self-start sm:self-auto cursor-pointer"
         >
           <Download className="h-4 w-4" />
           <span>{downloadingQuality === 'maxres' ? 'Descargando...' : 'Descargar Máxima Resolución (1080p)'}</span>
@@ -114,7 +114,7 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
         {thumbnailList.map((thumb) => (
           <div
             key={thumb.quality}
-            className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200/90 bg-white shadow-xs transition-all hover:shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700"
+            className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200/90 bg-white shadow-xs transition-all hover:shadow-sm dark:border-white/10 dark:bg-[#181818] dark:hover:border-white/20"
           >
             {/* Imagen miniatura */}
             <div className="relative aspect-video w-full overflow-hidden bg-neutral-900">
@@ -135,14 +135,14 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
             {/* Acciones de la miniatura */}
             <div className="p-4 flex items-center justify-between gap-3">
               <div>
-                <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">{thumb.label}</h4>
-                <span className="text-[11px] font-mono text-[#606060] dark:text-slate-500 uppercase">{thumb.quality}</span>
+                <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">{thumb.label}</h4>
+                <span className="text-[11px] font-mono text-[#606060] dark:text-[#AAAAAA] uppercase">{thumb.quality}</span>
               </div>
 
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleCopyUrl(thumb.url)}
-                  className="flex items-center gap-1 rounded-full bg-[#F2F2F2] px-3 py-1.5 text-xs font-medium text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                  className="flex items-center gap-1 rounded-full bg-[#F2F2F2] px-3 py-1.5 text-xs font-medium text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors"
                   title="Copiar URL directa de la imagen"
                 >
                   {copiedUrl === thumb.url ? (
@@ -156,7 +156,7 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
                 <button
                   onClick={() => handleDownload(thumb.quality)}
                   disabled={downloadingQuality === thumb.quality}
-                  className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-3.5 py-1.5 text-xs font-medium transition-colors shadow-2xs"
+                  className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:hover:bg-[#D9D9D9] text-white dark:text-[#0F0F0F] px-3.5 py-1.5 text-xs font-medium transition-colors shadow-2xs"
                   title="Descargar archivo JPG"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -169,27 +169,27 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
       </div>
 
       {/* Simulador de CTR / Feed Preview */}
-      <div className="rounded-2xl border border-neutral-200/90 bg-[#FAFAFA] p-6 space-y-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/40">
+      <div className="rounded-2xl border border-neutral-200/90 bg-[#FAFAFA] p-6 space-y-4 shadow-xs dark:border-white/10 dark:bg-[#181818]">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Eye className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
-              <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+              <Eye className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
+              <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                 Simulador de CTR y Feed de YouTube
               </h3>
             </div>
-            <p className="text-xs text-[#606060] dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] mt-0.5">
               Evalúa la legibilidad y el impacto visual de la miniatura tal como la ven los usuarios al hacer scroll.
             </p>
           </div>
 
-          <div className="flex items-center gap-1 bg-white dark:bg-slate-950 p-1 rounded-xl border border-neutral-200 dark:border-slate-800 self-start sm:self-auto shadow-2xs">
+          <div className="flex items-center gap-1 bg-white dark:bg-[#272727] p-1 rounded-xl border border-neutral-200 dark:border-white/10 self-start sm:self-auto shadow-2xs">
             <button
               onClick={() => setPreviewMode('desktop')}
               className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-lg transition-colors ${
                 previewMode === 'desktop'
-                  ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-800'
-                  : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                  : 'text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1]'
               }`}
             >
               <Monitor className="h-3.5 w-3.5" />
@@ -199,8 +199,8 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
               onClick={() => setPreviewMode('mobile')}
               className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-lg transition-colors ${
                 previewMode === 'mobile'
-                  ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-800'
-                  : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                  : 'text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1]'
               }`}
             >
               <Smartphone className="h-3.5 w-3.5" />
@@ -212,7 +212,7 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
         {/* Tarjeta simulada de YouTube */}
         <div className="flex justify-center pt-2">
           {previewMode === 'desktop' ? (
-            <div className="w-full max-w-sm rounded-2xl overflow-hidden bg-white dark:bg-slate-950 border border-neutral-200 dark:border-slate-800 shadow-md">
+            <div className="w-full max-w-sm rounded-2xl overflow-hidden bg-white dark:bg-[#0F0F0F] border border-neutral-200 dark:border-white/10 shadow-md">
               <div className="relative aspect-video w-full bg-neutral-900">
                 <img
                   src={`https://img.youtube.com/vi/${metadata.videoId}/hqdefault.jpg`}
@@ -225,17 +225,17 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
                 </span>
               </div>
               <div className="p-3.5 flex gap-3">
-                <div className="h-9 w-9 shrink-0 rounded-full bg-neutral-100 dark:bg-slate-800 flex items-center justify-center text-xs font-bold text-[#0F0F0F] dark:text-slate-300">
+                <div className="h-9 w-9 shrink-0 rounded-full bg-neutral-100 dark:bg-[#272727] flex items-center justify-center text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
                   {metadata.channelTitle.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100 line-clamp-2 leading-snug font-heading">
+                  <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] line-clamp-2 leading-snug font-heading">
                     {metadata.title}
                   </h4>
-                  <div className="text-[11px] text-[#606060] dark:text-slate-400 flex items-center gap-1">
+                  <div className="text-[11px] text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1">
                     <span>{metadata.channelTitle}</span>
                   </div>
-                  <div className="text-[10px] text-[#606060] dark:text-slate-500 font-mono tabular-nums flex items-center gap-1">
+                  <div className="text-[10px] text-[#606060] dark:text-[#AAAAAA] font-mono tabular-nums flex items-center gap-1">
                     <span>{formatCompactNumber(metadata.viewCount)} vistas</span>
                     <span aria-hidden="true">·</span>
                     <span>hace 2 semanas</span>
@@ -244,7 +244,7 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
               </div>
             </div>
           ) : (
-            <div className="w-full max-w-xs rounded-2xl overflow-hidden bg-white dark:bg-slate-950 border border-neutral-200 dark:border-slate-800 p-2 shadow-lg">
+            <div className="w-full max-w-xs rounded-2xl overflow-hidden bg-white dark:bg-[#0F0F0F] border border-neutral-200 dark:border-white/10 p-2 shadow-lg">
               <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-neutral-900">
                 <img
                   src={`https://img.youtube.com/vi/${metadata.videoId}/hqdefault.jpg`}
@@ -257,14 +257,14 @@ export function ThumbnailStudioTab({ metadata }: ThumbnailStudioTabProps) {
                 </span>
               </div>
               <div className="p-2.5 flex gap-2.5">
-                <div className="h-8 w-8 shrink-0 rounded-full bg-neutral-100 dark:bg-slate-800 flex items-center justify-center text-[10px] font-bold text-[#0F0F0F] dark:text-slate-300">
+                <div className="h-8 w-8 shrink-0 rounded-full bg-neutral-100 dark:bg-[#272727] flex items-center justify-center text-[10px] font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
                   {metadata.channelTitle.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="space-y-0.5">
-                  <h4 className="text-[11px] font-bold text-[#0F0F0F] dark:text-slate-100 line-clamp-2 leading-tight font-heading">
+                  <h4 className="text-[11px] font-bold text-[#0F0F0F] dark:text-[#F1F1F1] line-clamp-2 leading-tight font-heading">
                     {metadata.title}
                   </h4>
-                  <p className="text-[10px] text-[#606060] dark:text-slate-400 truncate">
+                  <p className="text-[10px] text-[#606060] dark:text-[#AAAAAA] truncate">
                     {metadata.channelTitle} · {formatCompactNumber(metadata.viewCount)} vistas
                   </p>
                 </div>

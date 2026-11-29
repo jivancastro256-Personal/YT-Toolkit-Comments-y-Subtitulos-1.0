@@ -574,12 +574,12 @@ export function TranscriptTab({
   // =========================================================================
   if (uiState === 'consulting_languages') {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-center space-y-3 rounded-2xl border border-neutral-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/40">
-        <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-rose-500" />
-        <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+      <div className="flex flex-col items-center justify-center py-16 text-center space-y-3 rounded-2xl border border-neutral-200/80 bg-white dark:border-white/10 dark:bg-[#181818]">
+        <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-[#F1F1F1]" />
+        <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
           Detectando pistas de subtítulos y transcripción...
         </h3>
-        <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md">
+        <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-md">
           Consultando subtítulos oficiales del creador, generados automáticamente (ASR) e idiomas disponibles.
         </p>
       </div>
@@ -588,12 +588,12 @@ export function TranscriptTab({
 
   if (uiState === 'extracting') {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-center space-y-3 rounded-2xl border border-neutral-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/40">
-        <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-rose-500" />
-        <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+      <div className="flex flex-col items-center justify-center py-16 text-center space-y-3 rounded-2xl border border-neutral-200/80 bg-white dark:border-white/10 dark:bg-[#181818]">
+        <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-[#F1F1F1]" />
+        <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
           Extrayendo subtítulos y marcas de tiempo...
         </h3>
-        <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md">
+        <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-md">
           Descargando y limpiando segmentos sincronizados para su lectura y exportación.
         </p>
       </div>
@@ -603,7 +603,7 @@ export function TranscriptTab({
   if (uiState === 'no_captions') {
     return (
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 dark:border-amber-900/40 dark:bg-amber-950/20 p-8 text-center space-y-4">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-amber-600 dark:text-amber-400 shadow-2xs border border-amber-200 dark:border-amber-900/50">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-[#272727] text-amber-600 dark:text-amber-400 shadow-2xs border border-amber-200 dark:border-amber-900/50">
           <Ban className="h-6 w-6" />
         </div>
         <div className="space-y-1">
@@ -619,7 +619,7 @@ export function TranscriptTab({
           <button
             type="button"
             onClick={() => loadLanguagesAndTranscript(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-50 dark:border-amber-800 dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-50 dark:border-amber-800 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-4 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200 transition-colors cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Volver a verificar</span>
@@ -627,7 +627,7 @@ export function TranscriptTab({
           <button
             type="button"
             onClick={onNavigateToRepurpose}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2 text-xs font-medium text-white shadow-2xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-4 py-2 text-xs font-medium text-white shadow-2xs transition-colors cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>Generar contenido con metadatos</span>
@@ -639,15 +639,15 @@ export function TranscriptTab({
 
   if (uiState === 'unavailable') {
     return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50/70 dark:border-rose-900/40 dark:bg-rose-950/20 p-8 text-center space-y-4">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-2xs border border-rose-200 dark:border-rose-900/50">
+      <div className="rounded-2xl border border-rose-200 bg-rose-50/70 dark:border-[#FF8983]/30 dark:bg-[#2A1517] p-8 text-center space-y-4">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-[#272727] text-rose-600 dark:text-[#FF8983] shadow-2xs border border-rose-200 dark:border-[#FF8983]/30">
           <AlertTriangle className="h-6 w-6" />
         </div>
         <div className="space-y-1">
-          <h3 className="text-sm font-bold text-rose-900 dark:text-rose-300 font-heading">
+          <h3 className="text-sm font-bold text-rose-900 dark:text-[#FF8983] font-heading">
             Video restringido o no disponible
           </h3>
-          <p className="text-xs text-rose-800/80 dark:text-rose-400/80 max-w-lg mx-auto leading-relaxed">
+          <p className="text-xs text-rose-800/80 dark:text-[#F1F1F1] max-w-lg mx-auto leading-relaxed">
             {errorMessage ||
               'El video puede ser privado, no listado, bloqueado por región o protegido por derechos de autor.'}
           </p>
@@ -655,7 +655,7 @@ export function TranscriptTab({
         <button
           type="button"
           onClick={() => loadLanguagesAndTranscript(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors cursor-pointer"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           <span>Reintentar comprobación</span>
@@ -666,15 +666,15 @@ export function TranscriptTab({
 
   if (uiState === 'error') {
     return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50/70 dark:border-rose-900/40 dark:bg-rose-950/20 p-8 text-center space-y-4">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-2xs border border-rose-200 dark:border-rose-900/50">
+      <div className="rounded-2xl border border-rose-200 bg-rose-50/70 dark:border-[#FF8983]/30 dark:bg-[#2A1517] p-8 text-center space-y-4">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-[#272727] text-rose-600 dark:text-[#FF8983] shadow-2xs border border-rose-200 dark:border-[#FF8983]/30">
           <AlertCircle className="h-6 w-6" />
         </div>
         <div className="space-y-1">
-          <h3 className="text-sm font-bold text-rose-900 dark:text-rose-300 font-heading">
+          <h3 className="text-sm font-bold text-rose-900 dark:text-[#FF8983] font-heading">
             No se pudo extraer la transcripción
           </h3>
-          <p className="text-xs text-rose-800/80 dark:text-rose-400/80 max-w-lg mx-auto leading-relaxed">
+          <p className="text-xs text-rose-800/80 dark:text-[#F1F1F1] max-w-lg mx-auto leading-relaxed">
             {errorMessage || 'Ocurrió un problema temporal al consultar YouTube.'}
           </p>
         </div>
@@ -682,7 +682,7 @@ export function TranscriptTab({
           <button
             type="button"
             onClick={() => loadLanguagesAndTranscript(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2 text-xs font-medium text-white shadow-2xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-4 py-2 text-xs font-medium text-white shadow-2xs transition-colors cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Reintentar extracción</span>
@@ -694,22 +694,22 @@ export function TranscriptTab({
 
   if (uiState === 'idle' || !currentTranscript) {
     return (
-      <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-10 text-center space-y-4">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-rose-500 shadow-2xs border border-black/[0.08] dark:border-slate-800">
+      <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8F8F8] dark:border-white/10 dark:bg-[#181818] p-10 text-center space-y-4">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-[#272727] text-[#0F0F0F] dark:text-[#F1F1F1] shadow-2xs border border-black/[0.08] dark:border-white/10">
           <Volume2 className="h-6 w-6" />
         </div>
         <div className="space-y-1">
-          <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+          <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
             Extractor oficial de transcripciones y subtítulos
           </h3>
-          <p className="text-xs text-[#606060] dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-xs text-[#606060] dark:text-[#AAAAAA] max-w-md mx-auto">
             Consulta los idiomas disponibles para &quot;{metadata.title}&quot; y extrae los subtítulos sincronizados.
           </p>
         </div>
         <button
           type="button"
           onClick={() => loadLanguagesAndTranscript(true)}
-          className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-medium text-white shadow-xs hover:shadow-md transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-5 py-2.5 text-xs font-medium text-white shadow-xs hover:shadow-md transition-all cursor-pointer"
         >
           <Languages className="h-4 w-4" />
           <span>Cargar subtítulos e idiomas</span>
@@ -724,20 +724,20 @@ export function TranscriptTab({
   return (
     <div className="space-y-5">
       {/* 1. Panel superior: Pistas disponibles en YouTube + Idiomas de traducción */}
-      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-5 shadow-xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-neutral-100 dark:border-slate-800 pb-4">
+      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-5 shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-neutral-100 dark:border-white/10 pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
+              <h2 className="text-lg font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                 Subtítulos y Transcripción
               </h2>
-              <span className="text-xs font-mono text-[#606060] dark:text-slate-400">
+              <span className="text-xs font-mono text-[#606060] dark:text-[#AAAAAA]">
                 {currentTranscript.segments.length.toLocaleString()} segmentos
               </span>
               <span
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                   currentTranscript.languageName?.includes('Gemini')
-                    ? 'bg-sky-50 text-sky-800 dark:bg-indigo-950/40 dark:text-indigo-300 border border-sky-200 dark:border-indigo-800/40'
+                    ? 'bg-sky-50 text-sky-800 dark:bg-[#272727] dark:text-[#3EA6FF] border border-sky-200 dark:border-white/15'
                     : currentTranscript.isAutoGenerated
                     ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40'
                     : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40'
@@ -750,7 +750,7 @@ export function TranscriptTab({
                   : 'Subtítulo oficial / subido'}
               </span>
             </div>
-            <p className="text-xs text-[#606060] dark:text-slate-400 truncate max-w-2xl">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] truncate max-w-2xl">
               {metadata.title}
             </p>
           </div>
@@ -759,7 +759,7 @@ export function TranscriptTab({
             <button
               type="button"
               onClick={() => loadLanguagesAndTranscript(true)}
-              className="flex items-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-slate-800 dark:bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-[#0F0F0F] dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-white/10 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-3.5 py-1.5 text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
               title="Volver a consultar pistas de subtítulos en YouTube"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -769,7 +769,7 @@ export function TranscriptTab({
             <button
               type="button"
               onClick={onNavigateToRepurpose}
-              className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-1.5 text-xs font-medium text-white shadow-xs transition-all cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] px-4 py-1.5 text-xs font-medium text-white shadow-xs transition-all cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>Crear Contenido con IA</span>
@@ -780,8 +780,8 @@ export function TranscriptTab({
         {/* Selector de pista base (todas las pistas disponibles en el video de YouTube) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F0F0F] dark:text-slate-200">
-              <Languages className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
+            <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
+              <Languages className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#F1F1F1]" />
               <span>
                 Pista Original del Video ({availableLanguages.length > 0 ? availableLanguages.length : 1}{' '}
                 disponible{availableLanguages.length === 1 ? '' : 's'}):
@@ -793,7 +793,7 @@ export function TranscriptTab({
                 <select
                   value={selectedTrackKey}
                   onChange={(e) => handleSelectSourceTrack(e.target.value)}
-                  className="w-full rounded-xl border border-neutral-200 bg-[#F8F8F8] dark:border-slate-700 dark:bg-slate-900 py-2 px-3 text-xs font-medium text-[#0F0F0F] dark:text-slate-100 focus:border-[#1C62B9] dark:focus:border-rose-500 focus:outline-none cursor-pointer"
+                  className="w-full rounded-xl border border-neutral-200 bg-[#F8F8F8] dark:border-[#303030] dark:bg-[#121212] py-2 px-3 text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-[#1C62B9] dark:focus:border-[#1C62B9] focus:outline-none cursor-pointer"
                 >
                   {availableLanguages.map((track) => {
                     const key = getTrackKey(track);
@@ -818,8 +818,8 @@ export function TranscriptTab({
                           onClick={() => handleSelectSourceTrack(key)}
                           className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
                             isActive
-                              ? 'bg-[#0F0F0F] text-white dark:bg-rose-600 dark:border-rose-600'
-                              : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800/70 dark:text-slate-300 dark:border dark:border-slate-700'
+                              ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                              : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:border dark:border-white/10 dark:hover:bg-[#3F3F3F]'
                           }`}
                         >
                           {track.languageName}
@@ -831,7 +831,7 @@ export function TranscriptTab({
                 )}
               </div>
             ) : (
-              <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/60 px-3 py-2 text-xs text-[#0F0F0F] dark:text-slate-200 font-medium">
+              <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-white/10 dark:bg-[#212121] px-3 py-2 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] font-medium">
                 {currentTranscript.languageName || currentTranscript.language.toUpperCase()} [
                 {currentTranscript.language.toUpperCase()}]
               </div>
@@ -840,13 +840,13 @@ export function TranscriptTab({
 
           {/* Selector rápido de traducción paralela (los idiomas principales + adicionales) */}
           <div className="space-y-2">
-            <label className="flex items-center justify-between text-xs font-bold text-[#0F0F0F] dark:text-slate-200">
+            <label className="flex items-center justify-between text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
               <span className="flex items-center gap-1.5">
                 <Columns2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>Traducir Lado a Lado (Estudio / Análisis):</span>
               </span>
               {isTranslating && translationProgress && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#0F0F0F] dark:text-rose-400">
+                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#0F0F0F] dark:text-[#3EA6FF]">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   <span>
                     {translationProgress.done}/{translationProgress.total}
@@ -861,8 +861,8 @@ export function TranscriptTab({
                 onClick={() => handleSelectTranslationLang('none')}
                 className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                   targetTranslationLang === 'none'
-                    ? 'bg-[#1C1C1C] text-white border-[#1C1C1C] dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
-                    : 'bg-neutral-50 text-[#606060] border-neutral-200 hover:bg-neutral-100 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700'
+                    ? 'bg-[#1C1C1C] text-white border-[#1C1C1C] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:border-[#F1F1F1]'
+                    : 'bg-neutral-50 text-[#606060] border-neutral-200 hover:bg-neutral-100 dark:bg-[#272727] dark:text-[#F1F1F1] dark:border-white/10 dark:hover:bg-[#3F3F3F]'
                 }`}
               >
                 Solo Original
@@ -878,7 +878,7 @@ export function TranscriptTab({
                     className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                       isActive
                         ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                        : 'bg-neutral-50 text-[#606060] border-neutral-200 hover:bg-neutral-100 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700'
+                        : 'bg-neutral-50 text-[#606060] border-neutral-200 hover:bg-neutral-100 dark:bg-[#272727] dark:text-[#F1F1F1] dark:border-white/10 dark:hover:bg-[#3F3F3F]'
                     }`}
                   >
                     {langItem.label}
@@ -896,7 +896,7 @@ export function TranscriptTab({
                   if (e.target.value) handleSelectTranslationLang(e.target.value);
                 }}
                 aria-label="Más idiomas para traducir"
-                className="rounded-lg border border-neutral-200 bg-neutral-50 dark:border-slate-700 dark:bg-slate-800/70 py-1.5 px-2 text-[11px] font-medium text-[#606060] dark:text-slate-300 focus:outline-none cursor-pointer"
+                className="rounded-lg border border-neutral-200 bg-neutral-50 dark:border-[#303030] dark:bg-[#121212] py-1.5 px-2 text-[11px] font-medium text-[#606060] dark:text-[#F1F1F1] focus:outline-none cursor-pointer"
               >
                 <option value="">+ Más idiomas</option>
                 {EXTRA_TRANSLATION_LANGS.map((l) => (
@@ -918,11 +918,11 @@ export function TranscriptTab({
       </div>
 
       {/* 2. Barra de Descargas, Buscador y Controles de Tiempo */}
-      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-4 shadow-xs space-y-3">
+      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-4 shadow-xs space-y-3">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           {/* Buscador dentro de los subtítulos */}
           <div className="relative flex-1 max-w-md">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#606060] dark:text-slate-500">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#606060] dark:text-[#AAAAAA]">
               <Search className="h-4 w-4" />
             </div>
             <input
@@ -930,10 +930,10 @@ export function TranscriptTab({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar palabras o frases en el texto..."
-              className="w-full rounded-full border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900 py-2 pl-9 pr-24 text-xs text-[#0F0F0F] dark:text-slate-200 placeholder-[#606060]/70 focus:border-[#1C62B9] dark:focus:border-rose-500 focus:outline-none"
+              className="w-full rounded-full border border-[#CCCCCC] bg-white dark:border-[#303030] dark:bg-[#121212] py-2 pl-9 pr-24 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] placeholder-[#606060]/70 dark:placeholder-[#AAAAAA] focus:border-[#1C62B9] dark:focus:border-[#1C62B9] focus:outline-none"
             />
             {searchQuery && (
-              <div className="absolute right-3 top-2 text-[11px] font-mono text-[#606060] dark:text-slate-400 tabular-nums">
+              <div className="absolute right-3 top-2 text-[11px] font-mono text-[#606060] dark:text-[#AAAAAA] tabular-nums">
                 {filteredRows.length} coincidencias
               </div>
             )}
@@ -946,8 +946,8 @@ export function TranscriptTab({
               onClick={() => setShowTimestamps((v) => !v)}
               className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 showTimestamps
-                  ? 'bg-[#0F0F0F] text-white dark:border dark:border-rose-500/40 dark:bg-rose-950/30 dark:text-rose-300'
-                  : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400'
+                  ? 'bg-[#0F0F0F] text-white dark:border dark:border-[#F1F1F1] dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                  : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border dark:border-white/10 dark:bg-[#272727] dark:text-[#AAAAAA]'
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
@@ -955,7 +955,7 @@ export function TranscriptTab({
             </button>
 
             {isSideBySideActive && activeTranslatedLines.length > 0 && (
-              <div className="flex items-center rounded-full border border-neutral-200 dark:border-slate-800 bg-[#F8F8F8] dark:bg-slate-900 p-0.5">
+              <div className="flex items-center rounded-full border border-neutral-200 dark:border-white/10 bg-[#F8F8F8] dark:bg-[#272727] p-0.5">
                 {(
                   [
                     { id: 'original', label: 'Original' },
@@ -969,8 +969,8 @@ export function TranscriptTab({
                     onClick={() => setExportScope(sc.id)}
                     className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
                       exportScope === sc.id
-                        ? 'bg-[#0F0F0F] text-white dark:bg-rose-600'
-                        : 'text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white'
+                        ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                        : 'text-[#606060] dark:text-[#AAAAAA] hover:text-[#0F0F0F] dark:hover:text-[#F1F1F1]'
                     }`}
                   >
                     {sc.label}
@@ -982,35 +982,35 @@ export function TranscriptTab({
         </div>
 
         {/* Botones de Descarga (.TXT limpio, .TXT con tiempos, .SRT, .VTT, Copiar) */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100 dark:border-slate-800">
-          <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-400 mr-1">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100 dark:border-white/10">
+          <span className="text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] mr-1">
             Descargar para estudio ({isSideBySideActive && activeTranslatedLines.length > 0 ? exportScope.toUpperCase() : 'ORIGINAL'}):
           </span>
 
           <button
             type="button"
             onClick={handleDownloadTxtTimestamped}
-            className="flex items-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-white/10 dark:bg-[#272727] px-3 py-1.5 text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
             title="Descargar texto legible con marcas de tiempo [MM:SS] (.txt)"
           >
-            <Clock className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
+            <Clock className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#3EA6FF]" />
             <span>.TXT (Con tiempos)</span>
           </button>
 
           <button
             type="button"
             onClick={handleDownloadTxtClean}
-            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-white/10 dark:bg-[#272727] px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-white dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
             title="Descargar solo el texto limpio sin marcas de tiempo (.txt)"
           >
-            <FileText className="h-3.5 w-3.5 text-sky-600" />
+            <FileText className="h-3.5 w-3.5 text-sky-600 dark:text-[#3EA6FF]" />
             <span>.TXT (Solo texto)</span>
           </button>
 
           <button
             type="button"
             onClick={handleDownloadSrt}
-            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-white/10 dark:bg-[#272727] px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-white dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
             title="Descargar subtítulos estándar numerados (.srt)"
           >
             <FileDown className="h-3.5 w-3.5 text-emerald-500" />
@@ -1020,7 +1020,7 @@ export function TranscriptTab({
           <button
             type="button"
             onClick={handleDownloadVtt}
-            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-white/10 dark:bg-[#272727] px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-white dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
             title="Descargar subtítulos WebVTT (.vtt)"
           >
             <FileDown className="h-3.5 w-3.5 text-purple-500" />
@@ -1030,7 +1030,7 @@ export function TranscriptTab({
           <button
             type="button"
             onClick={handleCopyAll}
-            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors ml-auto cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-white/10 dark:bg-[#272727] px-3 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-white dark:hover:bg-[#3F3F3F] transition-colors ml-auto cursor-pointer"
           >
             {copiedAll ? (
               <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -1043,15 +1043,15 @@ export function TranscriptTab({
       </div>
 
       {/* 3. Visor de Transcripción (Lado a Lado cuando hay traducción activa, o columna única Original) */}
-      <div className="rounded-2xl border border-neutral-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900/40 overflow-hidden">
+      <div className="rounded-2xl border border-neutral-200/90 bg-white shadow-xs dark:border-white/10 dark:bg-[#181818] overflow-hidden">
         {/* Encabezados de columnas */}
         <div
           className={`grid ${
             isSideBySideActive ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-          } border-b border-neutral-200/80 dark:border-slate-800 bg-neutral-50/80 dark:bg-slate-900/80 text-xs font-bold text-[#0F0F0F] dark:text-slate-200`}
+          } border-b border-neutral-200/80 dark:border-white/10 bg-neutral-50/80 dark:bg-[#212121] text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]`}
         >
           <div className="px-4 py-2.5 flex items-center gap-2">
-            <Globe className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
+            <Globe className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#F1F1F1]" />
             <span>
               {currentTranscript.languageName?.includes('Gemini') ? 'Transcripción' : 'Original'}:{' '}
               {currentTranscript.languageName || currentTranscript.language.toUpperCase()}
@@ -1059,13 +1059,13 @@ export function TranscriptTab({
           </div>
 
           {isSideBySideActive && (
-            <div className="px-4 py-2.5 flex items-center justify-between border-t md:border-t-0 md:border-l border-neutral-200/80 dark:border-slate-800">
+            <div className="px-4 py-2.5 flex items-center justify-between border-t md:border-t-0 md:border-l border-neutral-200/80 dark:border-white/10">
               <div className="flex items-center gap-2">
                 <Languages className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>Traducción: {getLangDisplayName(targetTranslationLang)}</span>
               </div>
               {isTranslating && (
-                <span className="text-[11px] font-normal text-[#606060] dark:text-slate-400 flex items-center gap-1">
+                <span className="text-[11px] font-normal text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   Traduciendo...
                 </span>
@@ -1075,14 +1075,14 @@ export function TranscriptTab({
         </div>
 
         {/* Lista sincronizada de segmentos */}
-        <div className="max-h-[580px] overflow-y-auto divide-y divide-neutral-100 dark:divide-slate-800/60">
+        <div className="max-h-[580px] overflow-y-auto divide-y divide-neutral-100 dark:divide-white/10">
           {filteredRows.length > 0 ? (
             filteredRows.map(({ idx, seg, translatedText }) => (
               <div
                 key={idx}
                 className={`group grid ${
                   isSideBySideActive ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-                } hover:bg-[#FAFAFA] dark:hover:bg-slate-800/40 transition-colors`}
+                } hover:bg-[#FAFAFA] dark:hover:bg-[#212121] transition-colors`}
               >
                 {/* Columna Izquierda: Original */}
                 <div className="flex items-start gap-3 px-4 py-2.5">
@@ -1090,7 +1090,7 @@ export function TranscriptTab({
                     <button
                       type="button"
                       onClick={() => onSeekPlayer && onSeekPlayer(seg.start)}
-                      className="shrink-0 flex items-center gap-1 font-mono text-[11px] font-bold text-[#065FD4] hover:underline dark:text-rose-400 dark:hover:text-rose-300 tabular-nums mt-0.5 cursor-pointer"
+                      className="shrink-0 flex items-center gap-1 font-mono text-[11px] font-bold text-[#065FD4] hover:underline dark:text-[#3EA6FF] dark:hover:text-[#65B8FF] tabular-nums mt-0.5 cursor-pointer"
                       title="Marca de tiempo"
                     >
                       <Clock className="h-3 w-3" />
@@ -1098,7 +1098,7 @@ export function TranscriptTab({
                     </button>
                   )}
 
-                  <div className="flex-1 text-xs text-[#0F0F0F] dark:text-slate-200 leading-relaxed select-text">
+                  <div className="flex-1 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed select-text">
                     {seg.text}
                   </div>
 
@@ -1106,7 +1106,7 @@ export function TranscriptTab({
                     <button
                       type="button"
                       onClick={() => handleCopySegment(seg.text, idx)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200 rounded cursor-pointer"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1] rounded cursor-pointer"
                       title="Copiar frase"
                     >
                       {copiedIndex === idx ? (
@@ -1120,22 +1120,22 @@ export function TranscriptTab({
 
                 {/* Columna Derecha: Traducción paralela */}
                 {isSideBySideActive && (
-                  <div className="flex items-start gap-3 px-4 py-2.5 border-t md:border-t-0 md:border-l border-neutral-100 dark:border-slate-800/60 bg-emerald-50/15 dark:bg-emerald-950/10">
+                  <div className="flex items-start gap-3 px-4 py-2.5 border-t md:border-t-0 md:border-l border-neutral-100 dark:border-white/10 bg-emerald-50/15 dark:bg-[#1F1F1F]">
                     {showTimestamps && (
                       <span className="shrink-0 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
                         {formatDuration(seg.start)}
                       </span>
                     )}
 
-                    <div className="flex-1 text-xs text-[#0F0F0F] dark:text-slate-100 leading-relaxed select-text">
+                    <div className="flex-1 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed select-text">
                       {translatedText ? (
                         translatedText
                       ) : isTranslating ? (
-                        <span className="text-[#606060] dark:text-slate-500 italic">
+                        <span className="text-[#606060] dark:text-[#AAAAAA] italic">
                           Traduciendo bloque...
                         </span>
                       ) : (
-                        <span className="text-[#606060] dark:text-slate-500">{seg.text}</span>
+                        <span className="text-[#606060] dark:text-[#AAAAAA]">{seg.text}</span>
                       )}
                     </div>
 
@@ -1147,7 +1147,7 @@ export function TranscriptTab({
                           idx
                         )
                       }
-                      className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200 rounded cursor-pointer"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1] rounded cursor-pointer"
                       title="Copiar original y traducción"
                     >
                       {copiedIndex === idx ? (
@@ -1161,7 +1161,7 @@ export function TranscriptTab({
               </div>
             ))
           ) : (
-            <div className="py-8 text-center text-xs text-[#606060] dark:text-slate-500">
+            <div className="py-8 text-center text-xs text-[#606060] dark:text-[#AAAAAA]">
               No se encontraron fragmentos que coincidan con &quot;{searchQuery}&quot;.
             </div>
           )}

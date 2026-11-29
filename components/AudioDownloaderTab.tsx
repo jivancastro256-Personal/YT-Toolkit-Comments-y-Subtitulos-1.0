@@ -191,14 +191,14 @@ export function AudioDownloaderTab({
   return (
     <div className="space-y-6">
       {/* Encabezado del estudio de descarga de audio */}
-      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-6 shadow-xs">
+      <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
                 <Music2 className="h-4 w-4" />
               </div>
-              <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
+              <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                 Descargador de Audio MP3 / M4A / WAV
               </h2>
               {ytAuthConnected && (
@@ -208,7 +208,7 @@ export function AudioDownloaderTab({
                 </span>
               )}
             </div>
-            <p className="text-xs text-[#606060] dark:text-slate-400">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
               Extrae y codifica con FFmpeg la pista de audio real en MP3 (hasta 320 kbps), M4A o WAV con metadatos ID3 y recorte de fragmentos.
             </p>
           </div>
@@ -218,7 +218,7 @@ export function AudioDownloaderTab({
               <button
                 type="button"
                 onClick={handleDisconnectYouTube}
-                className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#606060] hover:text-rose-600 hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer"
+                className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#606060] hover:text-rose-600 hover:bg-neutral-50 dark:border-white/10 dark:bg-[#272727] dark:text-[#AAAAAA] dark:hover:text-[#FF8983] dark:hover:bg-[#3F3F3F] transition-colors shadow-2xs cursor-pointer"
                 title="Desvincular verificación de YouTube"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -230,7 +230,7 @@ export function AudioDownloaderTab({
                 <button
                   type="button"
                   onClick={handleCopyAudioLink}
-                  className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#0F0F0F] hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#0F0F0F] hover:bg-neutral-50 dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors shadow-2xs cursor-pointer"
                   title="Copiar enlace de YouTube"
                 >
                   {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Share2 className="h-3.5 w-3.5" />}
@@ -240,7 +240,7 @@ export function AudioDownloaderTab({
                   <button
                     type="button"
                     onClick={() => onInspectVideo(metadata.videoId)}
-                    className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#0F0F0F] hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer"
+                    className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#0F0F0F] hover:bg-neutral-50 dark:border-white/10 dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] transition-colors shadow-2xs cursor-pointer"
                     title="Ver en el inspector de metadatos"
                   >
                     <Layers className="h-3.5 w-3.5" />
@@ -254,15 +254,15 @@ export function AudioDownloaderTab({
       </div>
 
       {!metadata ? (
-        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-8 sm:p-12 text-center space-y-6">
+        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-white/10 dark:bg-[#181818] p-8 sm:p-12 text-center space-y-6">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40 shadow-xs">
             <Music2 className="h-7 w-7" />
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
-            <h3 className="text-base font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
+            <h3 className="text-base font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               Ingresa un video para extraer su audio
             </h3>
-            <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
               Pega cualquier enlace de YouTube o selecciona un video desde el buscador o biblioteca para descargarlo en formato MP3, M4A o WAV.
             </p>
           </div>
@@ -277,7 +277,7 @@ export function AudioDownloaderTab({
                   if (urlError) setUrlError(null);
                 }}
                 placeholder="https://www.youtube.com/watch?v=... o ID de video"
-                className="w-full rounded-xl border border-neutral-200 bg-white py-3 px-4 text-xs sm:text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 shadow-2xs"
+                className="w-full rounded-xl border border-neutral-200 bg-white py-3 px-4 text-xs sm:text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-emerald-500 focus:outline-none dark:border-[#303030] dark:bg-[#121212] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] shadow-2xs"
               />
               <button
                 type="submit"
@@ -289,7 +289,7 @@ export function AudioDownloaderTab({
               </button>
             </div>
             {urlError && (
-              <p className="text-xs text-rose-600 dark:text-rose-400 text-left px-1">{urlError}</p>
+              <p className="text-xs text-rose-600 dark:text-[#FF8983] text-left px-1">{urlError}</p>
             )}
           </form>
         </div>
@@ -597,8 +597,8 @@ function AudioStudioWorkspace({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Columna Izquierda: Tarjeta del video y Vista Previa Real de YouTube */}
       <div className="lg:col-span-5 space-y-4">
-        <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-5 shadow-xs space-y-4">
-          <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-neutral-900 border border-neutral-200 dark:border-slate-800 shadow-xs">
+        <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-5 shadow-xs space-y-4">
+          <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-neutral-900 border border-neutral-200 dark:border-white/10 shadow-xs">
             {showEmbedPreview ? (
               <>
                 <iframe
@@ -656,31 +656,31 @@ function AudioStudioWorkspace({
           </div>
 
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading line-clamp-2 leading-snug">
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading line-clamp-2 leading-snug">
               {metadata.title}
             </h3>
-            <div className="flex items-center gap-2 text-xs text-[#606060] dark:text-slate-400">
+            <div className="flex items-center gap-2 text-xs text-[#606060] dark:text-[#AAAAAA]">
               <User className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span className="font-medium truncate">{metadata.channelTitle}</span>
             </div>
           </div>
 
-          <div className="text-[11px] text-[#606060] dark:text-slate-400 space-y-1.5 pt-2 border-t border-neutral-100 dark:border-slate-800/80">
-            <span className="font-semibold text-[#0F0F0F] dark:text-slate-300 block">
+          <div className="text-[11px] text-[#606060] dark:text-[#AAAAAA] space-y-1.5 pt-2 border-t border-neutral-100 dark:border-white/10">
+            <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] block">
               Metadatos ID3 aplicados por FFmpeg:
             </span>
             <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono">
               <div className="truncate">
-                · Pista: <span className="text-[#0F0F0F] dark:text-slate-300">{metadata.title}</span>
+                · Pista: <span className="text-[#0F0F0F] dark:text-[#F1F1F1]">{metadata.title}</span>
               </div>
               <div className="truncate">
-                · Artista: <span className="text-[#0F0F0F] dark:text-slate-300">{metadata.channelTitle}</span>
+                · Artista: <span className="text-[#0F0F0F] dark:text-[#F1F1F1]">{metadata.channelTitle}</span>
               </div>
               <div>
-                · Álbum: <span className="text-[#0F0F0F] dark:text-slate-300">YouTube Content Toolkit</span>
+                · Álbum: <span className="text-[#0F0F0F] dark:text-[#F1F1F1]">YouTube Content Toolkit</span>
               </div>
               <div>
-                · Códec: <span className="text-[#0F0F0F] dark:text-slate-300">{currentOption.format.toUpperCase()} ({currentOption.bitrateKbps} kbps)</span>
+                · Códec: <span className="text-[#0F0F0F] dark:text-[#F1F1F1]">{currentOption.format.toUpperCase()} ({currentOption.bitrateKbps} kbps)</span>
               </div>
             </div>
           </div>
@@ -689,15 +689,15 @@ function AudioStudioWorkspace({
 
       {/* Columna Derecha: Configuración de Formato, Recorte y Descarga Real */}
       <div className="lg:col-span-7 space-y-4">
-        <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-5 shadow-xs space-y-4">
+        <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sliders className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
+              <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
                 Selecciona Calidad y Formato de Audio
               </h3>
             </div>
-            <span className="text-[11px] font-mono text-[#606060] dark:text-slate-400">
+            <span className="text-[11px] font-mono text-[#606060] dark:text-[#AAAAAA]">
               Estimado: ~{estimatedSizeMB} MB
             </span>
           </div>
@@ -713,27 +713,27 @@ function AudioStudioWorkspace({
                   className={`relative flex flex-col p-3.5 rounded-xl text-left border transition-all cursor-pointer ${
                     isSelected
                       ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 dark:border-emerald-500/80 shadow-xs ring-1 ring-emerald-500/40'
-                      : 'border-neutral-200 bg-white hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/40 dark:hover:border-slate-700'
+                      : 'border-neutral-200 bg-white hover:border-neutral-300 dark:border-white/10 dark:bg-[#212121] dark:hover:border-white/20'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full mb-1">
-                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100">
+                    <span className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1]">
                       {opt.label}
                     </span>
                     <span
                       className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
                         isSelected
                           ? 'bg-emerald-600 text-white'
-                          : 'bg-neutral-100 text-[#606060] dark:bg-slate-800 dark:text-slate-400'
+                          : 'bg-neutral-100 text-[#606060] dark:bg-[#272727] dark:text-[#AAAAAA]'
                       }`}
                     >
                       {opt.badge}
                     </span>
                   </div>
-                  <span className="text-[11px] text-[#606060] dark:text-slate-400 font-medium">
+                  <span className="text-[11px] text-[#606060] dark:text-[#AAAAAA] font-medium">
                     {opt.sublabel}
                   </span>
-                  <p className="text-[10px] text-[#606060]/80 dark:text-slate-500 mt-2 leading-relaxed">
+                  <p className="text-[10px] text-[#606060]/80 dark:text-[#717171] mt-2 leading-relaxed">
                     {opt.description}
                   </p>
                 </button>
@@ -742,41 +742,41 @@ function AudioStudioWorkspace({
           </div>
 
           {/* Opción de Recorte / Descargar fragmento real vía FFmpeg */}
-          <div className="pt-2 border-t border-neutral-100 dark:border-slate-800">
+          <div className="pt-2 border-t border-neutral-100 dark:border-white/10">
             <div className="flex items-center justify-between mb-2">
               <button
                 type="button"
                 onClick={() => setIsTrimActive(!isTrimActive)}
-                className="flex items-center gap-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-300 hover:text-emerald-600 transition-colors cursor-pointer"
+                className="flex items-center gap-2 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:text-emerald-600 transition-colors cursor-pointer"
               >
                 <Scissors className="h-3.5 w-3.5 text-emerald-600" />
                 <span>¿Descargar solo un fragmento o clip?</span>
               </button>
-              <span className="text-[10px] text-[#606060] dark:text-slate-400">
+              <span className="text-[10px] text-[#606060] dark:text-[#AAAAAA]">
                 {isTrimActive ? 'Recorte activo' : 'Audio completo'}
               </span>
             </div>
 
             {isTrimActive && (
-              <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-[#FAFAFA] dark:bg-slate-950 border border-neutral-200 dark:border-slate-800 mt-2">
+              <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-[#FAFAFA] dark:bg-[#212121] border border-neutral-200 dark:border-white/10 mt-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-[#606060] dark:text-slate-400">Inicio:</span>
+                  <span className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">Inicio:</span>
                   <input
                     type="text"
                     value={trimStart}
                     onChange={(e) => setTrimStart(e.target.value)}
                     placeholder="00:00"
-                    className="w-20 rounded-lg border border-neutral-200 bg-white dark:border-slate-700 dark:bg-slate-900 px-2 py-1 text-xs font-mono text-center text-[#0F0F0F] dark:text-slate-200"
+                    className="w-20 rounded-lg border border-neutral-200 bg-white dark:border-[#303030] dark:bg-[#121212] px-2 py-1 text-xs font-mono text-center text-[#0F0F0F] dark:text-[#F1F1F1]"
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-[#606060] dark:text-slate-400">Fin:</span>
+                  <span className="text-[11px] text-[#606060] dark:text-[#AAAAAA]">Fin:</span>
                   <input
                     type="text"
                     value={trimEnd}
                     onChange={(e) => setTrimEnd(e.target.value)}
                     placeholder={fullDurationLabel}
-                    className="w-20 rounded-lg border border-neutral-200 bg-white dark:border-slate-700 dark:bg-slate-900 px-2 py-1 text-xs font-mono text-center text-[#0F0F0F] dark:text-slate-200"
+                    className="w-20 rounded-lg border border-neutral-200 bg-white dark:border-[#303030] dark:bg-[#121212] px-2 py-1 text-xs font-mono text-center text-[#0F0F0F] dark:text-[#F1F1F1]"
                   />
                 </div>
                 <button
@@ -825,13 +825,13 @@ function AudioStudioWorkspace({
 
             {isProcessing && (
               <div className="space-y-1.5">
-                <div className="h-1.5 w-full bg-neutral-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div className="h-1.5 w-full bg-neutral-200 dark:bg-[#272727] rounded-full overflow-hidden">
                   <div
                     className="h-full bg-emerald-500 transition-all duration-300"
                     style={{ width: `${downloadProgress}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-[#606060] dark:text-slate-400 font-mono">
+                <div className="flex items-center justify-between text-[11px] text-[#606060] dark:text-[#AAAAAA] font-mono">
                   <span>{downloadStep}</span>
                   <span>{downloadProgress}%</span>
                 </div>
@@ -876,20 +876,20 @@ function AudioStudioWorkspace({
                 )}
 
                 {deviceFlow && (
-                  <div className="rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 p-3.5 space-y-3">
+                  <div className="rounded-xl bg-white dark:bg-[#181818] border border-emerald-200 dark:border-emerald-800/60 p-3.5 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
-                        <span className="text-[10px] uppercase tracking-wider font-semibold text-[#606060] dark:text-slate-400 block">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-[#606060] dark:text-[#AAAAAA] block">
                           1. Tu código de activación
                         </span>
                         <div className="flex items-center gap-2 mt-1">
-                          <code className="text-lg font-extrabold tracking-widest font-mono text-[#0F0F0F] dark:text-white bg-neutral-100 dark:bg-slate-800 px-3 py-1 rounded-lg select-all">
+                          <code className="text-lg font-extrabold tracking-widest font-mono text-[#0F0F0F] dark:text-white bg-neutral-100 dark:bg-[#272727] px-3 py-1 rounded-lg select-all">
                             {deviceFlow.userCode}
                           </code>
                           <button
                             type="button"
                             onClick={handleCopyDeviceCode}
-                            className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
                           >
                             {copiedDeviceCode ? (
                               <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -912,7 +912,7 @@ function AudioStudioWorkspace({
                       </a>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-300 pt-1 border-t border-neutral-100 dark:border-slate-800">
+                    <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-300 pt-1 border-t border-neutral-100 dark:border-white/10">
                       <span className="flex items-center gap-1.5">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         <span>Esperando confirmación... la descarga iniciará automáticamente al aprobar.</span>
@@ -940,7 +940,7 @@ function AudioStudioWorkspace({
                 )}
 
                 {authError && (
-                  <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{authError}</p>
+                  <p className="text-[11px] text-rose-600 dark:text-[#FF8983] font-medium">{authError}</p>
                 )}
 
                 {/* Acordeón secundario con enlaces directos desde navegador y yt-dlp */}
@@ -960,7 +960,7 @@ function AudioStudioWorkspace({
                         <button
                           type="button"
                           onClick={handleCopyYtUrl}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-neutral-300 dark:border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#272727] border border-neutral-300 dark:border-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] transition-colors cursor-pointer"
                         >
                           {copiedYtUrl ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                           <span>{copiedYtUrl ? 'URL copiada' : 'Copiar URL'}</span>
@@ -969,7 +969,7 @@ function AudioStudioWorkspace({
                           href="https://cobalt.tools/"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-neutral-300 dark:border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#272727] border border-neutral-300 dark:border-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] transition-colors"
                         >
                           <span>Cobalt.tools</span>
                           <ExternalLink className="h-3 w-3" />
@@ -978,7 +978,7 @@ function AudioStudioWorkspace({
                           href="https://cnvmp3.com/"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-neutral-300 dark:border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#272727] border border-neutral-300 dark:border-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] transition-colors"
                         >
                           <span>CnvMP3 (320k)</span>
                           <ExternalLink className="h-3 w-3" />
@@ -987,16 +987,16 @@ function AudioStudioWorkspace({
                           href="https://ezmp3.cc/"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-neutral-300 dark:border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#272727] border border-neutral-300 dark:border-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-50 dark:hover:bg-[#3F3F3F] transition-colors"
                         >
                           <span>EzMP3</span>
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </div>
 
-                      <div className="rounded-lg bg-white/90 dark:bg-slate-900/90 border border-neutral-200 dark:border-slate-800 p-2.5 space-y-1">
+                      <div className="rounded-lg bg-white/90 dark:bg-[#181818] border border-neutral-200 dark:border-white/10 p-2.5 space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[#606060] dark:text-slate-400">
+                          <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[#606060] dark:text-[#AAAAAA]">
                             <Terminal className="h-3 w-3" />
                             <span>Comando directo en terminal (yt-dlp):</span>
                           </span>
@@ -1009,7 +1009,7 @@ function AudioStudioWorkspace({
                             <span>{copiedYtdlpCmd ? 'Copiado' : 'Copiar'}</span>
                           </button>
                         </div>
-                        <code className="block text-[10px] font-mono text-[#0F0F0F] dark:text-slate-200 break-all select-all">
+                        <code className="block text-[10px] font-mono text-[#0F0F0F] dark:text-[#F1F1F1] break-all select-all">
                           {ytdlpCommand}
                         </code>
                       </div>
@@ -1021,18 +1021,18 @@ function AudioStudioWorkspace({
 
             {/* Errores genéricos no relacionados a bot-check */}
             {audioError && !isBotBlocked && (
-              <div className="rounded-xl border border-rose-300 bg-rose-50/90 dark:border-rose-800/70 dark:bg-rose-950/30 p-3.5 flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                <p className="text-xs text-rose-900 dark:text-rose-200">{audioError}</p>
+              <div className="rounded-xl border border-rose-300 bg-rose-50/90 dark:border-[#FF8983]/30 dark:bg-[#2A1517] p-3.5 flex items-start gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-[#FF8983] shrink-0 mt-0.5" />
+                <p className="text-xs text-rose-900 dark:text-[#FF8983]">{audioError}</p>
               </div>
             )}
 
             {/* Panel desplegable opcional de Cookies / Cobalt API */}
-            <div className="rounded-xl border border-neutral-200 dark:border-slate-800 bg-[#FAFAFA] dark:bg-slate-950/60 overflow-hidden">
+            <div className="rounded-xl border border-neutral-200 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#212121] overflow-hidden">
               <button
                 type="button"
                 onClick={() => setShowAdvancedConfig(!showAdvancedConfig)}
-                className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-300 hover:bg-neutral-100/70 dark:hover:bg-slate-900/60 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-neutral-100/70 dark:hover:bg-[#272727] transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2">
                   <KeyRound className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -1047,13 +1047,13 @@ function AudioStudioWorkspace({
               </button>
 
               {showAdvancedConfig && (
-                <div className="p-4 pt-2 border-t border-neutral-200/80 dark:border-slate-800 space-y-3">
-                  <p className="text-[11px] text-[#606060] dark:text-slate-400 leading-relaxed">
+                <div className="p-4 pt-2 border-t border-neutral-200/80 dark:border-white/10 space-y-3">
+                  <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                     Alternativa manual: pega tus cookies de sesión de YouTube (formato <code className="font-mono">cookies.txt</code> o cabecera <code className="font-mono">Cookie</code>) o la URL de una instancia propia de Cobalt para descargar con FFmpeg directamente.
                   </p>
 
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-300">
+                    <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                       Cookies de YouTube (opcional)
                     </label>
                     <textarea
@@ -1061,12 +1061,12 @@ function AudioStudioWorkspace({
                       value={customCookies}
                       onChange={(e) => setCustomCookies(e.target.value)}
                       placeholder="# Netscape HTTP Cookie File... o VISITOR_INFO1_LIVE=...; SID=...;"
-                      className="w-full rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 text-[11px] font-mono text-[#0F0F0F] dark:text-slate-200 focus:border-emerald-500 focus:outline-none"
+                      className="w-full rounded-lg border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] p-2.5 text-[11px] font-mono text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-300">
+                    <label className="block text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                       URL de servidor Cobalt (opcional)
                     </label>
                     <input
@@ -1074,7 +1074,7 @@ function AudioStudioWorkspace({
                       value={customCobaltUrl}
                       onChange={(e) => setCustomCobaltUrl(e.target.value)}
                       placeholder="https://tu-instancia-cobalt.ejemplo"
-                      className="w-full rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-[11px] font-mono text-[#0F0F0F] dark:text-slate-200 focus:border-emerald-500 focus:outline-none"
+                      className="w-full rounded-lg border border-neutral-200 dark:border-[#303030] bg-white dark:bg-[#121212] px-3 py-2 text-[11px] font-mono text-[#0F0F0F] dark:text-[#F1F1F1] focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
 
@@ -1085,7 +1085,7 @@ function AudioStudioWorkspace({
                         setCustomCookies('');
                         setCustomCobaltUrl('');
                       }}
-                      className="text-[11px] text-[#606060] hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 cursor-pointer"
+                      className="text-[11px] text-[#606060] hover:text-rose-600 dark:text-[#AAAAAA] dark:hover:text-[#FF8983] cursor-pointer"
                     >
                       Limpiar campos
                     </button>
@@ -1107,8 +1107,8 @@ function AudioStudioWorkspace({
         </div>
 
         {/* Ficha explicativa de compatibilidad */}
-        <div className="rounded-2xl border border-neutral-200/80 bg-[#FAFAFA] dark:border-slate-800/80 dark:bg-slate-900/30 p-4 text-xs text-[#606060] dark:text-slate-400 space-y-1.5">
-          <span className="font-semibold text-[#0F0F0F] dark:text-slate-300 flex items-center gap-1.5">
+        <div className="rounded-2xl border border-neutral-200/80 bg-[#FAFAFA] dark:border-white/10 dark:bg-[#181818] p-4 text-xs text-[#606060] dark:text-[#AAAAAA] space-y-1.5">
+          <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5">
             <FileAudio className="h-3.5 w-3.5 text-emerald-600" />
             Compatibilidad y conversión real con FFmpeg
           </span>

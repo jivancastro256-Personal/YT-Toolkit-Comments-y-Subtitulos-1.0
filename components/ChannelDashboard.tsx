@@ -157,7 +157,7 @@ export function ChannelDashboard({
       <div className="flex items-center justify-between">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 px-4 py-2 text-xs font-bold text-[#0F0F0F] dark:text-slate-100 shadow-2xs hover:shadow-xs transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-white/10 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-4 py-2 text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] shadow-2xs hover:shadow-xs transition-all cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Volver al Buscador de Canales</span>
@@ -166,7 +166,7 @@ export function ChannelDashboard({
         <div className="flex items-center gap-2">
           <button
             onClick={handleShareChannel}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-[#606060] dark:text-slate-300 transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-white/10 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-3 py-2 text-xs font-semibold text-[#606060] dark:text-[#F1F1F1] transition-colors shadow-2xs cursor-pointer"
             title="Copiar enlace del canal"
           >
             {copiedShare ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Share2 className="h-3.5 w-3.5" />}
@@ -177,7 +177,7 @@ export function ChannelDashboard({
             href={`https://www.youtube.com/${channel.handle || `channel/${channel.channelId}`}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1] transition-colors"
           >
             <span>Ver en YouTube</span>
             <ExternalLink className="h-3.5 w-3.5" />
@@ -187,14 +187,14 @@ export function ChannelDashboard({
 
       {/* Toast de confirmación de Favoritos */}
       {favoriteSuccessToast && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in zoom-in-95 duration-200 shadow-xs">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in zoom-in-95 duration-200 shadow-xs">
           <Check className="h-4 w-4 shrink-0" />
           <span>{favoriteSuccessToast}</span>
         </div>
       )}
 
       {/* 2. Banner de Portada del Canal */}
-      <div className="relative rounded-3xl overflow-hidden border border-neutral-200/90 dark:border-slate-800 shadow-xs bg-neutral-900">
+      <div className="relative rounded-3xl overflow-hidden border border-neutral-200/90 dark:border-white/10 shadow-xs bg-neutral-900 dark:bg-[#181818]">
         <div className="h-36 sm:h-48 md:h-56 w-full relative">
           {channel.bannerUrl ? (
             <img
@@ -204,7 +204,7 @@ export function ChannelDashboard({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="h-full w-full bg-gradient-to-r from-neutral-900 via-neutral-800 to-[#1e293b] flex items-center justify-center">
+            <div className="h-full w-full bg-gradient-to-r from-neutral-900 via-neutral-800 to-[#1e293b] dark:bg-none dark:bg-[#212121] flex items-center justify-center">
               <span className="text-white/20 text-4xl sm:text-6xl font-bold font-heading select-none">
                 {channel.title}
               </span>
@@ -214,35 +214,35 @@ export function ChannelDashboard({
         </div>
 
         {/* 3. Encabezado del Perfil (Avatar + Info + Botones) */}
-        <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 flex flex-col md:flex-row md:items-end justify-between gap-5 -mt-12 sm:-mt-14 relative z-10">
+        <div className="p-5 sm:p-6 bg-white dark:bg-[#181818] flex flex-col md:flex-row md:items-end justify-between gap-5 -mt-12 sm:-mt-14 relative z-10">
           <div className="flex flex-col sm:flex-row sm:items-end gap-4">
             {/* Avatar del canal */}
-            <div className="relative h-24 w-24 sm:h-28 sm:w-28 rounded-full p-1 bg-white dark:bg-slate-900 shadow-xl shrink-0">
+            <div className="relative h-24 w-24 sm:h-28 sm:w-28 rounded-full p-1 bg-white dark:bg-[#181818] shadow-xl shrink-0">
               <img
                 src={channel.avatarUrl}
                 alt={channel.title}
                 referrerPolicy="no-referrer"
-                className="h-full w-full rounded-full object-cover border border-neutral-200 dark:border-slate-700"
+                className="h-full w-full rounded-full object-cover border border-neutral-200 dark:border-white/10"
               />
             </div>
 
             {/* Datos del Canal */}
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-[#0F0F0F] dark:text-white font-heading leading-tight truncate">
+                <h1 className="text-xl sm:text-2xl font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading leading-tight truncate">
                   {channel.title}
                 </h1>
                 <span title="Canal Verificado">
-                  <ShieldCheck className="h-5 w-5 text-[#606060] dark:text-rose-400 shrink-0" />
+                  <ShieldCheck className="h-5 w-5 text-[#606060] dark:text-[#AAAAAA] shrink-0" />
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#606060] dark:text-slate-400">
-                <span className="font-semibold text-[#0F0F0F] dark:text-rose-400 font-mono">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#606060] dark:text-[#AAAAAA]">
+                <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] font-mono">
                   {channel.handle || `@${channel.title.replace(/\s+/g, '').toLowerCase()}`}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="font-semibold text-[#0F0F0F] dark:text-slate-200">
+                <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
                   {channel.subscriberCount || 'Suscriptores no revelados'}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -258,7 +258,7 @@ export function ChannelDashboard({
               className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold transition-all shadow-xs cursor-pointer ${
                 isFavorite
                   ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20'
-                  : 'bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900'
+                  : 'bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:hover:bg-[#D9D9D9] text-white dark:text-[#0F0F0F]'
               }`}
             >
               <Star className={`h-4 w-4 ${isFavorite ? 'fill-current text-white' : ''}`} />
@@ -268,12 +268,12 @@ export function ChannelDashboard({
         </div>
 
         {/* 4. Descripción Expandible e Información Adicional */}
-        <div className="px-5 pb-5 sm:px-6 sm:pb-6 bg-white dark:bg-slate-900 border-t border-neutral-100 dark:border-slate-800/80 pt-4 space-y-3">
+        <div className="px-5 pb-5 sm:px-6 sm:pb-6 bg-white dark:bg-[#181818] border-t border-neutral-100 dark:border-white/10 pt-4 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4 text-xs font-mono text-[#606060] dark:text-slate-400">
+            <div className="flex items-center gap-4 text-xs font-mono text-[#606060] dark:text-[#AAAAAA]">
               {channel.viewCount && (
                 <span className="flex items-center gap-1.5">
-                  <Eye className="h-3.5 w-3.5 text-[#606060] dark:text-rose-400" />
+                  <Eye className="h-3.5 w-3.5 text-[#606060] dark:text-[#AAAAAA]" />
                   <span>{channel.viewCount}</span>
                 </span>
               )}
@@ -288,7 +288,7 @@ export function ChannelDashboard({
             {channel.description && (
               <button
                 onClick={() => setIsDescExpanded(!isDescExpanded)}
-                className="flex items-center gap-1 text-xs font-semibold text-[#0F0F0F] dark:text-rose-400 hover:underline cursor-pointer"
+                className="flex items-center gap-1 text-xs font-semibold text-[#0F0F0F] dark:text-[#3EA6FF] hover:underline cursor-pointer"
               >
                 <span>{isDescExpanded ? 'Menos info' : 'Ver descripción completa'}</span>
                 {isDescExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -297,7 +297,7 @@ export function ChannelDashboard({
           </div>
 
           {channel.description && isDescExpanded && (
-            <div className="p-4 rounded-2xl bg-[#FAFAFA] dark:bg-slate-800/40 border border-neutral-200/80 dark:border-slate-800 text-xs text-[#606060] dark:text-slate-300 leading-relaxed whitespace-pre-wrap animate-in fade-in duration-150">
+            <div className="p-4 rounded-2xl bg-[#FAFAFA] dark:bg-[#272727] border border-neutral-200/80 dark:border-white/10 text-xs text-[#606060] dark:text-[#F1F1F1] leading-relaxed whitespace-pre-wrap animate-in fade-in duration-150">
               {channel.description}
             </div>
           )}
@@ -307,17 +307,17 @@ export function ChannelDashboard({
       {/* 5. SECCIÓN DE VIDEOS DEL CANAL CON ORDENAMIENTOS */}
       <div className="space-y-4">
         {/* Barra de Ordenamiento de Videos */}
-        <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-white/10 dark:bg-[#181818] p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Video className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
-            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
+            <Video className="h-4 w-4 text-[#0F0F0F] dark:text-[#FF0000]" />
+            <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
               Videos de {channel.title} ({videos.length})
             </h3>
           </div>
 
           {/* Opciones de ordenamiento: Más vistos, Menos vistos, Más nuevos, Más antiguos */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[#606060] dark:text-slate-400 font-medium flex items-center gap-1 mr-1">
+            <span className="text-[#606060] dark:text-[#AAAAAA] font-medium flex items-center gap-1 mr-1">
               <ArrowUpDown className="h-3.5 w-3.5" />
               <span>Ordenar:</span>
             </span>
@@ -334,8 +334,8 @@ export function ChannelDashboard({
                 onClick={() => handleChangeSort(opt.id as any)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   sortBy === opt.id
-                    ? 'bg-[#0F0F0F] text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs'
-                    : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F] shadow-2xs'
+                    : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
                 }`}
               >
                 {opt.label}
@@ -347,14 +347,14 @@ export function ChannelDashboard({
         {/* Cuadrícula de videos */}
         {isSortingLoading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-rose-500" />
+            <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-[#F1F1F1]" />
           </div>
         ) : videos.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {videos.map((video) => (
               <div
                 key={video.id}
-                className="group flex flex-col rounded-2xl border border-neutral-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700"
+                className="group flex flex-col rounded-2xl border border-neutral-200/90 bg-white overflow-hidden shadow-xs hover:shadow-md transition-all hover:border-neutral-300 dark:border-white/10 dark:bg-[#181818] dark:hover:border-white/20"
               >
                 {/* Miniatura con duración -> Abre la ficha del video */}
                 <div
@@ -385,15 +385,15 @@ export function ChannelDashboard({
                   <div className="space-y-1.5">
                     <h4
                       onClick={() => handleOpenVideoFicha(video)}
-                      className="text-xs sm:text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading line-clamp-2 leading-snug transition-colors cursor-pointer"
+                      className="text-xs sm:text-sm font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading line-clamp-2 leading-snug transition-colors cursor-pointer"
                       title={video.title}
                     >
                       {video.title}
                     </h4>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-[#606060] dark:text-slate-400">
-                      <span className="flex items-center gap-1 font-semibold text-[#0F0F0F] dark:text-slate-200">
-                        <Eye className="h-3.5 w-3.5 text-[#606060] dark:text-rose-400" />
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-[#606060] dark:text-[#AAAAAA]">
+                      <span className="flex items-center gap-1 font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
+                        <Eye className="h-3.5 w-3.5 text-[#606060] dark:text-[#AAAAAA]" />
                         <span>{video.viewCountText || '0 vistas'}</span>
                       </span>
 
@@ -407,21 +407,21 @@ export function ChannelDashboard({
                   </div>
 
                   {/* Acciones del video: Ver Ficha (Directo) y Descargar */}
-                  <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-neutral-100 dark:border-slate-800/80">
+                  <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-neutral-100 dark:border-white/10">
                     <button
                       type="button"
                       onClick={() => handleOpenVideoFicha(video)}
-                      className="flex items-center justify-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-slate-800 dark:bg-slate-900 py-1.5 px-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-white/10 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] py-1.5 px-2 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
                       title="Ver ficha del video, reproducir y comentarios"
                     >
-                      <Play className="h-3 w-3 text-[#0F0F0F] dark:text-rose-400 fill-current" />
+                      <Play className="h-3 w-3 text-[#0F0F0F] dark:text-[#F1F1F1] fill-current" />
                       <span>Ver Ficha</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onDownloadAudioVideo(video.id)}
-                      className="flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 py-1.5 px-2 text-xs font-bold text-white transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] py-1.5 px-2 text-xs font-bold text-white transition-colors cursor-pointer"
                       title="Descargar audio MP3 o video"
                     >
                       <Download className="h-3.5 w-3.5" />
@@ -433,7 +433,7 @@ export function ChannelDashboard({
             ))}
           </div>
         ) : (
-          <div className="py-12 text-center rounded-2xl border border-dashed border-neutral-200 dark:border-slate-800 text-xs text-[#606060] dark:text-slate-400">
+          <div className="py-12 text-center rounded-2xl border border-dashed border-neutral-200 dark:border-white/10 text-xs text-[#606060] dark:text-[#AAAAAA]">
             No se encontraron videos disponibles para este canal.
           </div>
         )}
