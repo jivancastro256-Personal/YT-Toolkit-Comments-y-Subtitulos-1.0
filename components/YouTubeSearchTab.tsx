@@ -38,6 +38,7 @@ interface YouTubeSearchTabProps {
   homeResetSignal?: number; // Señal para restablecer por completo la página principal desde el logo
   externalSearchRequest?: { query: string; nonce: number } | null;
   onFavoriteChanged?: () => void;
+  onOpenVideoWatch?: (video: YouTubeSearchResultItem) => void;
 }
 
 export interface SearchFiltersState {
@@ -65,6 +66,7 @@ export function YouTubeSearchTab({
   homeResetSignal,
   externalSearchRequest,
   onFavoriteChanged,
+  onOpenVideoWatch,
 }: YouTubeSearchTabProps) {
   const [query, setQuery] = useState(externalSearchRequest?.query ?? '');
   const [results, setResults] = useState<YouTubeSearchResultItem[]>([]);
@@ -91,6 +93,10 @@ export function YouTubeSearchTab({
   };
 
   const handleSelectVideo = (video: YouTubeSearchResultItem) => {
+    if (onOpenVideoWatch) {
+      onOpenVideoWatch(video);
+      return;
+    }
     setSelectedVideo(video);
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.documentElement.scrollTo({ top: 0, behavior: 'instant' });

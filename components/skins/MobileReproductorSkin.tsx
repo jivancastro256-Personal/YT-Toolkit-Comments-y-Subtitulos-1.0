@@ -12,7 +12,6 @@ import {
   Home,
   ListMusic,
   ListPlus,
-  Loader2,
   Maximize,
   Menu,
   Minimize2,
@@ -21,7 +20,6 @@ import {
   Play,
   Rewind,
   Search,
-  Share2,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -37,7 +35,7 @@ import {
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { parseDurationTextToSeconds } from '@/lib/youtube';
 
-const MAX_MIX_QUEUE_ITEMS = 20;
+const MAX_MIX_QUEUE_ITEMS = 25;
 
 function formatTimeMMSS(totalSeconds: number): string {
   if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '0:00';
@@ -90,6 +88,9 @@ export interface MobileReproductorSkinProps {
   playlist?: UserPlaylist | null;
   playlistIndex?: number;
   onSelectPlaylistItem?: (index: number) => void;
+  isMinimized?: boolean;
+  onMinimizedChange?: (minimized: boolean) => void;
+  onClosePlayer?: () => void;
 }
 
 export function MobileReproductorSkin({
@@ -114,6 +115,9 @@ export function MobileReproductorSkin({
   onCopyVideoLink,
   playlist,
   playlistIndex = -1,
+  isMinimized: controlledMinimized,
+  onMinimizedChange,
+  onClosePlayer,
 }: MobileReproductorSkinProps) {
   const fullscreenRootRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -133,11 +137,38 @@ export function MobileReproductorSkin({
     return parseDurationTextToSeconds(rawDur) || 0;
   });
 
-  const [isMinimized, setIsMinimized] = useState(false);
+  const [uncontrolledMinimized, setUncontrolledMinimized] = useState(false);
+  const isMinimized =
+    controlledMinimized !== undefined ? controlledMinimized : uncontrolledMinimized;
+
+  const setMinimizedState = (next: boolean) => {
+    if (controlledMinimized === undefined) {
+      setUncontrolledMinimized(next);
+    }
+    onMinimizedChange?.(next);
+  };
+
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [isManualFullscreen, setIsManualFullscreen] = useState(false);
   const [showFullscreenHud, setShowFullscreenHud] = useState(true);
   const fullscreenHudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Botones dentro del video (v minimizar y [⛶] fullscreen) con desvanecimiento suave de 3s
+  const [showVideoOverlayControls, setShowVideoOverlayControls] = useState(true);
+  const videoOverlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Swipe horizontal para cerrar el mini reproductor (Opción C)
+  const [swipeOffsetX, setSwipeOffsetX] = useState(0);
+  const [isDraggingSwipe, setIsDraggingSwipe] = useState(false);
+  const [isDismissingSwipe, setIsDismissingSwipe] = useState(false);
+  const swipeGestureRef = useRef<{
+    active: boolean;
+    lockedHorizontal: boolean;
+    wasSwipeDrag: boolean;
+    startX: number;
+    startY: number;
+    lastDx: number;
+  }>({ active: false, lockedHorizontal: false, wasSwipeDrag: false, startX: 0, startY: 0, lastDx: 0 });
 
   // Floating Menu & Search States
   const [isFabOpen, setIsFabOpen] = useState(false);
@@ -351,15 +382,18 @@ export function MobileReproductorSkin({
     return () => clearTimeout(timer);
   }, [isQuickSearchOpen]);
 
-  // Bloquear scroll del documento padre mientras está activa la skin móvil
+  // Bloquear scroll del documento padre SOLO cuando el reproductor está expandido o en pantalla completa
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    if (isMinimized && !(isLandscape || isNativeFullscreen || isManualFullscreen)) {
+      return;
+    }
     const prevBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevBodyOverflow;
     };
-  }, []);
+  }, [isMinimized, isLandscape, isNativeFullscreen, isManualFullscreen]);
 
   // Sincronizar estado nativo de Fullscreen y entrar/salir al rotar horizontal
   useEffect(() => {
@@ -622,6 +656,34 @@ export function MobileReproductorSkin({
 
   const isFullscreenView = isLandscape || isNativeFullscreen || isManualFullscreen;
 
+  const scheduleFadeOutVideoOverlay = () => {
+    if (videoOverlayTimerRef.current) {
+      clearTimeout(videoOverlayTimerRef.current);
+    }
+    videoOverlayTimerRef.current = setTimeout(() => {
+      setShowVideoOverlayControls(false);
+    }, 3000);
+  };
+
+  const revealVideoOverlayControls = () => {
+    setShowVideoOverlayControls(true);
+    scheduleFadeOutVideoOverlay();
+  };
+
+  useEffect(() => {
+    if (!isMinimized && !isFullscreenView) {
+      setShowVideoOverlayControls(true);
+      scheduleFadeOutVideoOverlay();
+    } else if (videoOverlayTimerRef.current) {
+      clearTimeout(videoOverlayTimerRef.current);
+    }
+    return () => {
+      if (videoOverlayTimerRef.current) {
+        clearTimeout(videoOverlayTimerRef.current);
+      }
+    };
+  }, [isMinimized, isFullscreenView]);
+
   const scheduleHideFullscreenHud = () => {
     if (fullscreenHudTimerRef.current) {
       clearTimeout(fullscreenHudTimerRef.current);
@@ -643,6 +705,75 @@ export function MobileReproductorSkin({
       }
     };
   }, [isFullscreenView, isPlaying, isScrubbing]);
+
+  const handleCloseMiniPlayer = () => {
+    try {
+      ytPlayerRef.current?.pauseVideo?.();
+    } catch {
+      // ignore
+    }
+    setSwipeOffsetX(0);
+    setIsDraggingSwipe(false);
+    setIsDismissingSwipe(false);
+    if (onClosePlayer) {
+      onClosePlayer();
+    } else {
+      onBackToResults();
+    }
+  };
+
+  const handleMiniSwipeStart = (clientX: number, clientY: number) => {
+    if (isDismissingSwipe) return;
+    swipeGestureRef.current = {
+      active: true,
+      lockedHorizontal: false,
+      wasSwipeDrag: false,
+      startX: clientX,
+      startY: clientY,
+      lastDx: 0,
+    };
+    setIsDraggingSwipe(true);
+  };
+
+  const handleMiniSwipeMove = (clientX: number, clientY: number) => {
+    const st = swipeGestureRef.current;
+    if (!st.active || isDismissingSwipe) return;
+    const dx = clientX - st.startX;
+    const dy = clientY - st.startY;
+    if (!st.lockedHorizontal) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        st.lockedHorizontal = true;
+        st.wasSwipeDrag = true;
+      } else if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+        st.active = false;
+        setIsDraggingSwipe(false);
+        setSwipeOffsetX(0);
+        return;
+      } else {
+        return;
+      }
+    }
+    st.lastDx = dx;
+    setSwipeOffsetX(dx);
+  };
+
+  const handleMiniSwipeEnd = () => {
+    const st = swipeGestureRef.current;
+    if (!st.active) return;
+    st.active = false;
+    setIsDraggingSwipe(false);
+
+    const finalDx = Math.abs(st.lastDx) >= Math.abs(swipeOffsetX) ? st.lastDx : swipeOffsetX;
+    if (st.lockedHorizontal && Math.abs(finalDx) >= 90) {
+      setIsDismissingSwipe(true);
+      setSwipeOffsetX(finalDx > 0 ? 420 : -420);
+      setTimeout(() => {
+        handleCloseMiniPlayer();
+      }, 180);
+    } else {
+      setSwipeOffsetX(0);
+    }
+  };
 
   const handleOpenVideoChannel = () => {
     if (!onOpenChannel) return;
@@ -672,12 +803,27 @@ export function MobileReproductorSkin({
   const floatingBottomClass =
     isMinimized && !isFullscreenView ? 'bottom-[80px]' : 'bottom-5';
 
+  const miniSwipeStyle: React.CSSProperties | undefined =
+    isMinimized && !isFullscreenView
+      ? {
+          transform: `translateX(${swipeOffsetX}px)`,
+          opacity: isDismissingSwipe
+            ? 0
+            : Math.max(0.2, 1 - Math.abs(swipeOffsetX) / 220),
+          transition: isDraggingSwipe
+            ? 'none'
+            : 'transform 200ms ease-out, opacity 200ms ease-out',
+        }
+      : undefined;
+
   return (
     <div
       ref={fullscreenRootRef}
       className={
         isFullscreenView
           ? 'fixed inset-0 z-50 h-[100dvh] w-screen bg-black flex items-center justify-center overflow-hidden'
+          : isMinimized
+          ? 'fixed inset-x-0 bottom-0 z-40 h-[68px] pointer-events-none'
           : 'fixed inset-x-0 top-14 bottom-0 z-30 bg-white text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-[#F1F1F1] flex flex-col overflow-hidden'
       }
     >
@@ -685,12 +831,13 @@ export function MobileReproductorSkin({
           CAPA A: CONTENEDOR ÚNICO CONTINUO DEL VIDEO (NUNCA SE DESMONTA)
          ===================================================================== */}
       <div
+        style={miniSwipeStyle}
         className={
           isFullscreenView
-            ? 'absolute inset-0 z-30 bg-black overflow-hidden'
+            ? 'absolute inset-0 z-30 bg-black overflow-hidden pointer-events-auto'
             : isMinimized
-            ? 'absolute left-2 bottom-2 z-30 w-[104px] h-[52px] rounded-md overflow-hidden bg-black shadow-md'
-            : 'absolute top-0 left-0 right-0 z-20 aspect-video bg-black overflow-hidden'
+            ? 'absolute left-2 bottom-2 z-30 w-[104px] h-[52px] rounded-md overflow-hidden bg-black shadow-md pointer-events-auto'
+            : 'absolute top-0 left-0 right-0 z-20 aspect-video bg-black overflow-hidden pointer-events-auto'
         }
       >
         <div
@@ -698,28 +845,57 @@ export function MobileReproductorSkin({
           className="w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none"
         />
 
-        {/* Overlay transparente en mini reproductor para expandir sin activar controles diminutos del iframe */}
+        {/* Overlay transparente en mini reproductor para expandir (y soportar swipe horizontal) */}
         {isMinimized && !isFullscreenView && (
           <button
             type="button"
-            onClick={() => setIsMinimized(false)}
+            onClick={() => {
+              if (swipeGestureRef.current.wasSwipeDrag || Math.abs(swipeOffsetX) > 12 || isDismissingSwipe) {
+                swipeGestureRef.current.wasSwipeDrag = false;
+                return;
+              }
+              setMinimizedState(false);
+            }}
+            onTouchStart={(e) => {
+              if (e.touches[0]) handleMiniSwipeStart(e.touches[0].clientX, e.touches[0].clientY);
+            }}
+            onTouchMove={(e) => {
+              if (e.touches[0]) handleMiniSwipeMove(e.touches[0].clientX, e.touches[0].clientY);
+            }}
+            onTouchEnd={handleMiniSwipeEnd}
+            onTouchCancel={handleMiniSwipeEnd}
             aria-label="Expandir reproductor"
             title="Expandir reproductor"
-            className="absolute inset-0 z-10 cursor-pointer bg-transparent"
+            className="absolute inset-0 z-10 cursor-pointer bg-transparent touch-pan-y"
           />
         )}
 
-        {/* Capa táctil limpia sobre el video en vista vertical (oculta menús nativos de YouTube y alterna Play/Pausa) */}
+        {/* Capa táctil limpia sobre el video en vista vertical:
+            1er toque si los botones están ocultos -> solo los muestra por 3s;
+            toque cuando están visibles -> alterna Play/Pausa y renueva los 3s */}
         {!isFullscreenView && !isMinimized && (
           <button
             type="button"
-            onClick={handleTogglePlayPause}
-            aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
+            onClick={() => {
+              if (!showVideoOverlayControls) {
+                revealVideoOverlayControls();
+              } else {
+                handleTogglePlayPause();
+                revealVideoOverlayControls();
+              }
+            }}
+            aria-label={
+              showVideoOverlayControls
+                ? isPlaying
+                  ? 'Pausar video'
+                  : 'Reproducir video'
+                : 'Mostrar controles del video'
+            }
             className="absolute inset-0 z-10 cursor-pointer bg-transparent"
           />
         )}
 
-        {/* Controles de esquina sobre video en vista vertical expandida */}
+        {/* Controles de esquina sobre video en vista vertical expandida (desvanecimiento suave a los 3s) */}
         {!isFullscreenView && !isMinimized && (
           <>
             {/* Esquina superior izquierda: Flecha hacia abajo para minimizar sin cortar reproducción */}
@@ -728,11 +904,15 @@ export function MobileReproductorSkin({
               onClick={() => {
                 setIsHeaderMenuOpen(false);
                 setActionMenuItem(null);
-                setIsMinimized(true);
+                setMinimizedState(true);
               }}
               aria-label="Minimizar reproductor"
               title="Minimizar reproductor"
-              className="absolute top-2 left-2 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs transition-colors cursor-pointer"
+              className={`absolute top-2 left-2 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs transition-opacity duration-500 ease-out cursor-pointer ${
+                showVideoOverlayControls
+                  ? 'opacity-100 pointer-events-auto'
+                  : 'opacity-0 pointer-events-none'
+              }`}
             >
               <ChevronDown className="h-6 w-6" />
             </button>
@@ -743,7 +923,11 @@ export function MobileReproductorSkin({
               onClick={() => void enterFullscreen()}
               aria-label="Maximizar pantalla completa"
               title="Pantalla completa"
-              className="absolute bottom-2 right-2 z-20 flex h-11 w-11 items-center justify-center rounded-lg bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs transition-colors cursor-pointer"
+              className={`absolute bottom-2 right-2 z-20 flex h-11 w-11 items-center justify-center rounded-lg bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs transition-opacity duration-500 ease-out cursor-pointer ${
+                showVideoOverlayControls
+                  ? 'opacity-100 pointer-events-auto'
+                  : 'opacity-0 pointer-events-none'
+              }`}
             >
               <Maximize className="h-5 w-5" />
             </button>
@@ -1200,235 +1384,94 @@ export function MobileReproductorSkin({
       )}
 
       {/* =====================================================================
-          CAPA B2: VISTA MINIMIZADA (LISTA DE REPRODUCCIÓN MIX + MINI PLAYER)
+          CAPA B2: MINI REPRODUCTOR PERSISTENTE EN TODA LA APP (SWIPE + X OPCIONAL)
          ===================================================================== */}
       {!isFullscreenView && isMinimized && (
-        <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-          {/* Cabecera estilo Lista de reproducción / Mix adaptada al branding */}
-          <div className="shrink-0 bg-[#F8F8F8] dark:bg-[#181818] border-b border-black/10 dark:border-white/10">
-            <div className="flex items-center justify-between px-2 py-1.5">
-              <div className="flex items-center gap-1 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setIsMinimized(false)}
-                  aria-label="Volver al reproductor expandido"
-                  className="flex h-11 w-11 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-black/5 dark:text-[#F1F1F1] dark:hover:bg-[#272727] cursor-pointer shrink-0"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </button>
-                <h2 className="text-base font-bold text-[#0F0F0F] dark:text-[#F1F1F1] truncate">
-                  Lista de reproducción
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsQuickSearchOpen(true)}
-                aria-label="Buscar video"
-                className="flex h-11 w-11 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-black/5 dark:text-[#F1F1F1] dark:hover:bg-[#272727] cursor-pointer shrink-0"
-              >
-                <Search className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="px-4 pb-3.5 pt-1 space-y-2.5">
-              <h3 className="text-[17px] font-bold text-[#0F0F0F] dark:text-[#F1F1F1] leading-snug line-clamp-2">
-                {playlist?.name ? playlist.name : `Mix: ${mixRootVideo.title}`}
-              </h3>
-
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs text-[#606060] dark:text-[#AAAAAA]">
-                  <span className="font-mono font-semibold">
-                    {displayQueue.length} {displayQueue.length === 1 ? 'video' : 'videos'}
-                  </span>
-                  {isShuffled && (
-                    <span className="rounded-md bg-[#CC0000]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#CC0000] dark:text-[#FF8983]">
-                      Al azar
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={onOpenPlaylistModal}
-                    aria-label="Añadir video a lista"
-                    title="Añadir a lista"
-                    className="flex h-11 w-11 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-black/5 dark:text-[#F1F1F1] dark:hover:bg-[#272727] cursor-pointer"
-                  >
-                    <ListPlus className="h-5 w-5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={onCopyVideoLink}
-                    aria-label="Copiar enlace del video"
-                    title="Copiar enlace"
-                    className="flex h-11 w-11 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-black/5 dark:text-[#F1F1F1] dark:hover:bg-[#272727] cursor-pointer"
-                  >
-                    {copiedVideoLink ? (
-                      <Check className="h-5 w-5 text-emerald-500" />
-                    ) : (
-                      <Share2 className="h-5 w-5" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={onToggleFavorite}
-                    disabled={isSavingFavorite}
-                    aria-label={isFavorite ? 'Quitar de favoritos' : 'Guardar en favoritos'}
-                    title={isFavorite ? 'En favoritos' : 'Favorito'}
-                    className="flex h-11 w-11 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-black/5 dark:text-[#F1F1F1] dark:hover:bg-[#272727] cursor-pointer"
-                  >
-                    <Star
-                      className={`h-5 w-5 ${
-                        isFavorite ? 'fill-current text-amber-400' : ''
-                      }`}
-                    />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleToggleShuffle}
-                    aria-label={isShuffled ? 'Desactivar Al azar' : 'Activar Al azar'}
-                    title={isShuffled ? 'Desactivar Al azar' : 'Reproducir al azar'}
-                    className={`flex h-11 w-11 items-center justify-center rounded-full shadow-lg transition-all cursor-pointer ml-1 ${
-                      isShuffled
-                        ? 'bg-[#CC0000] hover:bg-[#B00000] text-white ring-2 ring-[#CC0000]/35'
-                        : 'bg-[#0F0F0F] hover:bg-[#272727] text-white dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:border dark:border-white/15'
-                    }`}
-                  >
-                    <Shuffle className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-            </div>
+        <div
+          style={miniSwipeStyle}
+          onTouchStart={(e) => {
+            if (e.touches[0]) handleMiniSwipeStart(e.touches[0].clientX, e.touches[0].clientY);
+          }}
+          onTouchMove={(e) => {
+            if (e.touches[0]) handleMiniSwipeMove(e.touches[0].clientX, e.touches[0].clientY);
+          }}
+          onTouchEnd={handleMiniSwipeEnd}
+          onTouchCancel={handleMiniSwipeEnd}
+          onMouseDown={(e) => handleMiniSwipeStart(e.clientX, e.clientY)}
+          onMouseMove={(e) => {
+            if (isDraggingSwipe) handleMiniSwipeMove(e.clientX, e.clientY);
+          }}
+          onMouseUp={handleMiniSwipeEnd}
+          onMouseLeave={() => {
+            if (isDraggingSwipe) handleMiniSwipeEnd();
+          }}
+          className="relative z-20 h-[68px] w-full pointer-events-auto bg-white/95 dark:bg-[#212121]/95 backdrop-blur-md border-t border-black/10 dark:border-white/10 shadow-[0_-6px_24px_rgba(0,0,0,0.18)] flex items-center pl-[116px] pr-1.5 select-none touch-pan-y"
+        >
+          {/* Línea de progreso superior en rojo de marca */}
+          <div className="absolute top-0 left-0 right-0 h-[2.5px] bg-black/10 dark:bg-white/15">
+            <div
+              className="h-full bg-[#CC0000] transition-[width] duration-200"
+              style={{ width: `${progressPercent}%` }}
+            />
           </div>
 
-          {/* Lista completa de 20 videos en el Mix */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-24 divide-y divide-black/5 dark:divide-white/5 px-2 pt-1 [scrollbar-width:thin] [scrollbar-color:rgba(15,15,15,0.22)_transparent] dark:[scrollbar-color:rgba(255,255,255,0.28)_transparent] [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/20 dark:[&::-webkit-scrollbar-thumb]:bg-white/30">
-            {isLoadingRelated && displayQueue.length <= 1 ? (
-              <div className="p-3 space-y-3">
-                {[0, 1, 2, 3, 4, 5].map((idx) => (
-                  <div key={idx} className="flex items-center gap-3 animate-pulse">
-                    <div className="w-28 aspect-video rounded-md bg-[#F2F2F2] dark:bg-[#272727] shrink-0" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-3.5 bg-[#F2F2F2] dark:bg-[#272727] rounded w-5/6" />
-                      <div className="h-3 bg-[#F2F2F2] dark:bg-[#272727] rounded w-1/2" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              displayQueue.map((item, idx) => {
-                const isCurrent = item.id === video.id;
-                return (
-                  <div
-                    key={`${item.id}-${idx}`}
-                    className={`flex items-center gap-2 rounded-xl px-2 py-2 transition-colors ${
-                      isCurrent
-                        ? 'bg-[#F2F2F2] dark:bg-[#212121]'
-                        : 'hover:bg-[#F8F8F8] dark:hover:bg-[#181818]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => selectQueueVideo(item)}
-                      className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
-                    >
-                      <div className="relative w-28 aspect-video rounded-md overflow-hidden bg-neutral-200 dark:bg-[#272727] shrink-0">
-                        <img
-                          src={item.thumbnailUrl || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`}
-                          alt={item.title}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover"
-                        />
-                        {item.durationText && item.durationText !== '0:00' && (
-                          <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1 py-0.5 text-[10px] font-mono font-semibold text-white leading-none">
-                            {item.durationText}
-                          </span>
-                        )}
-                      </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (swipeGestureRef.current.wasSwipeDrag || Math.abs(swipeOffsetX) > 12 || isDismissingSwipe) {
+                swipeGestureRef.current.wasSwipeDrag = false;
+                return;
+              }
+              setMinimizedState(false);
+            }}
+            className="flex-1 min-w-0 text-left pr-1.5 py-2 cursor-pointer"
+            aria-label="Expandir reproductor"
+          >
+            <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] truncate">
+              {title}
+            </p>
+            <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] truncate">
+              {channelTitle}
+            </p>
+          </button>
 
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={`text-[13px] font-semibold leading-snug line-clamp-2 ${
-                            isCurrent
-                              ? 'text-[#CC0000] dark:text-[#FF8983]'
-                              : 'text-[#0F0F0F] dark:text-[#F1F1F1]'
-                          }`}
-                        >
-                          {item.title}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[#606060] dark:text-[#AAAAAA] truncate">
-                          {item.channelTitle}
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActionMenuItem(item)}
-                      aria-label={`Opciones para ${item.title}`}
-                      className="flex h-11 w-11 items-center justify-center rounded-full text-[#606060] hover:bg-black/5 hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:bg-[#272727] dark:hover:text-white shrink-0 cursor-pointer"
-                    >
-                      <MoreVertical className="h-4.5 w-4.5" />
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* Barra fija inferior: Mini Reproductor Persistente (deja espacio a la izq para el video vivo de 104x52) */}
-          <div className="relative z-20 h-[68px] shrink-0 bg-white/95 dark:bg-[#212121]/95 backdrop-blur-md border-t border-black/10 dark:border-white/10 flex items-center pl-[118px] pr-2">
-            {/* Línea de progreso superior en rojo de marca */}
-            <div className="absolute top-0 left-0 right-0 h-[2.5px] bg-black/10 dark:bg-white/15">
-              <div
-                className="h-full bg-[#CC0000] transition-[width] duration-200"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
+          <div
+            className="flex items-center shrink-0"
+            onTouchStart={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={handleTogglePlayPause}
+              aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-black/5 dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] cursor-pointer"
+            >
+              {isPlaying ? (
+                <Pause className="h-5 w-5 fill-current" />
+              ) : (
+                <Play className="h-5 w-5 fill-current ml-0.5" />
+              )}
+            </button>
 
             <button
               type="button"
-              onClick={() => setIsMinimized(false)}
-              className="flex-1 min-w-0 text-left pr-2 py-2 cursor-pointer"
-              aria-label="Expandir reproductor"
+              onClick={handleNextTrack}
+              disabled={displayQueue.length <= 1}
+              aria-label="Siguiente video"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-black/5 dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] disabled:opacity-40 cursor-pointer"
             >
-              <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] truncate">
-                {title}
-              </p>
-              <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] truncate">
-                {channelTitle}
-              </p>
+              <SkipForward className="h-5 w-5 fill-current" />
             </button>
 
-            <div className="flex items-center gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleTogglePlayPause}
-                aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
-                className="flex h-11 w-11 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-black/5 dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] cursor-pointer"
-              >
-                {isPlaying ? (
-                  <Pause className="h-5 w-5 fill-current" />
-                ) : (
-                  <Play className="h-5 w-5 fill-current ml-0.5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleNextTrack}
-                disabled={displayQueue.length <= 1}
-                aria-label="Siguiente video"
-                className="flex h-11 w-11 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-black/5 dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F] disabled:opacity-40 cursor-pointer"
-              >
-                <SkipForward className="h-5 w-5 fill-current" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleCloseMiniPlayer}
+              aria-label="Cerrar reproductor"
+              title="Cerrar reproductor (o desliza la barra)"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#606060]/80 hover:text-[#0F0F0F] hover:bg-black/5 dark:text-[#AAAAAA]/80 dark:hover:text-white dark:hover:bg-[#3F3F3F] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
       )}
@@ -1442,6 +1485,7 @@ export function MobileReproductorSkin({
           type="button"
           onClick={() => {
             setIsFabOpen(false);
+            if (isFullscreenView) void exitFullscreen();
             if (onGoHome) {
               onGoHome();
             } else {
@@ -1475,6 +1519,7 @@ export function MobileReproductorSkin({
               type="button"
               onClick={() => {
                 setIsFabOpen(false);
+                if (isFullscreenView) void exitFullscreen();
                 onBackToResults();
               }}
               aria-label="Volver atrás"
@@ -1632,7 +1677,7 @@ export function MobileReproductorSkin({
                   type="button"
                   onClick={() => {
                     setIsHeaderMenuOpen(false);
-                    setIsMinimized(true);
+                    setMinimizedState(true);
                   }}
                   className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-[#0F0F0F] hover:bg-[#F2F2F2] dark:text-[#F1F1F1] dark:hover:bg-[#272727] cursor-pointer"
                 >
@@ -1642,11 +1687,12 @@ export function MobileReproductorSkin({
 
                 <button
                   type="button"
+                  disabled={isSavingFavorite}
                   onClick={() => {
                     setIsHeaderMenuOpen(false);
                     onToggleFavorite();
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-[#0F0F0F] hover:bg-[#F2F2F2] dark:text-[#F1F1F1] dark:hover:bg-[#272727] cursor-pointer"
+                  className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-[#0F0F0F] hover:bg-[#F2F2F2] dark:text-[#F1F1F1] dark:hover:bg-[#272727] disabled:opacity-50 cursor-pointer"
                 >
                   <Star className={`h-4.5 w-4.5 ${isFavorite ? 'fill-current text-amber-400' : ''}`} />
                   <span>{isFavorite ? 'Quitar de favoritos' : 'Guardar en favoritos'}</span>

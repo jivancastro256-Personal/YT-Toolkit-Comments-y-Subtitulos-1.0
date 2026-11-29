@@ -85,6 +85,9 @@ interface YouTubeWatchViewerProps {
   onFavoriteChanged?: () => void;
   onNavigateToSearch?: (searchTerm?: string) => void;
   playlistContext?: WatchPlaylistContext | null;
+  isMinimized?: boolean;
+  onMinimizedChange?: (minimized: boolean) => void;
+  onClosePlayer?: () => void;
 }
 
 function playlistItemToSearchResult(item: PlaylistItem): YouTubeSearchResultItem {
@@ -178,6 +181,9 @@ export function YouTubeWatchViewer({
   onFavoriteChanged,
   onNavigateToSearch,
   playlistContext = null,
+  isMinimized = false,
+  onMinimizedChange,
+  onClosePlayer,
 }: YouTubeWatchViewerProps) {
   const [currentVideo, setCurrentVideo] = useState<YouTubeSearchResultItem>(video);
   const [prevPropVideoId, setPrevPropVideoId] = useState<string>(video.id);
@@ -423,7 +429,7 @@ export function YouTubeWatchViewer({
   };
 
   useEffect(() => {
-    if (isYoutubeMobileSkinActive || isViewingPauResults) return;
+    if (isYoutubeMobileSkinActive || isReproductorMobileSkinActive || isViewingPauResults) return;
     let active = true;
     const host = desktopPlayerWrapperRef.current;
     if (!host) return;
@@ -509,16 +515,16 @@ export function YouTubeWatchViewer({
       desktopYtPlayerRef.current = null;
       desktopLoadedVideoIdRef.current = null;
     };
-  }, [isYoutubeMobileSkinActive, isViewingPauResults]);
+  }, [isYoutubeMobileSkinActive, isReproductorMobileSkinActive, isViewingPauResults]);
 
   useEffect(() => {
-    if (isYoutubeMobileSkinActive) return;
+    if (isYoutubeMobileSkinActive || isReproductorMobileSkinActive) return;
     if (desktopLoadedVideoIdRef.current === currentVideo.id) return;
     desktopLoadedVideoIdRef.current = currentVideo.id;
     if (desktopYtReady && desktopYtPlayerRef.current?.loadVideoById) {
       desktopYtPlayerRef.current.loadVideoById(currentVideo.id);
     }
-  }, [currentVideo.id, desktopYtReady, isYoutubeMobileSkinActive]);
+  }, [currentVideo.id, desktopYtReady, isYoutubeMobileSkinActive, isReproductorMobileSkinActive]);
 
   const [isDescExpanded, setIsDescExpanded] = useState(false);
   const [copiedTags, setCopiedTags] = useState(false);
@@ -563,11 +569,12 @@ export function YouTubeWatchViewer({
     void getContentRepository().setSetting('mobile_autoplay_next', next);
   };
 
-  // Scroll instantáneo al tope al cargar el visor del video
+  // Scroll instantáneo al tope al cargar el visor del video (solo cuando no está minimizado en toda la app)
   useEffect(() => {
+    if (isReproductorMobileSkinActive && isMinimized) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.documentElement.scrollTo({ top: 0, behavior: 'instant' });
-  }, [currentVideo.id]);
+  }, [currentVideo.id, isReproductorMobileSkinActive, isMinimized]);
 
   // Metadatos profundos (trae la descripción original íntegra y tags completos de YouTube)
   const [fullMetadata, setFullMetadata] = useState<YouTubeVideoMetadata | null>(null);
@@ -1246,7 +1253,7 @@ export function YouTubeWatchViewer({
         const q = new URLSearchParams({
           videoId: currentVideo.id,
           q: currentVideo.title || '',
-          limit: '20',
+          limit: '25',
         });
         const res = await fetch(`/api/youtube/related?${q.toString()}`, { cache: 'no-store' });
         const data = await res.json();
@@ -1699,6 +1706,9 @@ export function YouTubeWatchViewer({
           playlist={activePlaylist}
           playlistIndex={effectivePlaylistIndex}
           onSelectPlaylistItem={handleSelectPlaylistIndex}
+          isMinimized={isMinimized}
+          onMinimizedChange={onMinimizedChange}
+          onClosePlayer={onClosePlayer}
         />
         {playlistModalEl}
       </>

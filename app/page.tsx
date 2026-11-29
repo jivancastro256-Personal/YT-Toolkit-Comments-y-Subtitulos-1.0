@@ -19,6 +19,7 @@ import { ScriptIntelligenceTab } from '@/components/ScriptIntelligenceTab';
 import { getContentRepository } from '@/lib/repository';
 import { recordAppError } from '@/lib/error-logger';
 import { readApiJson } from '@/lib/safe-fetch-json';
+import { useMobilePlayerSkin, MOBILE_SKIN_CHANGED_EVENT } from '@/lib/useMobilePlayerSkin';
 import {
   YouTubeVideoMetadata,
   VideoTranscript,
@@ -52,8 +53,10 @@ export default function HomePage() {
   const [commentsData, setCommentsData] = useState<VideoCommentsData | null>(null);
   const [activeWatchVideo, setActiveWatchVideo] = useState<YouTubeSearchResultItem | null>(null);
   const [activeWatchPlaylist, setActiveWatchPlaylist] = useState<WatchPlaylistContext | null>(null);
+  const [isWatchMinimized, setIsWatchMinimized] = useState<boolean>(false);
   const [lastOpenedPlaylistId, setLastOpenedPlaylistId] = useState<string | null>(null);
   const [resetPlaylistsSignal, setResetPlaylistsSignal] = useState(0);
+  const { isReproductorMobileSkinActive } = useMobilePlayerSkin();
 
   const [savedVideos, setSavedVideos] = useState<YouTubeVideoMetadata[]>([]);
   const [savedAiDrafts, setSavedAiDrafts] = useState<GeneratedContentItem[]>([]);
@@ -105,6 +108,20 @@ export default function HomePage() {
     mql.addEventListener('change', syncViewportAndTheme);
     return () => mql.removeEventListener('change', syncViewportAndTheme);
   }, [mobileTheme, desktopTheme]);
+
+  // Si el usuario cambia la skin en Ajustes mientras el mini reproductor está minimizado, desactivarlo
+  useEffect(() => {
+    const handleSkinChanged = (event: Event) => {
+      const custom = event as CustomEvent<{ skinId?: string }>;
+      if (custom.detail?.skinId && custom.detail.skinId !== 'skin_reproductor') {
+        setIsWatchMinimized(false);
+        setActiveWatchVideo(null);
+        setActiveWatchPlaylist(null);
+      }
+    };
+    window.addEventListener(MOBILE_SKIN_CHANGED_EVENT, handleSkinChanged);
+    return () => window.removeEventListener(MOBILE_SKIN_CHANGED_EVENT, handleSkinChanged);
+  }, []);
 
   // Capturar errores globales de ejecución y promesas no controladas para Registro de errores
   useEffect(() => {
@@ -246,6 +263,7 @@ export default function HomePage() {
   ) => {
     setActiveWatchVideo(video);
     setActiveWatchPlaylist(playlistContext ?? null);
+    setIsWatchMinimized(false);
     if (playlistContext?.playlist.id) {
       setLastOpenedPlaylistId(playlistContext.playlist.id);
     }
@@ -253,8 +271,13 @@ export default function HomePage() {
 
   // Manejador de navegación de pestañas en la barra lateral
   const handleSelectTab = (tab: TabType) => {
-    setActiveWatchVideo(null);
-    setActiveWatchPlaylist(null);
+    if (isReproductorMobileSkinActive && activeWatchVideo) {
+      setIsWatchMinimized(true);
+    } else {
+      setActiveWatchVideo(null);
+      setActiveWatchPlaylist(null);
+      setIsWatchMinimized(false);
+    }
     setPendingQuickSearch(null);
     if (tab === 'search') {
       // Volver al Buscador de Videos (#1) cerrando cualquier vista de canal o reproductor abierto
@@ -327,8 +350,13 @@ export default function HomePage() {
     if (!channelQuery.trim()) return;
     setIsChannelLoading(true);
     setChannelError(null);
-    setActiveWatchVideo(null);
-    setActiveWatchPlaylist(null);
+    if (isReproductorMobileSkinActive && activeWatchVideo) {
+      setIsWatchMinimized(true);
+    } else {
+      setActiveWatchVideo(null);
+      setActiveWatchPlaylist(null);
+      setIsWatchMinimized(false);
+    }
     setActiveTab('search');
 
     try {
@@ -446,8 +474,13 @@ export default function HomePage() {
   };
 
   const handleNavbarSearch = (searchTerm: string) => {
-    setActiveWatchVideo(null);
-    setActiveWatchPlaylist(null);
+    if (isReproductorMobileSkinActive && activeWatchVideo) {
+      setIsWatchMinimized(true);
+    } else {
+      setActiveWatchVideo(null);
+      setActiveWatchPlaylist(null);
+      setIsWatchMinimized(false);
+    }
     setActiveChannel(null);
     setChannelError(null);
     setActiveTab('search');
@@ -456,6 +489,13 @@ export default function HomePage() {
       nonce: (prev?.nonce || 0) + 1,
     }));
   };
+
+  const isExpandedWatchMode = Boolean(
+    activeWatchVideo && !(isReproductorMobileSkinActive && isWatchMinimized)
+  );
+  const isMiniPlayerDocked = Boolean(
+    activeWatchVideo && isReproductorMobileSkinActive && isWatchMinimized
+  );
 
   return (
     <div className="min-h-screen bg-white text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-[#F1F1F1] flex flex-col transition-colors duration-200">
@@ -492,20 +532,32 @@ export default function HomePage() {
         <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
           <main
             className={`flex-1 w-full mx-auto px-4 sm:px-6 ${
-              activeTab === 'home' && !activeWatchVideo
-                ? 'max-w-[2400px] pb-8 pt-0'
-                : activeWatchVideo
+              activeTab === 'home' && !isExpandedWatchMode
+                ? `max-w-[2400px] pt-0 ${isMiniPlayerDocked ? 'pb-28' : 'pb-8'}`
+                : isExpandedWatchMode
                 ? 'max-w-[1720px] pt-3 pb-8'
-                : 'max-w-7xl py-5 sm:py-6'
+                : `max-w-7xl py-5 sm:py-6 ${isMiniPlayerDocked ? 'pb-28' : ''}`
             }`}
           >
-            {activeWatchVideo ? (
+            {activeWatchVideo && (
               <YouTubeWatchViewer
                 video={activeWatchVideo}
                 playlistContext={activeWatchPlaylist}
-                onBackToResults={() => {
+                isMinimized={isReproductorMobileSkinActive ? isWatchMinimized : false}
+                onMinimizedChange={setIsWatchMinimized}
+                onClosePlayer={() => {
                   setActiveWatchVideo(null);
                   setActiveWatchPlaylist(null);
+                  setIsWatchMinimized(false);
+                }}
+                onBackToResults={() => {
+                  if (isReproductorMobileSkinActive) {
+                    setIsWatchMinimized(true);
+                  } else {
+                    setActiveWatchVideo(null);
+                    setActiveWatchPlaylist(null);
+                    setIsWatchMinimized(false);
+                  }
                 }}
                 onGoHome={() => handleSelectTab('home')}
                 apiKey={apiKey}
@@ -519,8 +571,9 @@ export default function HomePage() {
                   }
                 }}
               />
-            ) : (
-              <>
+            )}
+
+            <div className={isExpandedWatchMode ? 'hidden' : ''}>
                 {/* TAB 0: INICIO (Nueva pantalla principal estilo YouTube 4 columnas + chips dinámicos) */}
                 {activeTab === 'home' && (
                   <HomeFeedTab
@@ -550,6 +603,7 @@ export default function HomePage() {
                       onBack={() => {
                         setActiveChannel(null);
                       }}
+                      onSelectVideoForWatch={(video) => handleOpenWatchVideo(video)}
                       onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
                       apiKey={apiKey}
                       onChannelFavoriteChanged={refreshLibraryData}
@@ -561,6 +615,7 @@ export default function HomePage() {
                       onAnalyzeVideo={handleAnalyze}
                       onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
                       onOpenChannel={handleOpenChannel}
+                      onOpenVideoWatch={(video) => handleOpenWatchVideo(video)}
                       channelError={channelError}
                       apiKey={apiKey}
                       hasApiKey={Boolean(apiKey)}
@@ -709,8 +764,7 @@ export default function HomePage() {
               onNavigateHome={() => handleSelectTab('home')}
             />
           )}
-            </>
-          )}
+            </div>
         </main>
 
         {/* Footer minimalista */}

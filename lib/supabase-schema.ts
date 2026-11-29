@@ -302,7 +302,7 @@ VALUES
   (
     'skin_reproductor',
     'Skin Reproductor',
-    'Barra superior completa con reproductor estático arriba, saltos acumulables de ±5s, cola de 20 videos relacionados con modo Al azar, minimización continua a mini reproductor inferior y fullscreen horizontal.',
+    'Barra superior completa con reproductor estático arriba, saltos acumulables de ±5s, cola de 25 videos relacionados con modo Al azar, mini reproductor continuo en toda la app y fullscreen horizontal.',
     'Skin #2 · Reproductor',
     FALSE,
     TRUE,

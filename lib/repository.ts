@@ -407,7 +407,7 @@ const DEFAULT_FALLBACK_MOBILE_SKINS: MobilePlayerSkinRecord[] = [
     id: 'skin_reproductor',
     name: 'Skin Reproductor',
     description:
-      'Skin #2: barra superior completa con reproductor estático arriba, saltos acumulables de ±5s, cola de 20 videos relacionados con modo Al azar, mini reproductor continuo inferior y fullscreen horizontal.',
+      'Skin #2: barra superior completa con reproductor estático arriba, saltos acumulables de ±5s, cola de 25 videos relacionados con modo Al azar, mini reproductor continuo en toda la app y fullscreen horizontal.',
     badgeLabel: 'Skin #2',
     isActive: false,
     isEnabled: true,
