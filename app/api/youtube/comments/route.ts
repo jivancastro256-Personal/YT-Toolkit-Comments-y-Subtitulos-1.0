@@ -1,9 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'crypto';
 import { YouTubeCommentItem, VideoCommentsData, YouTubeCommentReply } from '@/lib/types';
 import { configureYoutubei, Innertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
 export const dynamic = 'force-dynamic';
+
+type InnertubeCommentsFeed = Awaited<ReturnType<Innertube['getComments']>>;
+type InnertubeCommentThread = InnertubeCommentsFeed['contents'][number];
+
+interface InnertubeSession {
+  provider: 'innertube';
+  videoId: string;
+  feed: InnertubeCommentsFeed;
+  bufferedThreads: InnertubeCommentThread[];
+  seenIds: Set<string>;
+  officialHeaderCount: number;
+  createdAt: number;
+}
+
+interface YtApiSession {
+  provider: 'ytapi';
+  videoId: string;
+  nextPageToken?: string;
+  bufferedComments: YouTubeCommentItem[];
+  seenIds: Set<string>;
+  officialCommentCount: number;
+  createdAt: number;
+}
+
+type CommentPaginationSession = InnertubeSession | YtApiSession;
+
+const SESSION_TTL_MS = 15 * 60 * 1000;
+const MAX_SESSIONS = 60;
+const paginationCache = new Map<string, CommentPaginationSession>();
+
+function cleanupPaginationCache() {
+  const now = Date.now();
+  for (const [key, session] of paginationCache.entries()) {
+    if (now - session.createdAt > SESSION_TTL_MS) {
+      paginationCache.delete(key);
+    }
+  }
+  while (paginationCache.size >= MAX_SESSIONS) {
+    const oldestKey = paginationCache.keys().next().value;
+    if (!oldestKey) break;
+    paginationCache.delete(oldestKey);
+  }
+}
+
+function saveSession(session: CommentPaginationSession, preferredCursor?: string): string {
+  cleanupPaginationCache();
+  const cursor = preferredCursor || randomUUID();
+  session.createdAt = Date.now();
+  paginationCache.set(cursor, session);
+  return cursor;
+}
 
 function parseCompactCount(raw: string | number | undefined | null): number {
   if (typeof raw === 'number') return isNaN(raw) ? 0 : Math.max(0, Math.round(raw));
@@ -30,6 +82,147 @@ function computeTotalWithReplies(comments: YouTubeCommentItem[]): number {
   );
 }
 
+function appendValidUniqueThreads(
+  source: InnertubeCommentThread[],
+  target: InnertubeCommentThread[],
+  seenIds: Set<string>
+) {
+  for (const thread of source) {
+    const c = thread.comment;
+    if (!c) continue;
+    const text = c.content?.toString() || '';
+    if (!text) continue;
+    const commentId = c.comment_id;
+    if (!commentId) continue;
+    if (seenIds.has(commentId)) continue;
+    seenIds.add(commentId);
+    target.push(thread);
+  }
+}
+
+async function fetchRepliesForBatch(
+  batchThreads: InnertubeCommentThread[]
+): Promise<Map<string, YouTubeCommentReply[]>> {
+  const threadsWithReplies = batchThreads
+    .filter((t) => t.has_replies || parseCompactCount(t.comment?.reply_count?.toString()) > 0)
+    .slice(0, 25);
+
+  const repliesMap = new Map<string, YouTubeCommentReply[]>();
+  if (threadsWithReplies.length === 0) return repliesMap;
+
+  const repliesDeadline = Date.now() + 2500;
+  const batchSize = 8;
+  for (let i = 0; i < threadsWithReplies.length && Date.now() < repliesDeadline; i += batchSize) {
+    const batch = threadsWithReplies.slice(i, i + batchSize);
+    await Promise.allSettled(
+      batch.map(async (thread) => {
+        const parentId = thread.comment?.comment_id;
+        if (!parentId) return;
+        const repFeed = await Promise.race([
+          thread.getReplies(),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1800)),
+        ]);
+        if (repFeed && Array.isArray(repFeed.replies)) {
+          const mapped: YouTubeCommentReply[] = [];
+          for (const r of repFeed.replies) {
+            const rc = r.comment;
+            if (!rc) continue;
+            const text = rc.content?.toString() || '';
+            if (!text) continue;
+            mapped.push({
+              id: rc.comment_id || Math.random().toString(36).substring(2),
+              authorName: (rc.author?.name || 'Usuario de YouTube').replace(/^@/, ''),
+              authorProfileImageUrl:
+                rc.author?.avatar_thumbnail_url || rc.author?.thumbnails?.[0]?.url || '',
+              authorChannelUrl: rc.author?.id
+                ? `https://youtube.com/channel/${rc.author.id}`
+                : '',
+              text,
+              likeCount: parseCompactCount(rc.like_count?.toString()),
+              publishedAt: rc.published_time || 'Reciente',
+            });
+          }
+          if (mapped.length > 0) {
+            repliesMap.set(parentId, mapped);
+          }
+        }
+      })
+    );
+  }
+  return repliesMap;
+}
+
+function mapInnertubeThreads(
+  threads: InnertubeCommentThread[],
+  repliesMap: Map<string, YouTubeCommentReply[]>
+): YouTubeCommentItem[] {
+  const mappedComments: YouTubeCommentItem[] = [];
+  for (const thread of threads) {
+    const c = thread.comment;
+    if (!c) continue;
+    const commentId = c.comment_id || 'c_' + Math.random().toString(36).substring(2);
+    const text = c.content?.toString() || '';
+    if (!text) continue;
+
+    const replyCountParsed = parseCompactCount(c.reply_count?.toString());
+    const replies = repliesMap.get(commentId) || [];
+
+    mappedComments.push({
+      id: commentId,
+      authorName: (c.author?.name || c.author_button_a11y || 'Usuario de YouTube').replace(
+        /^@/,
+        ''
+      ),
+      authorProfileImageUrl:
+        c.author?.avatar_thumbnail_url || c.author?.thumbnails?.[0]?.url || '',
+      authorChannelUrl: c.author?.id ? `https://youtube.com/channel/${c.author.id}` : '',
+      text,
+      likeCount: parseCompactCount(c.like_count?.toString()),
+      publishedAt: c.published_time || 'Reciente',
+      replyCount: Math.max(replyCountParsed, replies.length),
+      replies,
+    });
+  }
+  return mappedComments;
+}
+
+function mapYtApiItems(items: any[]): YouTubeCommentItem[] {
+  const result: YouTubeCommentItem[] = [];
+  for (const item of items) {
+    const top = item.snippet?.topLevelComment?.snippet || {};
+    const rawReplies = item.replies?.comments || [];
+    const replies: YouTubeCommentReply[] = rawReplies.map((r: any) => {
+      const rSnippet = r.snippet || {};
+      return {
+        id: r.id || Math.random().toString(36).substring(2),
+        authorName: rSnippet.authorDisplayName || 'Usuario de YouTube',
+        authorProfileImageUrl: rSnippet.authorProfileImageUrl || '',
+        authorChannelUrl: rSnippet.authorChannelUrl || '',
+        text: rSnippet.textDisplay
+          ? rSnippet.textDisplay.replace(/<[^>]+>/g, '').trim()
+          : rSnippet.textOriginal || '',
+        likeCount: rSnippet.likeCount || 0,
+        publishedAt: rSnippet.publishedAt || new Date().toISOString(),
+      };
+    });
+
+    result.push({
+      id: item.id || Math.random().toString(36).substring(2),
+      authorName: top.authorDisplayName || 'Usuario de YouTube',
+      authorProfileImageUrl: top.authorProfileImageUrl || '',
+      authorChannelUrl: top.authorChannelUrl || '',
+      text: top.textDisplay
+        ? top.textDisplay.replace(/<[^>]+>/g, '').trim()
+        : top.textOriginal || '',
+      likeCount: top.likeCount || 0,
+      publishedAt: top.publishedAt || new Date().toISOString(),
+      replyCount: item.snippet?.totalReplyCount || replies.length || 0,
+      replies,
+    });
+  }
+  return result;
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const videoId = searchParams.get('videoId');
@@ -40,8 +233,22 @@ export async function GET(req: NextRequest) {
     resolvedSecrets.youtubeApiKey;
 
   const rawMax = searchParams.get('max');
+  const rawLimit = searchParams.get('limit');
+  const rawOffset = searchParams.get('offset');
+  const cursor = searchParams.get('cursor');
+
   const maxCommentsParam = rawMax === 'all' ? 10000 : parseInt(rawMax || '1500', 10);
-  const targetMax = isNaN(maxCommentsParam) ? 1500 : Math.min(Math.max(maxCommentsParam, 100), 10000);
+  const targetMax = isNaN(maxCommentsParam)
+    ? 1500
+    : Math.min(Math.max(maxCommentsParam, 1), 10000);
+
+  const parsedLimit = rawLimit ? parseInt(rawLimit, 10) : NaN;
+  const pageLimit = !isNaN(parsedLimit)
+    ? Math.min(Math.max(parsedLimit, 1), 10000)
+    : targetMax;
+
+  const parsedOffset = rawOffset ? parseInt(rawOffset, 10) : 0;
+  const offset = !isNaN(parsedOffset) && parsedOffset > 0 ? parsedOffset : 0;
 
   if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
     return NextResponse.json(
@@ -50,15 +257,142 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  // 0. Continuación directa desde sesión en caché si hay cursor válido
+  if (cursor) {
+    const existingSession = paginationCache.get(cursor);
+    if (existingSession && existingSession.videoId === videoId) {
+      if (existingSession.provider === 'ytapi' && apiKey) {
+        try {
+          const collected = [...existingSession.bufferedComments];
+          let nextPageToken = existingSession.nextPageToken;
+          let pageCount = 0;
+          const MAX_PAGES = Math.ceil(pageLimit / 100) + 2;
+
+          while (collected.length < pageLimit && nextPageToken && pageCount < MAX_PAGES) {
+            const apiUrl = `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet,replies&videoId=${videoId}&maxResults=100&order=relevance&pageToken=${encodeURIComponent(
+              nextPageToken
+            )}&key=${encodeURIComponent(apiKey)}`;
+            const apiRes = await fetch(apiUrl, {
+              cache: 'no-store',
+              signal: AbortSignal.timeout(10000),
+            });
+            if (!apiRes.ok) break;
+            const data = await apiRes.json();
+            const mapped = mapYtApiItems(data.items || []);
+            for (const c of mapped) {
+              if (!existingSession.seenIds.has(c.id)) {
+                existingSession.seenIds.add(c.id);
+                collected.push(c);
+              }
+            }
+            nextPageToken = data.nextPageToken;
+            pageCount++;
+          }
+
+          const batch = collected.slice(0, pageLimit);
+          const leftover = collected.slice(pageLimit);
+          const hasMore = leftover.length > 0 || Boolean(nextPageToken);
+
+          let nextCursor: string | null = null;
+          if (hasMore) {
+            existingSession.bufferedComments = leftover;
+            existingSession.nextPageToken = nextPageToken;
+            nextCursor = saveSession(existingSession, cursor);
+          } else {
+            paginationCache.delete(cursor);
+          }
+
+          return NextResponse.json(
+            {
+              videoId,
+              totalResults: Math.max(
+                existingSession.officialCommentCount,
+                computeTotalWithReplies(batch)
+              ),
+              comments: batch,
+              hasMore,
+              nextCursor,
+              fetchedAt: Date.now(),
+            } satisfies VideoCommentsData,
+            { headers: { 'Cache-Control': 'no-store' } }
+          );
+        } catch {
+          // Si falla cursor ytapi, caerá al flujo con offset
+        }
+      } else if (existingSession.provider === 'innertube') {
+        try {
+          const collectedThreads: InnertubeCommentThread[] = [...existingSession.bufferedThreads];
+          let feed = existingSession.feed;
+          const startedAt = Date.now();
+          const maxPages = Math.min(Math.ceil(pageLimit / 20) + 5, 60);
+          let page = 0;
+
+          while (
+            feed.has_continuation &&
+            collectedThreads.length < pageLimit &&
+            page < maxPages &&
+            Date.now() - startedAt < 11000
+          ) {
+            try {
+              feed = await feed.getContinuation();
+              if (!feed.contents || feed.contents.length === 0) break;
+              appendValidUniqueThreads(feed.contents, collectedThreads, existingSession.seenIds);
+              page++;
+            } catch {
+              break;
+            }
+          }
+
+          const batchThreads = collectedThreads.slice(0, pageLimit);
+          const leftoverThreads = collectedThreads.slice(pageLimit);
+          const hasMore = leftoverThreads.length > 0 || Boolean(feed.has_continuation);
+
+          let nextCursor: string | null = null;
+          if (hasMore) {
+            existingSession.feed = feed;
+            existingSession.bufferedThreads = leftoverThreads;
+            nextCursor = saveSession(existingSession, cursor);
+          } else {
+            paginationCache.delete(cursor);
+          }
+
+          const repliesMap = await fetchRepliesForBatch(batchThreads);
+          const mappedBatch = mapInnertubeThreads(batchThreads, repliesMap);
+
+          return NextResponse.json(
+            {
+              videoId,
+              totalResults: Math.max(
+                existingSession.officialHeaderCount,
+                computeTotalWithReplies(mappedBatch),
+                mappedBatch.length
+              ),
+              comments: mappedBatch,
+              hasMore,
+              nextCursor,
+              fetchedAt: Date.now(),
+            } satisfies VideoCommentsData,
+            { headers: { 'Cache-Control': 'no-store' } }
+          );
+        } catch {
+          // Si falla cursor innertube, caerá al flujo con offset
+        }
+      }
+    }
+  }
+
+  const needTotal = offset + pageLimit;
+
   // 1. Intentar YouTube Data API v3 oficial (si hay clave configurada)
   // Si falla por credenciales/cuota/API key no soportada, continúa automáticamente al paso 2 (Innertube).
   if (apiKey) {
     try {
       let nextPageToken: string | undefined = undefined;
       const allComments: YouTubeCommentItem[] = [];
+      const seenIds = new Set<string>();
       let officialCommentCount = 0;
       let pageCount = 0;
-      const MAX_PAGES = Math.ceil(targetMax / 100);
+      const MAX_PAGES = Math.ceil(needTotal / 100) + 1;
 
       const statsPromise = fetch(
         `https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${videoId}&key=${encodeURIComponent(
@@ -95,6 +429,8 @@ export async function GET(req: NextRequest) {
               totalResults: 0,
               comments: [],
               commentsDisabled: true,
+              hasMore: false,
+              nextCursor: null,
               fetchedAt: Date.now(),
             });
           }
@@ -105,55 +441,47 @@ export async function GET(req: NextRequest) {
           break;
         }
 
-        const items = data.items || [];
-        for (const item of items) {
-          const top = item.snippet?.topLevelComment?.snippet || {};
-          const rawReplies = item.replies?.comments || [];
-          const replies: YouTubeCommentReply[] = rawReplies.map((r: any) => {
-            const rSnippet = r.snippet || {};
-            return {
-              id: r.id || Math.random().toString(36).substring(2),
-              authorName: rSnippet.authorDisplayName || 'Usuario de YouTube',
-              authorProfileImageUrl: rSnippet.authorProfileImageUrl || '',
-              authorChannelUrl: rSnippet.authorChannelUrl || '',
-              text: rSnippet.textDisplay
-                ? rSnippet.textDisplay.replace(/<[^>]+>/g, '').trim()
-                : rSnippet.textOriginal || '',
-              likeCount: rSnippet.likeCount || 0,
-              publishedAt: rSnippet.publishedAt || new Date().toISOString(),
-            };
-          });
-
-          allComments.push({
-            id: item.id || Math.random().toString(36).substring(2),
-            authorName: top.authorDisplayName || 'Usuario de YouTube',
-            authorProfileImageUrl: top.authorProfileImageUrl || '',
-            authorChannelUrl: top.authorChannelUrl || '',
-            text: top.textDisplay
-              ? top.textDisplay.replace(/<[^>]+>/g, '').trim()
-              : top.textOriginal || '',
-            likeCount: top.likeCount || 0,
-            publishedAt: top.publishedAt || new Date().toISOString(),
-            replyCount: item.snippet?.totalReplyCount || replies.length || 0,
-            replies,
-          });
+        const mapped = mapYtApiItems(data.items || []);
+        for (const c of mapped) {
+          if (!seenIds.has(c.id)) {
+            seenIds.add(c.id);
+            allComments.push(c);
+          }
         }
 
         nextPageToken = data.nextPageToken;
         pageCount++;
 
-        if (allComments.length >= targetMax) {
+        if (allComments.length >= needTotal) {
           break;
         }
       } while (nextPageToken && pageCount < MAX_PAGES);
 
       officialCommentCount = await statsPromise;
-      const totalWithReplies = computeTotalWithReplies(allComments);
+      const batch = allComments.slice(offset, offset + pageLimit);
+      const leftover = allComments.slice(offset + pageLimit);
+      const hasMore = leftover.length > 0 || Boolean(nextPageToken);
+
+      const nextCursor = hasMore
+        ? saveSession({
+            provider: 'ytapi',
+            videoId,
+            nextPageToken,
+            bufferedComments: leftover,
+            seenIds,
+            officialCommentCount,
+            createdAt: Date.now(),
+          })
+        : null;
+
+      const totalWithReplies = computeTotalWithReplies(batch);
 
       const commentsData: VideoCommentsData = {
         videoId,
-        totalResults: Math.max(officialCommentCount, totalWithReplies, allComments.length),
-        comments: allComments,
+        totalResults: Math.max(officialCommentCount, totalWithReplies, batch.length),
+        comments: batch,
+        hasMore,
+        nextCursor,
         fetchedAt: Date.now(),
       };
 
@@ -173,100 +501,48 @@ export async function GET(req: NextRequest) {
     let commentsFeed = await yt.getComments(videoId);
 
     const officialHeaderCount = parseCompactCount(commentsFeed.header?.comments_count?.toString());
-    const rawThreads = [...(commentsFeed.contents || [])];
+    const collectedThreads: InnertubeCommentThread[] = [];
+    const seenIds = new Set<string>();
+    appendValidUniqueThreads(commentsFeed.contents || [], collectedThreads, seenIds);
 
     const startedAt = Date.now();
-    const maxPages = Math.min(Math.ceil(targetMax / 20), 60);
+    const maxPages = Math.min(Math.ceil(needTotal / 20) + 5, 120);
     let page = 1;
 
     while (
       commentsFeed.has_continuation &&
-      rawThreads.length < targetMax &&
+      collectedThreads.length < needTotal &&
       page < maxPages &&
-      Date.now() - startedAt < 10000
+      Date.now() - startedAt < 11000
     ) {
       try {
         commentsFeed = await commentsFeed.getContinuation();
         if (!commentsFeed.contents || commentsFeed.contents.length === 0) break;
-        rawThreads.push(...commentsFeed.contents);
+        appendValidUniqueThreads(commentsFeed.contents, collectedThreads, seenIds);
         page++;
       } catch {
         break;
       }
     }
 
-    const threadsWithReplies = rawThreads
-      .filter((t) => t.has_replies || parseCompactCount(t.comment?.reply_count?.toString()) > 0)
-      .slice(0, 25);
+    const batchThreads = collectedThreads.slice(offset, offset + pageLimit);
+    const leftoverThreads = collectedThreads.slice(offset + pageLimit);
+    const hasMore = leftoverThreads.length > 0 || Boolean(commentsFeed.has_continuation);
 
-    const repliesMap = new Map<string, YouTubeCommentReply[]>();
-    if (threadsWithReplies.length > 0) {
-      const repliesDeadline = Date.now() + 2500;
-      const batchSize = 8;
-      for (let i = 0; i < threadsWithReplies.length && Date.now() < repliesDeadline; i += batchSize) {
-        const batch = threadsWithReplies.slice(i, i + batchSize);
-        await Promise.allSettled(
-          batch.map(async (thread) => {
-            const parentId = thread.comment?.comment_id;
-            if (!parentId) return;
-            const repFeed = await Promise.race([
-              thread.getReplies(),
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), 1800)),
-            ]);
-            if (repFeed && Array.isArray(repFeed.replies)) {
-              const mapped: YouTubeCommentReply[] = [];
-              for (const r of repFeed.replies) {
-                const rc = r.comment;
-                if (!rc) continue;
-                const text = rc.content?.toString() || '';
-                if (!text) continue;
-                mapped.push({
-                  id: rc.comment_id || Math.random().toString(36).substring(2),
-                  authorName: (rc.author?.name || 'Usuario de YouTube').replace(/^@/, ''),
-                  authorProfileImageUrl: rc.author?.avatar_thumbnail_url || rc.author?.thumbnails?.[0]?.url || '',
-                  authorChannelUrl: rc.author?.id ? `https://youtube.com/channel/${rc.author.id}` : '',
-                  text,
-                  likeCount: parseCompactCount(rc.like_count?.toString()),
-                  publishedAt: rc.published_time || 'Reciente',
-                });
-              }
-              if (mapped.length > 0) {
-                repliesMap.set(parentId, mapped);
-              }
-            }
-          })
-        );
-      }
-    }
+    const nextCursor = hasMore
+      ? saveSession({
+          provider: 'innertube',
+          videoId,
+          feed: commentsFeed,
+          bufferedThreads: leftoverThreads,
+          seenIds,
+          officialHeaderCount,
+          createdAt: Date.now(),
+        })
+      : null;
 
-    const mappedComments: YouTubeCommentItem[] = [];
-    const seenIds = new Set<string>();
-
-    for (const thread of rawThreads) {
-      const c = thread.comment;
-      if (!c) continue;
-      const commentId = c.comment_id || ('c_' + Math.random().toString(36).substring(2));
-      if (seenIds.has(commentId)) continue;
-      seenIds.add(commentId);
-
-      const text = c.content?.toString() || '';
-      if (!text) continue;
-
-      const replyCountParsed = parseCompactCount(c.reply_count?.toString());
-      const replies = repliesMap.get(commentId) || [];
-
-      mappedComments.push({
-        id: commentId,
-        authorName: (c.author?.name || c.author_button_a11y || 'Usuario de YouTube').replace(/^@/, ''),
-        authorProfileImageUrl: c.author?.avatar_thumbnail_url || c.author?.thumbnails?.[0]?.url || '',
-        authorChannelUrl: c.author?.id ? `https://youtube.com/channel/${c.author.id}` : '',
-        text,
-        likeCount: parseCompactCount(c.like_count?.toString()),
-        publishedAt: c.published_time || 'Reciente',
-        replyCount: Math.max(replyCountParsed, replies.length),
-        replies,
-      });
-    }
+    const repliesMap = await fetchRepliesForBatch(batchThreads);
+    const mappedComments = mapInnertubeThreads(batchThreads, repliesMap);
 
     // Si yt.getComments respondió correctamente (con header válido), aunque el video tenga 0 comentarios reales,
     // devolvemos 0 comentarios reales en lugar de caer a error/API Key requerida.
@@ -279,9 +555,11 @@ export async function GET(req: NextRequest) {
             ? 0
             : Math.max(officialHeaderCount, totalWithReplies, mappedComments.length),
         comments: mappedComments,
-        commentsDisabled: !commentsFeed.header && mappedComments.length === 0,
+        commentsDisabled: !commentsFeed.header && mappedComments.length === 0 && offset === 0,
+        hasMore,
+        nextCursor,
         fetchedAt: Date.now(),
-      },
+      } satisfies VideoCommentsData,
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (err: unknown) {
@@ -293,12 +571,17 @@ export async function GET(req: NextRequest) {
           totalResults: 0,
           comments: [],
           commentsDisabled: true,
+          hasMore: false,
+          nextCursor: null,
           fetchedAt: Date.now(),
         },
         { headers: { 'Cache-Control': 'no-store' } }
       );
     }
-    console.warn('youtubei.js comentarios falló, intentando fallback HTML/Invidious:', (err as Error).message);
+    console.warn(
+      'youtubei.js comentarios falló, intentando fallback HTML/Invidious:',
+      (err as Error).message
+    );
   }
 
   // 3. Fallback directo HTML Innertube (Sin API Key)
@@ -340,27 +623,32 @@ export async function GET(req: NextRequest) {
             videoId,
             totalResults: 0,
             comments: [],
+            hasMore: false,
+            nextCursor: null,
             fetchedAt: Date.now(),
           });
         }
 
         if (continuation) {
-          const innertubeRes = await fetch(`https://www.youtube.com/youtubei/v1/next?key=${apiKeyMatch[1]}`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-              'X-YouTube-Client-Name': '1',
-              'X-YouTube-Client-Version': '2.20240101.01.00',
-            },
-            body: JSON.stringify({
-              context: {
-                client: { hl: 'es', gl: 'ES', clientName: 'WEB', clientVersion: '2.20240101.01.00' },
+          const innertubeRes = await fetch(
+            `https://www.youtube.com/youtubei/v1/next?key=${apiKeyMatch[1]}`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                'X-YouTube-Client-Name': '1',
+                'X-YouTube-Client-Version': '2.20240101.01.00',
               },
-              continuation,
-            }),
-            signal: AbortSignal.timeout(9000),
-          });
+              body: JSON.stringify({
+                context: {
+                  client: { hl: 'es', gl: 'ES', clientName: 'WEB', clientVersion: '2.20240101.01.00' },
+                },
+                continuation,
+              }),
+              signal: AbortSignal.timeout(9000),
+            }
+          );
 
           if (innertubeRes.ok) {
             const nextData = await innertubeRes.json();
@@ -371,7 +659,10 @@ export async function GET(req: NextRequest) {
               const payload = m.payload?.commentEntityPayload;
               if (payload && payload.properties?.content?.content) {
                 const text = payload.properties.content.content;
-                const author = payload.author?.displayName || payload.properties.authorButtonA11y || 'Usuario de YouTube';
+                const author =
+                  payload.author?.displayName ||
+                  payload.properties.authorButtonA11y ||
+                  'Usuario de YouTube';
                 const avatar = payload.author?.avatarThumbnailUrl || '';
                 const publishedAt = payload.properties.publishedTime || 'Reciente';
                 const likeCountText = payload.toolbar?.likeCountNotliked || '0';
@@ -380,10 +671,12 @@ export async function GET(req: NextRequest) {
                 const repliesCount = parseCompactCount(replyCountText);
 
                 directComments.push({
-                  id: payload.properties.commentId || ('c_' + Math.random().toString(36).substring(2)),
+                  id: payload.properties.commentId || 'c_' + Math.random().toString(36).substring(2),
                   authorName: author.replace(/^@/, ''),
                   authorProfileImageUrl: avatar,
-                  authorChannelUrl: payload.author?.channelId ? `https://youtube.com/channel/${payload.author.channelId}` : '',
+                  authorChannelUrl: payload.author?.channelId
+                    ? `https://youtube.com/channel/${payload.author.channelId}`
+                    : '',
                   text,
                   likeCount: likes,
                   publishedAt,
@@ -393,10 +686,13 @@ export async function GET(req: NextRequest) {
               }
             }
 
+            const batch = directComments.slice(offset, offset + pageLimit);
             return NextResponse.json({
               videoId,
               totalResults: computeTotalWithReplies(directComments),
-              comments: directComments,
+              comments: batch,
+              hasMore: directComments.length > offset + pageLimit,
+              nextCursor: null,
               fetchedAt: Date.now(),
             });
           }
@@ -404,7 +700,10 @@ export async function GET(req: NextRequest) {
       }
     }
   } catch (err: unknown) {
-    console.warn('Extracción directa de comentarios falló, intentando Invidious:', (err as Error).message);
+    console.warn(
+      'Extracción directa de comentarios falló, intentando Invidious:',
+      (err as Error).message
+    );
   }
 
   // 4. Fallback a instancias públicas de Invidious
@@ -450,10 +749,13 @@ export async function GET(req: NextRequest) {
           };
         });
 
+        const batch = comments.slice(offset, offset + pageLimit);
         return NextResponse.json({
           videoId,
           totalResults: Math.max(invData.commentCount || 0, computeTotalWithReplies(comments)),
-          comments,
+          comments: batch,
+          hasMore: comments.length > offset + pageLimit,
+          nextCursor: null,
           fetchedAt: Date.now(),
         });
       }
@@ -470,6 +772,8 @@ export async function GET(req: NextRequest) {
       requiresApiKey: true,
       comments: [],
       totalResults: 0,
+      hasMore: false,
+      nextCursor: null,
     },
     { status: 502 }
   );

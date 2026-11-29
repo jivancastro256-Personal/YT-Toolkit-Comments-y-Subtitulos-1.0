@@ -112,6 +112,9 @@ export interface MobileYouTubeWatchSkinProps {
   isLoadingComments: boolean;
   commentsDisabled: boolean;
   commentsError: string | null;
+  hasMoreComments: boolean;
+  isLoadingMoreComments: boolean;
+  commentsLoadMoreError?: string | null;
   commentsViewMode: 'normal' | 'live';
   commentsSortBy: 'top' | 'newest' | 'oldest';
   expandedReplyThreads: Set<string>;
@@ -122,6 +125,7 @@ export interface MobileYouTubeWatchSkinProps {
   autoplayNext: boolean;
   onToggleAutoplayNext: (next: boolean) => void;
   onLoadMoreRelated: () => void;
+  onLoadMoreComments: () => void;
   onSelectVideo: (nextVideo: YouTubeSearchResultItem) => void;
   onBackToResults: () => void;
   onNavigateToSearch: (searchTerm?: string) => void;
@@ -164,6 +168,9 @@ export function MobileYouTubeWatchSkin({
   isLoadingComments,
   commentsDisabled,
   commentsError,
+  hasMoreComments,
+  isLoadingMoreComments,
+  commentsLoadMoreError,
   commentsViewMode,
   commentsSortBy,
   expandedReplyThreads,
@@ -174,6 +181,7 @@ export function MobileYouTubeWatchSkin({
   autoplayNext,
   onToggleAutoplayNext,
   onLoadMoreRelated,
+  onLoadMoreComments,
   onSelectVideo,
   onBackToResults,
   onNavigateToSearch,
@@ -766,7 +774,8 @@ export function MobileYouTubeWatchSkin({
                     <span>Cargando comentarios sincronizados...</span>
                   </div>
                 ) : sortedComments.length > 0 ? (
-                  sortedComments.map((comment) => {
+                  <>
+                  {sortedComments.map((comment) => {
                     const hasReplies = comment.replies && comment.replies.length > 0;
                     const replyCount = comment.replyCount || comment.replies?.length || 0;
                     const isRepliesExpanded = expandedReplyThreads.has(comment.id);
@@ -861,7 +870,36 @@ export function MobileYouTubeWatchSkin({
                         </div>
                       </div>
                     );
-                  })
+                  })}
+
+                  {hasMoreComments && (
+                    <div className="pt-2 flex flex-col items-center gap-2">
+                      {commentsLoadMoreError && (
+                        <p className="text-[11px] text-rose-600 dark:text-rose-400 text-center">
+                          {commentsLoadMoreError}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onLoadMoreComments}
+                        disabled={isLoadingMoreComments}
+                        className="w-full flex items-center justify-center gap-2 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] border border-black/10 text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#333333] dark:border-white/10 py-2.5 px-4 text-xs font-semibold dark:text-white transition-colors disabled:opacity-60 cursor-pointer"
+                      >
+                        {isLoadingMoreComments ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-white" />
+                            <span>Cargando más comentarios...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Mostrar más comentarios</span>
+                            <ChevronDown className="h-4 w-4" />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                  </>
                 ) : (
                   <div className="py-6 text-center space-y-2">
                     {commentsError ? (
@@ -972,8 +1010,8 @@ export function MobileYouTubeWatchSkin({
                 </div>
               </div>
 
-              {/* Lista de videos dentro de la playlist */}
-              <div className="max-h-80 overflow-y-auto divide-y divide-black/5 dark:divide-white/5">
+              {/* Lista completa de videos dentro de la playlist */}
+              <div className="divide-y divide-black/5 dark:divide-white/5">
                 {playlist.items.map((item, idx) => {
                   const isCurrent = idx === playlistIndex;
                   const isDragging = draggedPlaylistIdx === idx;

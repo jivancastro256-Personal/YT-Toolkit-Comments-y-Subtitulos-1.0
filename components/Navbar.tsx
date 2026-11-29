@@ -7,7 +7,6 @@ import {
   Search,
   X,
   Plus,
-  Bell,
   Download,
   BrainCircuit,
   ListMusic,
@@ -160,7 +159,7 @@ export function Navbar({
           </div>
         </form>
 
-        {/* Derecha: Botón móvil de búsqueda + Acción personalizada + Campana decorativa + Avatar */}
+        {/* Derecha: Botón móvil de búsqueda + Acción personalizada + Avatar */}
         {!isMobileSearchExpanded && (
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
@@ -176,12 +175,12 @@ export function Navbar({
               <PWAInstallButton variant="navbar" />
             </div>
 
-            {/* Botón de acción personalizado (reemplaza el botón "+ Crear") */}
-            <div className="relative" ref={actionMenuRef}>
+            {/* Botón de acción personalizado (reemplaza el botón "+ Crear", oculto en móvil para hacer espacio) */}
+            <div className="relative hidden sm:block" ref={actionMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsActionMenuOpen((prev) => !prev)}
-                className="flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] active:scale-[0.98] text-[#0F0F0F] dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 text-[13px] font-medium transition-all cursor-pointer"
+                className="hidden sm:flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] active:scale-[0.98] text-[#0F0F0F] dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 text-[13px] font-medium transition-all cursor-pointer"
                 title="Acciones rápidas del Toolkit"
               >
                 <Plus className="h-4 w-4 text-[#CC0000] dark:text-rose-400 stroke-[2.5]" />
@@ -251,17 +250,6 @@ export function Navbar({
                 </div>
               )}
             </div>
-
-            {/* Campana decorativa (clicable pero sin acción) */}
-            <button
-              type="button"
-              onClick={() => {}}
-              aria-label="Notificaciones"
-              title="Notificaciones"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-[#F2F2F2] active:scale-95 dark:text-slate-200 dark:hover:bg-slate-800 transition-all cursor-pointer"
-            >
-              <Bell className="h-5 w-5" />
-            </button>
 
             {/* Avatar circular de la cuenta */}
             <button
