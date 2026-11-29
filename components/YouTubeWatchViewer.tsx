@@ -73,6 +73,7 @@ import {
 import { useMobilePlayerSkin } from '@/lib/useMobilePlayerSkin';
 import { MobileYouTubeWatchSkin } from '@/components/skins/MobileYouTubeWatchSkin';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
+import { formatDuration, parseDurationTextToSeconds } from '@/lib/youtube';
 
 interface YouTubeWatchViewerProps {
   video: YouTubeSearchResultItem;
@@ -448,9 +449,20 @@ export function YouTubeWatchViewer({
           cc_load_policy: 0,
         },
         events: {
-          onReady: () => {
+          onReady: (event) => {
             if (!active) return;
             setDesktopYtReady(true);
+            const dur = Math.round(event.target?.getDuration?.() || 0);
+            const activeVid = desktopLoadedVideoIdRef.current || currentVideoIdRef.current;
+            if (dur > 0 && activeVid) {
+              const formatted = formatDuration(dur);
+              setFullMetadata((prev) =>
+                prev && prev.videoId === activeVid && (!prev.durationSeconds || prev.durationSeconds <= 0)
+                  ? { ...prev, duration: prev.duration || formatted, durationSeconds: dur }
+                  : prev
+              );
+              void getContentRepository().updateVideoDuration(activeVid, formatted, dur);
+            }
             if (
               desktopLoadedVideoIdRef.current &&
               desktopLoadedVideoIdRef.current !== initialId
@@ -462,6 +474,18 @@ export function YouTubeWatchViewer({
             // YT.PlayerState.ENDED === 0
             if (event.data === 0) {
               handlePlaylistEndedNextRef.current();
+            } else if (event.data === 1) {
+              const dur = Math.round(event.target?.getDuration?.() || 0);
+              const activeVid = currentVideoIdRef.current;
+              if (dur > 0 && activeVid) {
+                const formatted = formatDuration(dur);
+                setFullMetadata((prev) =>
+                  prev && prev.videoId === activeVid && (!prev.durationSeconds || prev.durationSeconds <= 0)
+                    ? { ...prev, duration: prev.duration || formatted, durationSeconds: dur }
+                    : prev
+                );
+                void getContentRepository().updateVideoDuration(activeVid, formatted, dur);
+              }
             }
           },
         },
@@ -857,7 +881,25 @@ export function YouTubeWatchViewer({
     setIsSavingFavorite(true);
     try {
       const repo = getContentRepository();
-      const newStatus = await repo.saveFavoriteVideo(fullMetadata || currentVideo);
+      const playerDur = Math.round(desktopYtPlayerRef.current?.getDuration?.() || 0);
+      const fallbackDurText =
+        fullMetadata?.duration ||
+        currentVideo.durationText ||
+        (playerDur > 0 ? formatDuration(playerDur) : undefined);
+      const payloadForFavorite = fullMetadata
+        ? {
+            ...fullMetadata,
+            duration: fallbackDurText,
+            durationSeconds:
+              fullMetadata.durationSeconds ||
+              parseDurationTextToSeconds(fallbackDurText) ||
+              playerDur,
+          }
+        : {
+            ...currentVideo,
+            durationText: fallbackDurText,
+          };
+      const newStatus = await repo.saveFavoriteVideo(payloadForFavorite);
       setIsFavorite(newStatus);
       const msg = newStatus ? '¡Video añadido a tus Favoritos!' : 'Video eliminado de Favoritos';
       setFavoriteToast(msg);
@@ -966,10 +1008,24 @@ export function YouTubeWatchViewer({
       try {
         const fallbackThumb =
           currentVideo.thumbnailUrl || `https://img.youtube.com/vi/${currentVideo.id}/hqdefault.jpg`;
+        const playerDurationSec = Math.round(desktopYtPlayerRef.current?.getDuration?.() || 0);
+        const fallbackDurSec =
+          parseDurationTextToSeconds(currentVideo.durationText) || playerDurationSec;
+        const resolvedDurationSec =
+          (resolvedMetadata?.durationSeconds && resolvedMetadata.durationSeconds > 0
+            ? resolvedMetadata.durationSeconds
+            : 0) || fallbackDurSec;
+        const resolvedDurationText =
+          resolvedMetadata?.duration ||
+          currentVideo.durationText ||
+          (resolvedDurationSec > 0 ? formatDuration(resolvedDurationSec) : undefined);
+
         const videoToRecord: YouTubeVideoMetadata = resolvedMetadata
           ? {
               ...resolvedMetadata,
               videoId: resolvedMetadata.videoId || currentVideo.id,
+              duration: resolvedDurationText,
+              durationSeconds: resolvedDurationSec,
               isFavorite: undefined,
               createdAt: Date.now(),
             }
@@ -982,7 +1038,8 @@ export function YouTubeWatchViewer({
               channelId: currentVideo.channelId,
               channelUrl: currentVideo.channelUrl,
               publishedAt: currentVideo.publishedAt || 'Reciente',
-              duration: currentVideo.durationText,
+              duration: resolvedDurationText,
+              durationSeconds: resolvedDurationSec,
               viewCount: currentVideo.viewCountText,
               thumbnails: {
                 hq: {

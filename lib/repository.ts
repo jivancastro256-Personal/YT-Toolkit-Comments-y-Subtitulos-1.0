@@ -1,4 +1,5 @@
 import { getSupabaseClient } from './supabase';
+import { formatDuration, parseDurationTextToSeconds } from './youtube';
 import {
   IContentRepository,
   YouTubeVideoMetadata,
@@ -20,6 +21,25 @@ import {
   PauAnalysisResult,
   MobilePlayerSkinRecord,
 } from './types';
+
+function isValidDurationLabel(val?: string | null): val is string {
+  if (!val || typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  return Boolean(
+    trimmed &&
+      trimmed !== '0:00' &&
+      trimmed !== '00:00' &&
+      !/^n\/a$/i.test(trimmed)
+  );
+}
+
+function normalizePlaylistColor(color?: string | null): string {
+  const cleaned = typeof color === 'string' ? color.trim() : '';
+  if (!cleaned || cleaned.toUpperCase() === '#2848F0') {
+    return '#0F0F0F';
+  }
+  return cleaned;
+}
 
 function toIso(ts?: number | string | null): string {
   if (typeof ts === 'string' && ts.trim()) {
@@ -182,7 +202,7 @@ function mapPlaylistFromRow(row: Record<string, any>): UserPlaylist {
     id: row.id,
     name: row.name ?? 'Lista',
     description: row.description ?? '',
-    color: row.color ?? '#2848F0',
+    color: normalizePlaylistColor(row.color),
     items: Array.isArray(row.items) ? row.items : [],
     createdAt: toMs(row.created_at ?? row.createdAt),
     updatedAt: toMs(row.updated_at ?? row.updatedAt),
@@ -446,8 +466,21 @@ export class SupabaseContentRepository implements IContentRepository {
   // ------------------------- Videos -------------------------
   async saveVideo(video: YouTubeVideoMetadata): Promise<string> {
     const existing = await this.getVideo(video.videoId);
+    const resolvedDurationSeconds =
+      (video.durationSeconds && video.durationSeconds > 0 ? video.durationSeconds : 0) ||
+      parseDurationTextToSeconds(video.duration) ||
+      (existing?.durationSeconds && existing.durationSeconds > 0 ? existing.durationSeconds : 0) ||
+      parseDurationTextToSeconds(existing?.duration);
+
+    const resolvedDuration =
+      (isValidDurationLabel(video.duration) ? video.duration : undefined) ||
+      (isValidDurationLabel(existing?.duration) ? existing?.duration : undefined) ||
+      (resolvedDurationSeconds > 0 ? formatDuration(resolvedDurationSeconds) : undefined);
+
     const toSave: YouTubeVideoMetadata = {
       ...video,
+      duration: resolvedDuration,
+      durationSeconds: resolvedDurationSeconds,
       isFavorite:
         video.isFavorite !== undefined ? video.isFavorite : Boolean(existing?.isFavorite),
       createdAt: video.createdAt || existing?.createdAt || Date.now(),
@@ -655,6 +688,22 @@ export class SupabaseContentRepository implements IContentRepository {
         : (v as YouTubeSearchResultItem).id;
     const existing = await this.getVideo(videoId);
 
+    const rawIncomingDuration =
+      'duration' in v ? v.duration : 'durationText' in v ? v.durationText : undefined;
+    const rawIncomingSeconds =
+      'durationSeconds' in v && typeof (v as any).durationSeconds === 'number'
+        ? (v as any).durationSeconds
+        : 0;
+    const resolvedDurationSeconds =
+      (rawIncomingSeconds > 0 ? rawIncomingSeconds : 0) ||
+      parseDurationTextToSeconds(rawIncomingDuration) ||
+      (existing?.durationSeconds && existing.durationSeconds > 0 ? existing.durationSeconds : 0) ||
+      parseDurationTextToSeconds(existing?.duration);
+    const resolvedDuration =
+      (isValidDurationLabel(rawIncomingDuration) ? rawIncomingDuration : undefined) ||
+      (isValidDurationLabel(existing?.duration) ? existing?.duration : undefined) ||
+      (resolvedDurationSeconds > 0 ? formatDuration(resolvedDurationSeconds) : undefined);
+
     if (!existing) {
       const newVideo: YouTubeVideoMetadata = {
         videoId,
@@ -663,9 +712,8 @@ export class SupabaseContentRepository implements IContentRepository {
         description: v.description || '',
         channelTitle: v.channelTitle || 'Canal',
         publishedAt: v.publishedAt || 'Reciente',
-        duration:
-          'duration' in v ? v.duration : 'durationText' in v ? v.durationText : undefined,
-        durationSeconds: 'durationSeconds' in v ? (v as any).durationSeconds : undefined,
+        duration: resolvedDuration,
+        durationSeconds: resolvedDurationSeconds,
         viewCount:
           'viewCount' in v ? v.viewCount : 'viewCountText' in v ? v.viewCountText : undefined,
         thumbnails: {
@@ -713,13 +761,39 @@ export class SupabaseContentRepository implements IContentRepository {
       return true;
     } else {
       const newStatus = !existing.isFavorite;
+      const updatePayload: Record<string, any> = { is_favorite: newStatus };
+      if (!isValidDurationLabel(existing.duration) && resolvedDuration) {
+        updatePayload.duration = resolvedDuration;
+      }
+      if ((!existing.durationSeconds || existing.durationSeconds <= 0) && resolvedDurationSeconds > 0) {
+        updatePayload.duration_seconds = resolvedDurationSeconds;
+      }
       const { error } = await this.supabase
         .from('videos')
-        .update({ is_favorite: newStatus })
+        .update(updatePayload)
         .eq('video_id', videoId);
       if (error) throw new Error(error.message);
       return newStatus;
     }
+  }
+
+  async updateVideoDuration(
+    videoId: string,
+    duration: string,
+    durationSeconds: number
+  ): Promise<void> {
+    if (!videoId || (!isValidDurationLabel(duration) && durationSeconds <= 0)) return;
+    const normalizedDuration =
+      isValidDurationLabel(duration) ? duration : formatDuration(durationSeconds);
+    const normalizedSeconds =
+      durationSeconds > 0 ? durationSeconds : parseDurationTextToSeconds(normalizedDuration);
+    await this.supabase
+      .from('videos')
+      .update({
+        duration: normalizedDuration,
+        duration_seconds: normalizedSeconds,
+      })
+      .eq('video_id', videoId);
   }
 
   async deleteVideo(videoId: string): Promise<void> {
@@ -1006,15 +1080,16 @@ export class SupabaseContentRepository implements IContentRepository {
   async createPlaylist(
     name: string,
     description = '',
-    color = '#2848F0'
+    color = '#0F0F0F'
   ): Promise<UserPlaylist> {
     const now = Date.now();
     const id = `pl_${now}_${Math.random().toString(36).substring(2, 7)}`;
+    const normalizedColor = normalizePlaylistColor(color);
     const playlist: UserPlaylist = {
       id,
       name: name.trim() || 'Nueva Lista',
       description: description.trim(),
-      color,
+      color: normalizedColor,
       createdAt: now,
       updatedAt: now,
       items: [],
@@ -1025,7 +1100,7 @@ export class SupabaseContentRepository implements IContentRepository {
         id: playlist.id,
         name: playlist.name,
         description: playlist.description || '',
-        color: playlist.color || '#2848F0',
+        color: normalizedColor,
         items: playlist.items,
         created_at: toIso(playlist.createdAt),
         updated_at: toIso(playlist.updatedAt),
@@ -1708,7 +1783,7 @@ export class SupabaseContentRepository implements IContentRepository {
           id: p.id,
           name: p.name,
           description: p.description || '',
-          color: p.color || '#2848F0',
+          color: normalizePlaylistColor(p.color),
           items: p.items || [],
           created_at: toIso(p.createdAt),
           updated_at: toIso(p.updatedAt),

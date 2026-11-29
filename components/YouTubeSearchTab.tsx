@@ -430,7 +430,7 @@ export function YouTubeSearchTab({
           </button>
         </form>
 
-        {/* Selector Unificado (#1 Videos predominante · Shorts · Por Usuario/Canal · En vivo) */}
+        {/* Selector Unificado (Videos · Shorts · En vivo · Por Usuario · Videos y Shorts) */}
         <div className="flex flex-wrap items-center gap-1.5 w-fit max-w-full">
           <button
             type="button"
@@ -442,7 +442,7 @@ export function YouTubeSearchTab({
             }`}
           >
             <Play className="h-3.5 w-3.5 fill-current" />
-            <span>1. Videos</span>
+            <span>Videos</span>
           </button>
 
           <button
@@ -455,20 +455,7 @@ export function YouTubeSearchTab({
             }`}
           >
             <Flame className="h-3.5 w-3.5" />
-            <span>Shorts (&lt; 60s)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleChangeType('channel')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              filters.type === 'channel'
-                ? 'bg-[#0F0F0F] dark:bg-purple-600 text-white shadow-xs'
-                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-900/50 dark:text-slate-400 dark:hover:text-purple-400'
-            }`}
-          >
-            <User className="h-3.5 w-3.5" />
-            <span>Por Usuario (@)</span>
+            <span>Shorts</span>
           </button>
 
           <button
@@ -482,6 +469,19 @@ export function YouTubeSearchTab({
           >
             <Radio className="h-3.5 w-3.5" />
             <span>En vivo</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleChangeType('channel')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              filters.type === 'channel'
+                ? 'bg-[#0F0F0F] dark:bg-purple-600 text-white shadow-xs'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-900/50 dark:text-slate-400 dark:hover:text-purple-400'
+            }`}
+          >
+            <User className="h-3.5 w-3.5" />
+            <span>Por Usuario (@)</span>
           </button>
 
           <button

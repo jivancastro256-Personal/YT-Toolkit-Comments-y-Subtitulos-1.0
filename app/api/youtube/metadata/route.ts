@@ -152,7 +152,7 @@ export async function GET(req: NextRequest) {
 
     // 2. Extracción Real Nativa vía Innertube (youtubei.js) — describe, autor, vistas, likes, fechas y hashtags reales
     let ytInstance: any = null;
-    if (!title || !description || viewCount === '0' || !channelId || !publishedAt) {
+    if (!title || !description || viewCount === '0' || !channelId || !publishedAt || !durationSeconds) {
       try {
         configureYoutubei();
         ytInstance = await Innertube.create({ lang: 'es', location: 'ES' });
@@ -323,6 +323,27 @@ export async function GET(req: NextRequest) {
               }
             } catch {
               // Ignorar JSON parcial
+            }
+          }
+
+          if (!durationSeconds) {
+            const lenMatch = html.match(/"lengthSeconds"\s*:\s*"(\d+)"/);
+            if (lenMatch && lenMatch[1]) {
+              durationSeconds = parseInt(lenMatch[1], 10) || 0;
+            }
+          }
+
+          if (!durationSeconds) {
+            const metaDurMatch = html.match(/<meta\s+itemprop="duration"\s+content="(PT[^"]+)"/i);
+            if (metaDurMatch && metaDurMatch[1]) {
+              durationSeconds = parseDurationISO(metaDurMatch[1]) || 0;
+            }
+          }
+
+          if (!durationSeconds) {
+            const approxMsMatch = html.match(/"approxDurationMs"\s*:\s*"(\d+)"/);
+            if (approxMsMatch && approxMsMatch[1]) {
+              durationSeconds = Math.round(parseInt(approxMsMatch[1], 10) / 1000) || 0;
             }
           }
 

@@ -258,6 +258,7 @@ export interface IContentRepository {
   deleteVideo(videoId: string): Promise<void>;
   isFavoriteVideo(videoId: string): Promise<boolean>;
   saveFavoriteVideo(video: YouTubeSearchResultItem | YouTubeVideoMetadata): Promise<boolean>;
+  updateVideoDuration(videoId: string, duration: string, durationSeconds: number): Promise<void>;
 
   // Transcripts
   saveTranscript(transcript: VideoTranscript): Promise<number>;

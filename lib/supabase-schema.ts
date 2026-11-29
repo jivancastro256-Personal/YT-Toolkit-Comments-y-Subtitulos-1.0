@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS public.playlists (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT DEFAULT '',
-    color TEXT DEFAULT '#2848F0',
+    color TEXT DEFAULT '#0F0F0F',
     items JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

@@ -101,6 +101,22 @@ export function formatDuration(seconds: number): string {
 }
 
 /**
+ * Convierte una duración en texto (MM:SS o HH:MM:SS) a segundos totales
+ */
+export function parseDurationTextToSeconds(durationText?: string | null): number {
+  if (!durationText || typeof durationText !== 'string') return 0;
+  const trimmed = durationText.trim();
+  if (!trimmed || /^n\/a$/i.test(trimmed) || /^en vivo$/i.test(trimmed) || /^live$/i.test(trimmed)) {
+    return 0;
+  }
+  const parts = trimmed.split(':').map((p) => parseInt(p.trim(), 10));
+  if (parts.some((n) => Number.isNaN(n) || n < 0)) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+}
+
+/**
  * Formatea números grandes (vistas, likes) de forma legible
  */
 export function formatCompactNumber(numStrOrNum?: string | number): string {

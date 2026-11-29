@@ -9,6 +9,7 @@ export interface YTPlayerInstance {
   unloadModule?: (moduleName: string) => void;
   setOption?: (module: string, option: string, value: unknown) => void;
   getCurrentTime?: () => number;
+  getDuration?: () => number;
   playVideo?: () => void;
   pauseVideo?: () => void;
 }
