@@ -47,6 +47,7 @@ export function useBackgroundAudioBridge({
   const lastPlayingStateAtRef = useRef(0);
   const lastKnownTimeRef = useRef(0);
   const currentBgVideoIdRef = useRef<string | null>(null);
+  const lastPreparedVideoIdRef = useRef<string | null>(null);
   const retryPlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Refs actualizadas para callbacks sin reiniciar listeners
@@ -528,10 +529,12 @@ export function useBackgroundAudioBridge({
   useEffect(() => {
     if (!enabled || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return;
 
-    const controller = new AbortController();
-    void fetch(`/api/youtube/audio-stream?videoId=${encodeURIComponent(videoId)}&prepare=1`, {
-      signal: controller.signal,
-    }).catch(() => {});
+    if (lastPreparedVideoIdRef.current !== videoId) {
+      lastPreparedVideoIdRef.current = videoId;
+      void fetch(`/api/youtube/audio-stream?videoId=${encodeURIComponent(videoId)}&prepare=1`).catch(
+        () => {}
+      );
+    }
 
     if (
       isBackgroundAudioActiveRef.current &&
@@ -545,10 +548,6 @@ export function useBackgroundAudioBridge({
       explicitUserPauseRef.current = false;
       updateMediaSession('playing', 0);
     }
-
-    return () => {
-      controller.abort();
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, videoId]);
 
