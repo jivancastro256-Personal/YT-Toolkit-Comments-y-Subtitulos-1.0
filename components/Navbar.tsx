@@ -175,12 +175,12 @@ export function Navbar({
               <PWAInstallButton variant="navbar" />
             </div>
 
-            {/* Botón de acción personalizado (reemplaza el botón "+ Crear") */}
-            <div className="relative" ref={actionMenuRef}>
+            {/* Botón de acción personalizado (reemplaza el botón "+ Crear", oculto en móvil para hacer espacio) */}
+            <div className="relative hidden sm:block" ref={actionMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsActionMenuOpen((prev) => !prev)}
-                className="flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] active:scale-[0.98] text-[#0F0F0F] dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 text-[13px] font-medium transition-all cursor-pointer"
+                className="hidden sm:flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] active:scale-[0.98] text-[#0F0F0F] dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 text-[13px] font-medium transition-all cursor-pointer"
                 title="Acciones rápidas del Toolkit"
               >
                 <Plus className="h-4 w-4 text-[#CC0000] dark:text-rose-400 stroke-[2.5]" />
