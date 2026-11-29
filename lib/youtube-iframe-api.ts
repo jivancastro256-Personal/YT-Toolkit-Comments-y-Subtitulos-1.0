@@ -1,7 +1,9 @@
 'use client';
 
 export interface YTPlayerInstance {
-  loadVideoById?: (videoId: string) => void;
+  loadVideoById?: (
+    videoIdOrOptions: string | { videoId: string; startSeconds?: number }
+  ) => void;
   destroy?: () => void;
   setPlaybackRate?: (suggestedRate: number) => void;
   getPlaybackRate?: () => number;
@@ -14,6 +16,11 @@ export interface YTPlayerInstance {
   seekTo?: (seconds: number, allowSeekAhead?: boolean) => void;
   playVideo?: () => void;
   pauseVideo?: () => void;
+  mute?: () => void;
+  unMute?: () => void;
+  isMuted?: () => boolean;
+  setVolume?: (volume: number) => void;
+  getVolume?: () => number;
 }
 
 declare global {

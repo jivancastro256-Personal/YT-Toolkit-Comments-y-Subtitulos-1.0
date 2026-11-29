@@ -35,6 +35,7 @@ import {
   ArrowUp,
   ArrowDown,
   GripVertical,
+  Headphones,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -639,9 +640,15 @@ export function MobileYouTubeWatchSkin({
 
   const {
     isBackgroundAudioActive,
+    isAudioMasterActive,
+    audioOnlyMode,
+    audioStatus,
+    toggleAudioOnlyMode,
+    retryAudioMaster,
     notifyExplicitPause,
     notifyExplicitPlay,
     notifyExplicitSeek,
+    getAudioResumeTime,
   } = useBackgroundAudioBridge({
     videoId: video.id,
     title,
@@ -670,7 +677,11 @@ export function MobileYouTubeWatchSkin({
         onPlaylistPrev();
         return;
       }
-      ytPlayerRef.current?.seekTo?.(0, true);
+      if (isBackgroundAudioActive) {
+        notifyExplicitSeek(0);
+      } else {
+        ytPlayerRef.current?.seekTo?.(0, true);
+      }
     },
     onTrackEndedInBackground: () => {
       if (onPlaylistEndedNextRef.current?.()) {
@@ -691,10 +702,13 @@ export function MobileYouTubeWatchSkin({
     if (loadedVideoIdRef.current === video.id) return;
     loadedVideoIdRef.current = video.id;
     if (ytReady && ytPlayerRef.current?.loadVideoById) {
-      ytPlayerRef.current.loadVideoById(video.id);
+      const startSec = Math.floor(getAudioResumeTime());
+      ytPlayerRef.current.loadVideoById(
+        startSec > 1 ? { videoId: video.id, startSeconds: startSec } : video.id
+      );
       setIsPlaying(true);
     }
-  }, [video.id, ytReady, isBackgroundAudioActive]);
+  }, [video.id, ytReady, isBackgroundAudioActive, getAudioResumeTime]);
 
   // Sondeo ligero para mantener barra de tiempo y estado Play/Pausa sincronizados
   useEffect(() => {
@@ -723,14 +737,17 @@ export function MobileYouTubeWatchSkin({
 
   const handleTogglePlayPause = () => {
     const player = ytPlayerRef.current;
-    if (!player) return;
     if (isPlaying) {
       notifyExplicitPause();
-      player.pauseVideo?.();
+      if (!isBackgroundAudioActive) {
+        player?.pauseVideo?.();
+      }
       setIsPlaying(false);
     } else {
       notifyExplicitPlay();
-      player.playVideo?.();
+      if (!isBackgroundAudioActive) {
+        player?.playVideo?.();
+      }
       setIsPlaying(true);
     }
   };
@@ -1144,6 +1161,28 @@ export function MobileYouTubeWatchSkin({
           }`}
         />
 
+        {/* Portada de Solo Audio en vista expandida o PiP cuando el usuario activó el ahorro de video */}
+        {audioOnlyMode && !isFullscreenView && (
+          <div className="absolute inset-0 z-15 flex flex-col items-center justify-center bg-black/85 backdrop-blur-md pointer-events-none">
+            <img
+              src={video.thumbnailUrl || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
+              alt={title}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 h-full w-full object-cover opacity-30 blur-xs"
+            />
+            {!isMinimized && (
+              <div className="relative z-10 flex flex-col items-center gap-1.5 px-4 text-center">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#CC0000]/90 text-white shadow-lg">
+                  <Headphones className="h-5 w-5" />
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                  Solo audio · 2º plano activo
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Capa de gestos en vista expandida: deslizar hacia abajo desde cualquier parte del video para minimizar */}
         {!isFullscreenView && !isMinimized && (
           <div
@@ -1198,6 +1237,43 @@ export function MobileYouTubeWatchSkin({
                     className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs cursor-pointer"
                   >
                     <ChevronDown className="h-5 w-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onTouchEnd={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      if (audioStatus === 'needs_tap') {
+                        retryAudioMaster();
+                      } else {
+                        toggleAudioOnlyMode();
+                      }
+                      revealVideoHud();
+                    }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (audioStatus === 'needs_tap') {
+                        retryAudioMaster();
+                      } else {
+                        toggleAudioOnlyMode();
+                      }
+                      revealVideoHud();
+                    }}
+                    aria-label={audioOnlyMode ? 'Volver a mostrar video' : 'Modo Solo Audio'}
+                    title={audioOnlyMode ? 'Volver a ver video' : 'Modo Solo Audio (2º plano)'}
+                    className={`relative flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-xs cursor-pointer ${
+                      audioOnlyMode
+                        ? 'bg-[#CC0000] text-white'
+                        : 'bg-black/55 hover:bg-black/80 text-white'
+                    }`}
+                  >
+                    <Headphones className="h-4.5 w-4.5" />
+                    {isAudioMasterActive && !audioOnlyMode && (
+                      <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400 ring-1 ring-black/60" />
+                    )}
                   </button>
                 </div>
 
@@ -1254,14 +1330,18 @@ export function MobileYouTubeWatchSkin({
                       }}
                       onMouseUp={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        ytPlayerRef.current?.seekTo?.(val, true);
+                        if (!isBackgroundAudioActive) {
+                          ytPlayerRef.current?.seekTo?.(val, true);
+                        }
                         notifyExplicitSeek(val);
                         setIsScrubbing(false);
                         revealVideoHud();
                       }}
                       onTouchEnd={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        ytPlayerRef.current?.seekTo?.(val, true);
+                        if (!isBackgroundAudioActive) {
+                          ytPlayerRef.current?.seekTo?.(val, true);
+                        }
                         notifyExplicitSeek(val);
                         setIsScrubbing(false);
                         revealVideoHud();
@@ -1532,6 +1612,31 @@ export function MobileYouTubeWatchSkin({
                   <Copy className="h-3.5 w-3.5 shrink-0 text-[#0F0F0F] dark:text-[#F1F1F1]" />
                   <span className="truncate">Copiar enlace</span>
                 </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={audioStatus === 'needs_tap' ? retryAudioMaster : toggleAudioOnlyMode}
+              aria-label={audioOnlyMode ? 'Volver a mostrar video' : 'Modo Solo Audio'}
+              title={
+                audioStatus === 'needs_tap'
+                  ? 'Toca para asegurar reproducción con pantalla apagada'
+                  : audioOnlyMode
+                  ? 'Volver a ver video'
+                  : isAudioMasterActive
+                  ? 'Audio en 2º plano activo · Toca para Solo Audio'
+                  : 'Modo Solo Audio (2º plano)'
+              }
+              className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                audioOnlyMode
+                  ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
+                  : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:text-[#F1F1F1]'
+              }`}
+            >
+              <Headphones className="h-4 w-4" />
+              {isAudioMasterActive && !audioOnlyMode && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-[#272727]" />
               )}
             </button>
           </div>
