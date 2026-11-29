@@ -136,12 +136,12 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
             <strong className="font-semibold text-[#0F0F0F] dark:text-white">{children}</strong>
           ),
           u: ({ children }) => (
-            <u className="underline decoration-[#CC0000] dark:decoration-rose-400 decoration-2 underline-offset-4">
+            <u className="underline decoration-[#0F0F0F] dark:decoration-rose-400 decoration-2 underline-offset-4">
               {children}
             </u>
           ),
           blockquote: ({ children }) => (
-            <blockquote className="pl-3.5 py-1 border-l-2 border-[#CC0000] dark:border-rose-500 text-[#606060] dark:text-slate-300 bg-neutral-50 dark:bg-slate-900/60 rounded-r-lg">
+            <blockquote className="pl-3.5 py-1 border-l-2 border-[#0F0F0F] dark:border-rose-500 text-[#606060] dark:text-slate-300 bg-[#F8F8F8] dark:bg-slate-900/60 rounded-r-lg">
               {children}
             </blockquote>
           ),
@@ -174,7 +174,7 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
               );
             }
             return (
-              <code className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-slate-800 text-xs font-mono text-[#CC0000] dark:text-rose-400">
+              <code className="px-1.5 py-0.5 rounded bg-[#F2F2F2] dark:bg-slate-800 text-xs font-mono text-[#0F0F0F] dark:text-rose-400">
                 {children}
               </code>
             );

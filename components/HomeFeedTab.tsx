@@ -207,9 +207,16 @@ export function HomeFeedTab({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
+  const [canScrollLeft, setCanScrollLeft] = useState<boolean>(false);
 
   const chipsScrollRef = useRef<HTMLDivElement | null>(null);
   const fetchedQueriesRef = useRef<Set<string>>(new Set());
+
+  const handleChipsScroll = () => {
+    const el = chipsScrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 8);
+  };
 
   const fetchFeedByQuery = useCallback(
     async (query: string, fallbackCategory?: string): Promise<HomeFeedItem[]> => {
@@ -410,21 +417,26 @@ export function HomeFeedTab({
 
   return (
     <div className="w-full space-y-4" onClick={() => openMenuId && setOpenMenuId(null)}>
-      {/* 1. Barra de Píldoras / Chips de Categorías Dinámicas */}
-      <div className="sticky top-14 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2.5 bg-white/95 backdrop-blur-sm border-b border-black/[0.06] dark:bg-slate-950/95 dark:border-slate-800/80">
-        <div className="relative flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => scrollChips('left')}
-            aria-label="Desplazar categorías a la izquierda"
-            className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white hover:bg-[#F2F2F2] text-[#0F0F0F] dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
+      {/* 1. Barra de Píldoras / Chips de Categorías Dinámicas (continua sobre #FFFFFF) */}
+      <div className="sticky top-14 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-white/95 backdrop-blur-sm dark:bg-slate-950/95 dark:border-b dark:border-slate-800/80">
+        <div className="relative flex items-center">
+          {canScrollLeft && (
+            <div className="hidden sm:flex items-center absolute left-0 top-0 bottom-0 z-10 pr-4 bg-gradient-to-r from-white via-white/90 to-transparent dark:from-slate-950 dark:via-slate-950/90">
+              <button
+                type="button"
+                onClick={() => scrollChips('left')}
+                aria-label="Desplazar categorías a la izquierda"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white hover:bg-[#F2F2F2] text-[#0F0F0F] dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            </div>
+          )}
 
           <div
             ref={chipsScrollRef}
-            className="flex items-center gap-3 overflow-x-auto no-scrollbar py-0.5 flex-1"
+            onScroll={handleChipsScroll}
+            className="flex items-center gap-3 overflow-x-auto no-scrollbar py-0.5 pr-10 flex-1"
           >
             {categoryChips.map((chip) => {
               const isSelected = selectedCategory === chip;
@@ -445,21 +457,23 @@ export function HomeFeedTab({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => scrollChips('right')}
-            aria-label="Desplazar categorías a la derecha"
-            className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white hover:bg-[#F2F2F2] text-[#0F0F0F] dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+          <div className="hidden sm:flex items-center absolute right-0 top-0 bottom-0 z-10 pl-6 bg-gradient-to-l from-white via-white/90 to-transparent dark:from-slate-950 dark:via-slate-950/90">
+            <button
+              type="button"
+              onClick={() => scrollChips('right')}
+              aria-label="Desplazar categorías a la derecha"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white hover:bg-[#F2F2F2] text-[#0F0F0F] dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Indicador sutil al ampliar una categoría */}
       {isRefreshingCategory && (
         <div className="flex items-center gap-2 text-xs text-[#606060] dark:text-slate-400">
-          <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#CC0000]" />
+          <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#0F0F0F] dark:text-rose-400" />
           <span>Cargando más videos de {selectedCategory}...</span>
         </div>
       )}
@@ -482,20 +496,20 @@ export function HomeFeedTab({
           ))}
         </div>
       ) : feedError && filteredVideos.length === 0 ? (
-        <div className="rounded-2xl border border-black/10 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/40 p-8 text-center space-y-3 max-w-lg mx-auto my-8">
+        <div className="rounded-2xl border border-black/[0.08] bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/40 p-8 text-center space-y-3 max-w-lg mx-auto my-8">
           <AlertCircle className="h-8 w-8 text-[#CC0000] mx-auto" />
           <p className="text-sm font-medium text-[#0F0F0F] dark:text-slate-100">{feedError}</p>
           <button
             type="button"
             onClick={() => setReloadNonce((n) => n + 1)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#CC0000] hover:bg-[#B00000] text-white px-5 py-2 text-xs font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] text-white px-5 py-2 text-xs font-medium transition-colors cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Reintentar carga</span>
           </button>
         </div>
       ) : filteredVideos.length === 0 ? (
-        <div className="rounded-2xl border border-black/10 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/40 p-10 text-center space-y-3 max-w-lg mx-auto my-8">
+        <div className="rounded-2xl border border-black/[0.08] bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/40 p-10 text-center space-y-3 max-w-lg mx-auto my-8">
           <p className="text-sm font-medium text-[#0F0F0F] dark:text-slate-100">
             No hay videos en la categoría &ldquo;{selectedCategory}&rdquo; todavía.
           </p>
@@ -521,12 +535,12 @@ export function HomeFeedTab({
                 className="group flex flex-col cursor-pointer"
               >
                 {/* Miniatura 16:9 */}
-                <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-neutral-100 dark:bg-slate-900">
+                <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#F2F2F2] dark:bg-slate-900">
                   <img
                     src={video.thumbnailUrl || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
                     alt={video.title}
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.01]"
                   />
 
                   {video.durationText && video.durationText !== '0:00' && (
@@ -538,7 +552,7 @@ export function HomeFeedTab({
                   {video.isFavorite && (
                     <span
                       title="En Favoritos"
-                      className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-amber-400"
+                      className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-amber-400"
                     >
                       <Star className="h-3.5 w-3.5 fill-current" />
                     </span>
@@ -557,7 +571,7 @@ export function HomeFeedTab({
                       }
                     }}
                     title={video.channelTitle}
-                    className="h-9 w-9 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-100 flex items-center justify-center text-xs font-bold shrink-0 transition-colors cursor-pointer"
+                    className="h-9 w-9 rounded-full bg-[#E5E5E5] hover:bg-[#D9D9D9] dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-100 flex items-center justify-center text-xs font-bold shrink-0 transition-colors cursor-pointer"
                   >
                     {getInitials(video.channelTitle)}
                   </button>
@@ -566,7 +580,7 @@ export function HomeFeedTab({
                   <div className="min-w-0 flex-1 pr-1">
                     <h3
                       title={video.title}
-                      className="text-[15px] sm:text-[16px] font-medium leading-[22px] text-[#0F0F0F] dark:text-slate-100 line-clamp-2 group-hover:text-[#CC0000] dark:group-hover:text-rose-400 transition-colors"
+                      className="text-[15px] sm:text-[16px] font-medium leading-[22px] text-[#0F0F0F] dark:text-slate-100 line-clamp-2 transition-colors"
                     >
                       {video.title}
                     </h3>
@@ -598,7 +612,7 @@ export function HomeFeedTab({
                         setOpenMenuId(isMenuOpen ? null : video.id);
                       }}
                       aria-label="Opciones del video"
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white transition-colors cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-[#F2F2F2] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white transition-colors cursor-pointer"
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
@@ -606,7 +620,7 @@ export function HomeFeedTab({
                     {isMenuOpen && (
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute right-0 top-9 z-30 w-52 rounded-xl border border-black/10 bg-white dark:bg-slate-900 dark:border-slate-800 shadow-lg py-1.5 animate-in fade-in zoom-in-95 duration-100"
+                        className="absolute right-0 top-9 z-30 w-52 rounded-xl border border-black/[0.08] bg-white dark:bg-slate-900 dark:border-slate-800 shadow-lg py-1.5 animate-in fade-in zoom-in-95 duration-100"
                       >
                         <button
                           type="button"
@@ -616,7 +630,7 @@ export function HomeFeedTab({
                           }}
                           className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 text-left cursor-pointer"
                         >
-                          <Play className="h-3.5 w-3.5 text-[#CC0000]" />
+                          <Play className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-slate-300" />
                           <span>Reproducir y analizar</span>
                         </button>
 
@@ -628,7 +642,7 @@ export function HomeFeedTab({
                           }}
                           className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 text-left cursor-pointer"
                         >
-                          <Download className="h-3.5 w-3.5 text-emerald-600" />
+                          <Download className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-slate-300" />
                           <span>Centro de descargas</span>
                         </button>
 
@@ -641,7 +655,7 @@ export function HomeFeedTab({
                             }}
                             className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 text-left cursor-pointer"
                           >
-                            <User className="h-3.5 w-3.5 text-[#606060]" />
+                            <User className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-slate-300" />
                             <span>Ver canal</span>
                           </button>
                         )}
@@ -658,7 +672,7 @@ export function HomeFeedTab({
                             </>
                           ) : (
                             <>
-                              <Copy className="h-3.5 w-3.5 text-[#606060]" />
+                              <Copy className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-slate-300" />
                               <span>Copiar enlace</span>
                             </>
                           )}

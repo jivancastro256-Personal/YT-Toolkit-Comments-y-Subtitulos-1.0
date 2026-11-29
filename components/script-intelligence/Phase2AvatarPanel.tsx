@@ -140,7 +140,7 @@ export function Phase2AvatarPanel({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1 flex-1 min-w-[260px]">
             <div className="flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-[#CC0000] dark:text-rose-400 shrink-0" />
+              <UserCheck className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400 shrink-0" />
               <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                 Extractor de Avatar y Cliente Ideal (Prompt 2.3)
               </h3>
@@ -155,9 +155,9 @@ export function Phase2AvatarPanel({
               <button
                 type="button"
                 onClick={() => setShowHistory((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-neutral-200 dark:border-slate-700 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
               >
-                <History className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+                <History className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
                 <span className="font-mono tabular-nums">Versiones ({historyRuns.length})</span>
               </button>
             )}
@@ -177,7 +177,7 @@ export function Phase2AvatarPanel({
               type="button"
               onClick={() => void onExecute()}
               disabled={isRunning || !hasSourceText}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isRunning ? (
                 <>
@@ -223,7 +223,7 @@ export function Phase2AvatarPanel({
                 checked={includeMaestroSystem}
                 disabled={isRunning}
                 onChange={(e) => onChangeIncludeMaestroSystem(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-[#CC0000] focus:ring-[#CC0000]"
+                className="mt-0.5 h-4 w-4 rounded border-neutral-300 accent-[#0F0F0F] text-[#0F0F0F] focus:ring-[#1C62B9]"
               />
               <div>
                 <span className="font-bold text-[#0F0F0F] dark:text-white block">
@@ -238,7 +238,7 @@ export function Phase2AvatarPanel({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="text-[11px] font-semibold text-[#CC0000] dark:text-rose-400 hover:underline cursor-pointer"
+              className="text-[11px] font-semibold text-[#065FD4] dark:text-rose-400 hover:underline cursor-pointer"
             >
               Editar Prompt 2.3 en Configuración
             </button>
@@ -313,10 +313,10 @@ export function Phase2AvatarPanel({
                       onSelectHistoryRun(run);
                       setShowHistory(false);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer whitespace-nowrap ${
                       isCurrent
-                        ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-rose-400 cursor-default'
-                        : 'border border-neutral-200 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800 text-[#0F0F0F] dark:text-slate-200'
+                        ? 'bg-[#F2F2F2] text-[#0F0F0F] dark:bg-slate-800 dark:text-rose-400 cursor-default'
+                        : 'border border-neutral-200 dark:border-slate-700 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 text-[#0F0F0F] dark:text-slate-200'
                     }`}
                   >
                     {isCurrent ? 'Activo' : 'Ver este análisis'}
@@ -396,14 +396,14 @@ export function Phase2AvatarPanel({
                 title="Descargar Radiografía de Avatar en formato PDF"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-neutral-100 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
               >
-                <FileDown className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+                <FileDown className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
                 <span>Descargar PDF</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleDownload('md')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Descargar .md</span>
@@ -423,7 +423,7 @@ export function Phase2AvatarPanel({
                 onClick={() => setIsEditing(false)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                   !isEditing
-                    ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-white'
+                    ? 'bg-[#0F0F0F] text-white dark:bg-slate-800 dark:text-white'
                     : 'text-[#606060] dark:text-slate-400'
                 }`}
               >
@@ -435,7 +435,7 @@ export function Phase2AvatarPanel({
                 onClick={() => setIsEditing(true)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                   isEditing
-                    ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-white'
+                    ? 'bg-[#0F0F0F] text-white dark:bg-slate-800 dark:text-white'
                     : 'text-[#606060] dark:text-slate-400'
                 }`}
               >
@@ -453,14 +453,14 @@ export function Phase2AvatarPanel({
                   value={currentRun.avatarMarkdown}
                   onChange={(e) => onUpdateAvatarMarkdown(e.target.value)}
                   rows={22}
-                  className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+                  className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
                 />
                 <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => void handleSaveEdits()}
                     disabled={isSavingManual}
-                    className="px-3.5 py-1.5 rounded-xl bg-neutral-900 dark:bg-slate-800 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                    className="px-4 py-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-800 text-xs font-bold text-white cursor-pointer disabled:opacity-50 transition-colors"
                   >
                     {isSavingManual ? 'Guardando...' : 'Guardar edición manual'}
                   </button>

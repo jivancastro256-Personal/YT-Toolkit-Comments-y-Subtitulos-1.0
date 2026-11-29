@@ -61,7 +61,7 @@ export function ModelExecutionSelector({
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="inline-flex items-center gap-1.5 text-[#606060] dark:text-slate-400 font-semibold whitespace-nowrap">
-        <Cpu className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+        <Cpu className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
         <span>Modelo:</span>
       </span>
 
@@ -70,7 +70,7 @@ export function ModelExecutionSelector({
         value={provider}
         disabled={disabled}
         onChange={(e) => handleProviderSelect(e.target.value as ScriptAiProvider)}
-        className="rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500 disabled:opacity-50"
+        className="rounded-lg border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500 disabled:opacity-50"
       >
         <option value="openai">OpenAI</option>
         <option value="deepseek">DeepSeek</option>
@@ -89,7 +89,7 @@ export function ModelExecutionSelector({
             onChangeModel('');
           }
         }}
-        className="rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500 disabled:opacity-50"
+        className="rounded-lg border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500 disabled:opacity-50"
       >
         {presets.map((p) => (
           <option key={p.value} value={p.value}>
@@ -106,7 +106,7 @@ export function ModelExecutionSelector({
           disabled={disabled}
           onChange={(e) => onChangeModel(e.target.value)}
           placeholder="Nombre del modelo..."
-          className="w-40 rounded-lg border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+          className="w-40 rounded-lg border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
         />
       )}
 

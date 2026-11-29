@@ -457,7 +457,7 @@ export function CommentsTab({
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
-        <Loader2 className="h-8 w-8 animate-spin text-[#CC0000] dark:text-rose-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-rose-500" />
         <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
           Descargando comentarios oficiales y respuestas de YouTube...
         </h3>
@@ -575,9 +575,9 @@ export function CommentsTab({
 
       {/* Estado vacío antes de cargar los comentarios del video actual */}
       {commentsList.length === 0 && !isLoading ? (
-        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-[#606060] dark:text-slate-400 shadow-2xs border border-neutral-200 dark:border-slate-800">
-            <MessageSquare className="h-6 w-6 text-[#CC0000] dark:text-rose-400" />
+        <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-rose-400 shadow-2xs border border-black/[0.08] dark:border-slate-800">
+            <MessageSquare className="h-6 w-6" />
           </div>
           <div className="space-y-1">
             <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
@@ -589,7 +589,7 @@ export function CommentsTab({
           </div>
           <button
             onClick={onFetchComments}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:shadow-md transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-medium text-white shadow-xs hover:shadow-md transition-all cursor-pointer"
           >
             <MessageSquare className="h-4 w-4" />
             <span>Descargar Comentarios del Video</span>
@@ -598,16 +598,16 @@ export function CommentsTab({
       ) : (
         <>
           {/* Banner de Análisis con IA - Detector de Problemas Urgentes PAU */}
-          <div className="rounded-2xl border-2 border-[#CC0000]/30 bg-gradient-to-r from-red-50/70 via-rose-50/30 to-white p-5 dark:border-blue-700/50 dark:bg-gradient-to-r dark:from-blue-950/40 dark:via-indigo-950/30 dark:to-slate-900 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="rounded-2xl border border-black/[0.08] bg-[#F8F8F8] p-5 dark:border-2 dark:border-blue-700/50 dark:bg-gradient-to-r dark:from-blue-950/40 dark:via-indigo-950/30 dark:to-slate-900 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="space-y-1.5 max-w-xl">
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#CC0000] text-white shadow-xs">
+                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#0F0F0F] text-white dark:bg-[#CC0000] shadow-xs">
                   <Sparkles className="h-4 w-4" />
                 </span>
                 <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                   Detector de Problemas Urgentes PAU (IA)
                 </h3>
-                <span className="rounded-full bg-red-100 dark:bg-blue-950 px-2.5 py-0.5 text-[10px] font-bold text-[#CC0000] dark:text-blue-300">
+                <span className="rounded-full bg-[#E5E5E5] dark:bg-blue-950 px-2.5 py-0.5 text-[10px] font-bold text-[#0F0F0F] dark:text-blue-300">
                   {AVAILABLE_GEMINI_MODELS.find((m) => m.id === selectedGeminiModel)?.shortName || 'Gemini'}
                 </span>
               </div>
@@ -619,7 +619,7 @@ export function CommentsTab({
             <div className="flex flex-wrap items-center gap-3">
               {/* Selector de Prompt y Versión PAU */}
               <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
-                <Sparkles className="h-3.5 w-3.5 text-[#CC0000] dark:text-blue-400 shrink-0" />
+                <Sparkles className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400 shrink-0" />
                 <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-400">Prompt:</span>
                 <select
                   value={selectedPromptId}
@@ -637,7 +637,7 @@ export function CommentsTab({
 
               {/* Desplegable de Modelos Disponibles */}
               <div className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs">
-                <Cpu className="h-3.5 w-3.5 text-[#CC0000] dark:text-blue-400 shrink-0" />
+                <Cpu className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400 shrink-0" />
                 <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-400">Modelo:</span>
                 <select
                   value={selectedGeminiModel}
@@ -666,7 +666,7 @@ export function CommentsTab({
                     disabled={isAnalyzingPau}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                       pauLimit === qty
-                        ? 'bg-[#1C1C1C] text-white shadow-2xs dark:bg-slate-800'
+                        ? 'bg-[#0F0F0F] text-white shadow-2xs dark:bg-slate-800'
                         : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white'
                     }`}
                   >
@@ -681,7 +681,7 @@ export function CommentsTab({
                   type="button"
                   onClick={() => setIsViewingPauResults(true)}
                   disabled={isAnalyzingPau}
-                  className="flex items-center gap-1.5 rounded-xl border border-[#CC0000]/30 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-[#CC0000] dark:text-blue-300 hover:bg-red-50 dark:hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white dark:border-slate-700 dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-[#0F0F0F] dark:text-blue-300 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   <span>Ver análisis PAU</span>
@@ -693,7 +693,7 @@ export function CommentsTab({
                 type="button"
                 onClick={handleRequestPauAnalysis}
                 disabled={isAnalyzingPau}
-                className="flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-4.5 py-2 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer disabled:opacity-60"
+                className="flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white px-5 py-2 text-xs font-medium transition-all shadow-xs hover:shadow-md cursor-pointer disabled:opacity-60"
               >
                 {isAnalyzingPau ? (
                   <>
@@ -744,7 +744,7 @@ export function CommentsTab({
                 className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 bg-[#FAFAFA] dark:bg-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
                 {isAllSelected ? (
-                  <CheckSquare className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+                  <CheckSquare className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
                 ) : (
                   <Square className="h-4 w-4 text-[#606060] dark:text-slate-400" />
                 )}
@@ -760,7 +760,7 @@ export function CommentsTab({
                 <button
                   type="button"
                   onClick={() => setSelectedCommentIds(new Set())}
-                  className="text-xs text-rose-600 hover:underline dark:text-rose-400 font-medium cursor-pointer"
+                  className="text-xs text-[#065FD4] hover:underline dark:text-rose-400 font-medium cursor-pointer"
                 >
                   Limpiar selección
                 </button>
@@ -778,7 +778,7 @@ export function CommentsTab({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Buscar comentario o autor..."
-                  className="w-full rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900 py-1.5 pl-9 pr-3 text-xs text-[#0F0F0F] dark:text-slate-200 placeholder-[#606060]/70 focus:border-[#CC0000] focus:outline-none"
+                  className="w-full rounded-full border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900 py-1.5 pl-9 pr-3 text-xs text-[#0F0F0F] dark:text-slate-200 placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none"
                 />
               </div>
 
@@ -834,7 +834,7 @@ export function CommentsTab({
                     key={comment.id}
                     className={`rounded-2xl border transition-all p-4 space-y-3 ${
                       isSelected
-                        ? 'border-[#CC0000] bg-[#FFF1F1]/40 dark:border-rose-500/80 dark:bg-rose-950/20 shadow-xs'
+                        ? 'border-black/[0.18] bg-[#F8F8F8] dark:border-rose-500/80 dark:bg-rose-950/20 shadow-xs'
                         : 'border-neutral-200/90 bg-white hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 shadow-2xs'
                     }`}
                   >
@@ -845,11 +845,11 @@ export function CommentsTab({
                         <button
                           type="button"
                           onClick={() => toggleSelectComment(comment.id)}
-                          className="mt-1 text-[#606060] hover:text-[#CC0000] dark:text-slate-400 dark:hover:text-rose-400 cursor-pointer transition-colors"
+                          className="mt-1 text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-rose-400 cursor-pointer transition-colors"
                           title={isSelected ? 'Deseleccionar comentario' : 'Seleccionar comentario'}
                         >
                           {isSelected ? (
-                            <CheckSquare className="h-4.5 w-4.5 text-[#CC0000] dark:text-rose-500" />
+                            <CheckSquare className="h-4.5 w-4.5 text-[#0F0F0F] dark:text-rose-500" />
                           ) : (
                             <Square className="h-4.5 w-4.5 text-neutral-400 dark:text-slate-600" />
                           )}
@@ -903,7 +903,7 @@ export function CommentsTab({
                       {/* Metadatos inferiores: Likes y Botón de respuestas */}
                       <div className="flex items-center gap-4 pt-2.5 text-[11px] text-[#606060] dark:text-slate-400">
                         <div className="flex items-center gap-1 font-mono tabular-nums">
-                          <ThumbsUp className="h-3 w-3 text-[#CC0000] dark:text-rose-400" />
+                          <ThumbsUp className="h-3 w-3 text-[#606060] dark:text-rose-400" />
                           <span>{comment.likeCount} likes</span>
                         </div>
 
@@ -911,7 +911,7 @@ export function CommentsTab({
                           <button
                             type="button"
                             onClick={() => toggleExpandReplies(comment.id)}
-                            className="flex items-center gap-1 font-medium text-[#CC0000] hover:underline dark:text-rose-400 cursor-pointer"
+                            className="flex items-center gap-1 font-medium text-[#065FD4] hover:underline dark:text-rose-400 cursor-pointer"
                           >
                             <MessageCircle className="h-3 w-3" />
                             <span>
@@ -928,7 +928,7 @@ export function CommentsTab({
 
                       {/* Respuestas anidadas (hilo desplegado) */}
                       {isExpanded && (
-                        <div className="mt-3.5 space-y-2.5 border-l-2 border-[#CC0000]/30 dark:border-rose-500/40 pl-3.5 py-1">
+                        <div className="mt-3.5 space-y-2.5 border-l-2 border-black/[0.12] dark:border-rose-500/40 pl-3.5 py-1">
                           {comment.replies && comment.replies.length > 0 ? (
                             comment.replies.map((reply: YouTubeCommentReply) => (
                               <div
@@ -937,7 +937,7 @@ export function CommentsTab({
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-2">
-                                    <CornerDownRight className="h-3 w-3 text-[#CC0000] dark:text-rose-400 shrink-0" />
+                                    <CornerDownRight className="h-3 w-3 text-[#606060] dark:text-rose-400 shrink-0" />
                                     {reply.authorProfileImageUrl ? (
                                       <img
                                         src={reply.authorProfileImageUrl}
@@ -1002,7 +1002,7 @@ export function CommentsTab({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="w-full max-w-lg rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-[#CC0000] dark:bg-blue-950/70 dark:text-blue-300">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-blue-950/70 dark:text-blue-300">
                 <Sparkles className="h-5 w-5" />
               </div>
               <div className="space-y-1.5 flex-1">
@@ -1021,7 +1021,7 @@ export function CommentsTab({
                     <span>Prompt y Versión:</span>
                     <strong className="text-[#0F0F0F] dark:text-white font-mono text-xs">
                       {pauPrompts.find((p) => p.id === selectedPromptId)?.title || 'Detector PAU'}{' '}
-                      <span className="text-[#CC0000] dark:text-blue-400 font-bold">
+                      <span className="text-[#065FD4] dark:text-blue-400 font-bold">
                         ({pauPrompts.find((p) => p.id === selectedPromptId)?.version || 'v2.0'})
                       </span>
                     </strong>
@@ -1053,14 +1053,14 @@ export function CommentsTab({
               <button
                 type="button"
                 onClick={() => setIsConfirmModalOpen(false)}
-                className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-[#0F0F0F] hover:bg-[#F2F2F2] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleRunPauAnalysis}
-                className="rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-5 py-2 text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+                className="rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white px-5 py-2 text-xs font-medium transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Confirmar y Analizar</span>
@@ -1104,7 +1104,7 @@ export function CommentsTab({
                   setShowPostAnalysisModal(false);
                   setIsViewingPauResults(true);
                 }}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-5 py-2.5 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white px-5 py-2.5 text-xs font-medium transition-all shadow-xs hover:shadow-md cursor-pointer"
               >
                 <Eye className="h-3.5 w-3.5" />
                 <span>Ver ahora</span>

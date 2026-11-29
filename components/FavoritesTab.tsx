@@ -140,12 +140,12 @@ export function FavoritesTab({
           </div>
 
           {/* Selector de Sub-Pestaña: Videos vs Canales */}
-          <div className="flex items-center gap-1.5 p-1 bg-neutral-100 dark:bg-slate-800 rounded-xl border border-neutral-200/60 dark:border-slate-700/60 self-start sm:self-auto">
+          <div className="flex items-center gap-1.5 p-1 bg-[#F2F2F2] dark:bg-slate-800 rounded-full border border-neutral-200/60 dark:border-slate-700/60 self-start sm:self-auto">
             <button
               onClick={() => setSubTab('videos')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 subTab === 'videos'
-                  ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-900 dark:text-white'
+                  ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-900 dark:text-white'
                   : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
@@ -155,9 +155,9 @@ export function FavoritesTab({
 
             <button
               onClick={() => setSubTab('channels')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 subTab === 'channels'
-                  ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-900 dark:text-white'
+                  ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-900 dark:text-white'
                   : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
@@ -177,7 +177,7 @@ export function FavoritesTab({
 
       {isLoading ? (
         <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-14 text-center space-y-3">
-          <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#CC0000] dark:text-rose-500" />
+          <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#0F0F0F] dark:text-rose-500" />
           <p className="text-xs font-medium text-[#606060] dark:text-slate-400">
             Cargando tus favoritos desde Supabase...
           </p>
@@ -212,10 +212,10 @@ export function FavoritesTab({
                               </div>
                             )}
                         <div className="min-w-0">
-                          <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading truncate group-hover:text-[#CC0000] dark:group-hover:text-rose-400 transition-colors">
+                          <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading truncate group-hover:text-[#0F0F0F] dark:group-hover:text-rose-400 transition-colors">
                             {ch.title}
                           </h3>
-                          <span className="text-xs text-[#CC0000] dark:text-rose-400 font-mono font-medium block truncate">
+                          <span className="text-xs text-[#606060] dark:text-rose-400 font-mono font-medium block truncate">
                             {ch.handle || `@${ch.title.toLowerCase().replace(/\s+/g, '')}`}
                           </span>
                           <span className="text-[11px] text-[#606060] dark:text-slate-400 font-semibold block">
@@ -240,7 +240,7 @@ export function FavoritesTab({
                     )}
                   </div>
 
-                  <div className="pt-4 mt-2 border-t border-neutral-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-[#CC0000] dark:text-rose-400">
+                  <div className="pt-4 mt-2 border-t border-neutral-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-[#065FD4] dark:text-rose-400">
                     <span>Ver canal y todos sus videos</span>
                     <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
                   </div>
@@ -248,7 +248,7 @@ export function FavoritesTab({
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
+            <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/40 shadow-xs">
                 <Users className="h-6 w-6" />
               </div>
@@ -262,7 +262,7 @@ export function FavoritesTab({
               </div>
               <button
                 onClick={onNavigateToSearch}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs cursor-pointer"
               >
                 <Search className="h-4 w-4" />
                 <span>Buscar Creadores o Videos</span>
@@ -323,7 +323,7 @@ export function FavoritesTab({
                     <div className="p-4 space-y-2">
                       <h4
                         onClick={() => handleOpenWatch(vid)}
-                        className="text-xs sm:text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading line-clamp-2 leading-snug group-hover:text-[#CC0000] dark:group-hover:text-rose-400 transition-colors cursor-pointer"
+                        className="text-xs sm:text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading line-clamp-2 leading-snug group-hover:text-[#0F0F0F] dark:group-hover:text-rose-400 transition-colors cursor-pointer"
                         title={vid.title}
                       >
                         {vid.title}
@@ -337,15 +337,15 @@ export function FavoritesTab({
                   <div className="p-4 pt-0 grid grid-cols-2 gap-1.5">
                     <button
                       onClick={() => handleOpenWatch(vid)}
-                      className="flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 py-2 px-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 rounded-full border border-transparent bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-800 dark:bg-slate-900 py-2 px-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
                     >
-                      <Play className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400 fill-current" />
+                      <Play className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400 fill-current" />
                       <span>Ver Video</span>
                     </button>
 
                     <button
                       onClick={() => onDownloadAudioVideo(vid.videoId)}
-                      className="flex items-center justify-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 py-2 px-2 text-xs font-bold text-white transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 py-2 px-2 text-xs font-bold text-white transition-colors cursor-pointer"
                     >
                       <Music2 className="h-3.5 w-3.5" />
                       <span>Descargar</span>
@@ -355,7 +355,7 @@ export function FavoritesTab({
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
+            <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/40 shadow-xs">
                 <Star className="h-6 w-6" />
               </div>
@@ -369,7 +369,7 @@ export function FavoritesTab({
               </div>
               <button
                 onClick={onNavigateToSearch}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs cursor-pointer"
               >
                 <Search className="h-4 w-4" />
                 <span>Explorar Videos</span>

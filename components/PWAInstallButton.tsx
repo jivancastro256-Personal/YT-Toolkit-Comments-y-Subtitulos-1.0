@@ -61,13 +61,13 @@ export function PWAInstallButton({
 
         <ol className="space-y-2.5 text-xs text-[#0F0F0F] dark:text-slate-200">
           <li className="flex items-start gap-2.5 rounded-xl bg-neutral-50 dark:bg-slate-800/60 p-3">
-            <Share className="h-4 w-4 text-[#CC0000] dark:text-rose-400 shrink-0 mt-0.5" />
+            <Share className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400 shrink-0 mt-0.5" />
             <span>
               1. Toca el botón <strong>Compartir</strong> en la barra inferior o superior de Safari.
             </span>
           </li>
           <li className="flex items-start gap-2.5 rounded-xl bg-neutral-50 dark:bg-slate-800/60 p-3">
-            <PlusSquare className="h-4 w-4 text-[#CC0000] dark:text-rose-400 shrink-0 mt-0.5" />
+            <PlusSquare className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400 shrink-0 mt-0.5" />
             <span>
               2. Desliza hacia abajo y elige <strong>Agregar a inicio</strong>.
             </span>
@@ -77,7 +77,7 @@ export function PWAInstallButton({
         <button
           type="button"
           onClick={() => setShowIOSGuide(false)}
-          className="w-full rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+          className="w-full rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
         >
           Entendido
         </button>
@@ -132,7 +132,7 @@ export function PWAInstallButton({
         <button
           type="button"
           onClick={() => setShowManualGuide(false)}
-          className="w-full rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+          className="w-full rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
         >
           Cerrar
         </button>
@@ -161,7 +161,7 @@ export function PWAInstallButton({
           <button
             type="button"
             onClick={() => void install()}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#C12127] hover:bg-[#A61B20] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
           >
             <Download className="h-4 w-4" />
             <span>Instalar YT Content ahora</span>
@@ -177,9 +177,9 @@ export function PWAInstallButton({
         <button
           type="button"
           onClick={() => (isIOS ? setShowIOSGuide(true) : setShowManualGuide(true))}
-          className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-800 hover:bg-neutral-100 dark:hover:bg-slate-700 px-4 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-full border border-neutral-200 dark:border-slate-700 bg-[#F2F2F2] dark:bg-slate-800 hover:bg-[#E5E5E5] dark:hover:bg-slate-700 px-4 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 transition-colors cursor-pointer"
         >
-          <Smartphone className="h-4 w-4 text-[#C12127] dark:text-rose-400" />
+          <Smartphone className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
           <span>{isIOS ? 'Cómo instalar en iPhone / iPad' : 'Cómo instalar en celular o PC'}</span>
         </button>
         {iosModal}
@@ -195,7 +195,7 @@ export function PWAInstallButton({
           <button
             type="button"
             onClick={() => void install()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C12127] hover:bg-[#A61B20] px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-rose-600 dark:hover:bg-rose-500 px-3 py-1.5 text-[11px] font-bold text-[#0F0F0F] dark:text-white transition-colors cursor-pointer shrink-0"
             title="Instalar YT Content como aplicación"
           >
             <Download className="h-3.5 w-3.5" />
@@ -213,10 +213,10 @@ export function PWAInstallButton({
           <button
             type="button"
             onClick={() => setShowIOSGuide(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-slate-800 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer shrink-0"
             title="Instalar YT Content en iPhone / iPad"
           >
-            <Download className="h-3.5 w-3.5 text-[#C12127]" />
+            <Download className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
             <span>Instalar</span>
           </button>
           {iosModal}
@@ -236,7 +236,7 @@ export function PWAInstallButton({
           type="button"
           onClick={() => void install()}
           title="Instalar YT Content"
-          className={`w-full flex items-center justify-center rounded-xl bg-[#C12127] hover:bg-[#A61B20] py-2 text-xs font-semibold text-white shadow-2xs transition-colors cursor-pointer ${
+          className={`w-full flex items-center justify-center rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-rose-600 dark:hover:bg-rose-500 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-white transition-colors cursor-pointer ${
             compact ? 'px-2' : 'gap-2 px-3'
           }`}
         >
@@ -256,11 +256,11 @@ export function PWAInstallButton({
           type="button"
           onClick={() => setShowIOSGuide(true)}
           title="Instalar YT Content en iOS"
-          className={`w-full flex items-center justify-center rounded-xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
+          className={`w-full flex items-center justify-center rounded-full border border-black/[0.08] dark:border-slate-800 bg-[#F2F2F2] dark:bg-slate-900 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#E5E5E5] dark:hover:bg-slate-800 transition-colors cursor-pointer ${
             compact ? 'px-2' : 'gap-2 px-3'
           }`}
         >
-          <Smartphone className="h-3.5 w-3.5 text-[#C12127] shrink-0" />
+          <Smartphone className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400 shrink-0" />
           {!compact && <span>Instalar en iOS</span>}
         </button>
         {iosModal}

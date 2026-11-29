@@ -114,7 +114,7 @@ export function VideoSearchHero({
                 if (error) setError(null);
               }}
               placeholder="Pega un enlace de YouTube: https://www.youtube.com/watch?v=..."
-              className="w-full rounded-xl border border-neutral-200 bg-white py-3 pl-10 pr-24 text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#CC0000] focus:outline-none focus:ring-2 focus:ring-[#CC0000]/20 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-rose-500 dark:focus:ring-rose-500/20 transition-all"
+              className="w-full rounded-full border border-[#CCCCCC] bg-white py-3 pl-10 pr-24 text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-rose-500 dark:focus:ring-rose-500/20 transition-all"
               disabled={isLoading}
             />
 
@@ -147,7 +147,7 @@ export function VideoSearchHero({
             <button
               type="submit"
               disabled={isLoading || !inputUrl.trim()}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:shadow-md disabled:opacity-50 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:shadow-md disabled:opacity-50 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -193,10 +193,10 @@ export function VideoSearchHero({
               type="button"
               onClick={() => handleSelectPreset(preset.id, preset.url)}
               disabled={isLoading}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all shadow-2xs cursor-pointer ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                 currentVideoId === preset.id
-                  ? 'border-[#CC0000] bg-red-50 text-[#CC0000] dark:border-rose-500/50 dark:bg-rose-950/40 dark:text-rose-300'
-                  : 'border-neutral-200 bg-white text-[#606060] hover:border-neutral-300 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
+                  ? 'bg-[#0F0F0F] text-white dark:border dark:border-rose-500/50 dark:bg-rose-950/40 dark:text-rose-300'
+                  : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
               }`}
             >
               {preset.label}

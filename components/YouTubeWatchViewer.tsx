@@ -45,6 +45,7 @@ import {
   Settings,
   Maximize2,
   Minimize2,
+  MoreVertical,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -106,7 +107,7 @@ function renderFormattedDescription(text: string) {
   const lines = text.split('\n');
 
   return (
-    <div className="space-y-1.5 font-sans leading-relaxed text-xs text-[#606060] dark:text-slate-300 select-text">
+    <div className="space-y-1.5 font-sans leading-relaxed text-[14px] text-[#0F0F0F] dark:text-slate-300 select-text">
       {lines.map((line, lineIdx) => {
         if (!line.trim()) {
           return <div key={lineIdx} className="h-2" />;
@@ -125,7 +126,7 @@ function renderFormattedDescription(text: string) {
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#CC0000] dark:text-rose-400 font-medium hover:underline inline-flex items-center gap-0.5 mx-0.5 cursor-pointer"
+                    className="text-[#065FD4] dark:text-sky-400 font-normal hover:underline inline-flex items-center gap-0.5 mx-0.5 cursor-pointer"
                   >
                     <span>{part}</span>
                     <ExternalLink className="h-2.5 w-2.5 inline-block opacity-70" />
@@ -144,7 +145,7 @@ function renderFormattedDescription(text: string) {
                         return (
                           <span
                             key={sIdx}
-                            className="text-[#CC0000] dark:text-rose-400 font-mono font-semibold mx-0.5"
+                            className="text-[#065FD4] dark:text-sky-400 font-mono font-medium mx-0.5"
                           >
                             {sub}
                           </span>
@@ -1385,10 +1386,10 @@ export function YouTubeWatchViewer({
 
   const playlistModalEl = isPlaylistModalOpen ? (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl dark:bg-slate-900 border border-neutral-200 dark:border-slate-800 space-y-5 animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between border-b border-neutral-100 pb-3 dark:border-slate-800">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900 border border-black/[0.08] dark:border-slate-800 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between border-b border-black/[0.06] pb-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-[#CC0000] dark:bg-rose-950/60 dark:text-rose-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-rose-950/60 dark:text-rose-400">
               <ListPlus className="h-5 w-5" />
             </div>
             <div>
@@ -1403,7 +1404,7 @@ export function YouTubeWatchViewer({
           <button
             type="button"
             onClick={() => setIsPlaylistModalOpen(false)}
-            className="rounded-lg p-1 text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+            className="rounded-full p-1.5 text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -1416,7 +1417,7 @@ export function YouTubeWatchViewer({
           </label>
 
           {userPlaylists.length === 0 ? (
-            <div className="p-4 rounded-2xl bg-[#F8F8F8] dark:bg-slate-800/50 text-center text-xs text-[#606060] dark:text-slate-400">
+            <div className="p-4 rounded-xl bg-[#F8F8F8] dark:bg-slate-800/50 text-center text-xs text-[#606060] dark:text-slate-400">
               No tienes listas creadas aún. Crea la primera abajo:
             </div>
           ) : (
@@ -1426,12 +1427,12 @@ export function YouTubeWatchViewer({
                 return (
                   <div
                     key={pl.id}
-                    className="flex items-center justify-between p-3 rounded-2xl border border-black/10 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-800/40 hover:border-[#CC0000]/40 dark:hover:border-rose-500 transition-all"
+                    className="flex items-center justify-between p-3 rounded-xl border border-black/[0.08] bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-800/40 hover:bg-[#F2F2F2] dark:hover:border-rose-500 transition-all"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
                         className="h-3 w-3 rounded-full shrink-0"
-                        style={{ backgroundColor: pl.color || '#CC0000' }}
+                        style={{ backgroundColor: pl.color || '#0F0F0F' }}
                       />
                       <div className="min-w-0">
                         <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100 block truncate">
@@ -1452,7 +1453,7 @@ export function YouTubeWatchViewer({
                       <button
                         type="button"
                         onClick={() => handleAddToPlaylist(pl.id)}
-                        className="px-3 py-1 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white text-xs font-bold shadow-2xs cursor-pointer transition-colors"
+                        className="px-3.5 py-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] text-white text-xs font-semibold shadow-2xs cursor-pointer transition-colors"
                       >
                         Añadir
                       </button>
@@ -1465,12 +1466,12 @@ export function YouTubeWatchViewer({
         </div>
 
         {/* Crear nueva lista directa */}
-        <div className="border-t border-neutral-100 pt-3 dark:border-slate-800">
+        <div className="border-t border-black/[0.06] pt-3 dark:border-slate-800">
           {!isCreatingNewPlaylist ? (
             <button
               type="button"
               onClick={() => setIsCreatingNewPlaylist(true)}
-              className="w-full py-2.5 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 hover:border-[#CC0000] text-xs font-bold text-[#606060] hover:text-[#CC0000] dark:border-slate-700 dark:text-slate-400 dark:hover:text-rose-400 transition-colors cursor-pointer"
+              className="w-full py-2.5 flex items-center justify-center gap-1.5 rounded-full border border-dashed border-black/20 hover:border-[#0F0F0F] text-xs font-semibold text-[#606060] hover:text-[#0F0F0F] dark:border-slate-700 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>Crear nueva lista para este video</span>
@@ -1483,20 +1484,20 @@ export function YouTubeWatchViewer({
                 onChange={(e) => setNewPlaylistName(e.target.value)}
                 placeholder="Nombre de la nueva lista (ej. Música para programar)"
                 autoFocus
-                className="w-full rounded-xl border border-neutral-200 bg-white p-2.5 text-xs text-[#0F0F0F] placeholder-[#606060]/60 focus:border-[#CC0000] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-xl border border-black/15 bg-white p-2.5 text-xs text-[#0F0F0F] placeholder-[#606060]/60 focus:border-[#0F0F0F] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsCreatingNewPlaylist(false)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-medium text-[#606060] hover:bg-[#F2F2F2] dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#606060] hover:bg-[#F2F2F2] dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={!newPlaylistName.trim()}
-                  className="px-4 py-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   Crear y Añadir
                 </button>
@@ -1600,13 +1601,13 @@ export function YouTubeWatchViewer({
       : relatedVideos;
 
   return (
-    <div className="space-y-4 w-full">
-      {/* 1. Barra superior compacta de retorno */}
+    <div className="space-y-3 w-full">
+      {/* 1. Barra superior discreta de retorno */}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBackToResults}
-          className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 px-3 py-1 text-xs font-medium text-[#0F0F0F] dark:text-slate-100 transition-colors cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>
@@ -1627,22 +1628,22 @@ export function YouTubeWatchViewer({
         </a>
       </div>
 
-      {/* DISEÑO 2 COLUMNAS ESTILO IMAGEN 3 */}
+      {/* DISEÑO 2 COLUMNAS ESTILO IMAGEN 2 (YouTube Watch PC) */}
       <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* COLUMNA PRINCIPAL (IZQUIERDA): Reproductor + Título + Canal (sin duplicar) + Descripción + PAU + Comentarios */}
-        <div className="flex-1 min-w-0 w-full space-y-4">
-          {/* 2. REPRODUCTOR CON CONTROLES DE SUBTÍTULOS, CONFIGURACIÓN Y MAXIMIZAR */}
+        {/* COLUMNA PRINCIPAL (IZQUIERDA): Reproductor + Título + Canal + Descripción + PAU + Comentarios */}
+        <div className="flex-1 min-w-0 w-full space-y-3">
+          {/* 2. REPRODUCTOR CON CONTROLES DISCRETOS AL HOVER (CC, Configuración y Maximizar) */}
           <div
             ref={desktopPlayerContainerRef}
-            className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-black/10 dark:border-slate-800 shadow-sm"
+            className="group relative aspect-video w-full rounded-xl overflow-hidden bg-black"
           >
             <div
               ref={desktopPlayerWrapperRef}
               className="absolute inset-0 h-full w-full bg-black [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border-0"
             />
 
-            {/* Controles rápidos solicitados: Subtítulos, Tuerca/Configuración y Maximizar */}
-            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+            {/* Controles rápidos visibles al pasar el cursor (mantiene limpio el video en reposo como Imagen 2) */}
+            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
               <button
                 type="button"
                 onClick={handleToggleCaptions}
@@ -1650,7 +1651,7 @@ export function YouTubeWatchViewer({
                 aria-label="Subtítulos"
                 className={`flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold backdrop-blur-md transition-colors cursor-pointer ${
                   ccEnabled
-                    ? 'bg-[#CC0000] text-white'
+                    ? 'bg-[#FF0000] text-white'
                     : 'bg-black/65 hover:bg-black/85 text-white/95'
                 }`}
               >
@@ -1682,7 +1683,7 @@ export function YouTubeWatchViewer({
                           onClick={() => handleChangePlaybackRate(rate)}
                           className={`rounded-lg py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                             playbackRate === rate
-                              ? 'bg-[#CC0000] text-white'
+                              ? 'bg-[#FF0000] text-white'
                               : 'bg-white/10 hover:bg-white/20 text-neutral-200'
                           }`}
                         >
@@ -1725,9 +1726,9 @@ export function YouTubeWatchViewer({
             </div>
           </div>
 
-          {/* 3. TÍTULO Y DATOS DEL CANAL (Sin botones Me gusta / Compartir y sin duplicar el pie del canal) */}
+          {/* 3. TÍTULO Y DATOS DEL CANAL (Monocromático estilo Imagen 2, sin Me gusta / Compartir) */}
           <div className="space-y-3">
-            <h1 className="text-lg sm:text-[20px] font-bold text-[#0F0F0F] dark:text-white font-heading leading-snug">
+            <h1 className="text-[18px] sm:text-[20px] font-bold text-[#0F0F0F] dark:text-white font-heading leading-[28px]">
               {fullMetadata?.title || currentVideo.title}
             </h1>
 
@@ -1747,45 +1748,45 @@ export function YouTubeWatchViewer({
                 className={`flex items-center gap-3 min-w-0 ${onOpenChannel ? 'cursor-pointer group' : ''}`}
                 title={onOpenChannel ? `Ver canal de ${activeChannelName}` : undefined}
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F2F2] text-[#0F0F0F] dark:bg-slate-800 dark:text-slate-100 font-bold text-sm shrink-0 group-hover:bg-[#E5E5E5] transition-colors">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E5E5E5] text-[#0F0F0F] dark:bg-slate-800 dark:text-slate-100 font-bold text-sm shrink-0 group-hover:bg-[#D9D9D9] transition-colors">
                   <User className="h-5 w-5 text-[#606060] dark:text-slate-300" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[15px] font-semibold text-[#0F0F0F] dark:text-slate-100 block truncate group-hover:text-[#CC0000] dark:group-hover:text-rose-400 transition-colors">
+                  <span className="text-[16px] font-semibold text-[#0F0F0F] dark:text-slate-100 block truncate leading-tight">
                     {activeChannelName}
                   </span>
-                  <span className="text-xs text-[#606060] dark:text-slate-400 flex items-center gap-1">
+                  <span className="text-[12px] text-[#606060] dark:text-slate-400 flex items-center gap-1 mt-0.5">
                     <span>Canal de YouTube</span>
                     {onOpenChannel && (
-                      <span className="text-[11px] text-[#CC0000] dark:text-rose-400 font-medium">
-                        · Ver perfil
+                      <span className="text-[12px] text-[#606060] group-hover:text-[#0F0F0F] dark:text-slate-400 font-medium">
+                        · Ver canal
                       </span>
                     )}
                   </span>
                 </div>
               </div>
 
-              {/* Acciones propias del Toolkit (omitiendo explícitamente Me gusta y Compartir) */}
+              {/* Acciones propias del Toolkit en píldoras #F2F2F2 monocromáticas */}
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={handleToggleFavorite}
                   disabled={isSavingFavorite}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-4 h-9 rounded-full text-[14px] font-medium transition-all cursor-pointer ${
                     isFavorite
                       ? 'bg-[#0F0F0F] text-white hover:bg-[#272727] dark:bg-amber-500 dark:hover:bg-amber-600'
                       : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-slate-900 dark:border dark:border-slate-800 dark:text-slate-100 dark:hover:bg-slate-800'
                   }`}
                   title={isFavorite ? 'Quitar de Favoritos' : 'Agregar a tus videos favoritos'}
                 >
-                  <Star className={`h-4 w-4 ${isFavorite ? 'fill-current text-amber-400' : 'text-[#CC0000]'}`} />
+                  <Star className={`h-4 w-4 ${isFavorite ? 'fill-current text-amber-400' : 'text-[#0F0F0F] dark:text-slate-300'}`} />
                   <span>{isFavorite ? 'En Favoritos' : 'Favorito'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleOpenPlaylistModal}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-slate-900 dark:border dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-slate-900 dark:border dark:border-slate-800 text-[14px] font-medium text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
                   title="Añadir este video a una lista de reproducción continua"
                 >
                   <ListPlus className="h-4 w-4 text-[#0F0F0F] dark:text-slate-300" />
@@ -1796,16 +1797,16 @@ export function YouTubeWatchViewer({
                   type="button"
                   onClick={handleCopyVideoLink}
                   title="Copiar enlace directo de este video"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-slate-900 dark:border dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-slate-900 dark:border dark:border-slate-800 text-[14px] font-medium text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
                 >
                   {copiedVideoLink ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                      <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
                       <span className="text-emerald-600 dark:text-emerald-400">¡Copiado!</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5 text-[#606060] dark:text-slate-300" />
+                      <Copy className="h-4 w-4 text-[#0F0F0F] dark:text-slate-300" />
                       <span>Copiar enlace</span>
                     </>
                   )}
@@ -1815,61 +1816,52 @@ export function YouTubeWatchViewer({
 
             {/* Notificaciones interactivas de Favorito o Lista */}
             {favoriteToast && (
-              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2 animate-in fade-in duration-200">
+              <div className="p-3 rounded-xl bg-[#F2F2F2] dark:bg-amber-950/40 border border-black/[0.08] dark:border-amber-800 text-xs font-semibold text-[#0F0F0F] dark:text-amber-300 flex items-center gap-2 animate-in fade-in duration-200">
                 <Star className="h-4 w-4 fill-current text-amber-500 shrink-0" />
                 <span>{favoriteToast}</span>
               </div>
             )}
 
             {playlistToast && (
-              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in duration-200">
+              <div className="p-3 rounded-xl bg-[#F2F2F2] dark:bg-emerald-950/40 border border-black/[0.08] dark:border-emerald-800 text-xs font-semibold text-[#0F0F0F] dark:text-emerald-300 flex items-center gap-2 animate-in fade-in duration-200">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span>{playlistToast}</span>
               </div>
             )}
           </div>
 
-          {/* 4. DESCRIPCIÓN Y METADATOS COMPACTOS ESTILO YOUTUBE */}
-          <div className="rounded-xl bg-[#F2F2F2] hover:bg-[#ECECEC] dark:bg-slate-900/70 dark:border dark:border-slate-800 p-4 space-y-3 transition-colors">
+          {/* 4. DESCRIPCIÓN Y METADATOS COMPACTOS ESTILO YOUTUBE (#F2F2F2) */}
+          <div className="rounded-xl bg-[#F2F2F2] hover:bg-[#E5E5E5]/65 dark:bg-slate-900/70 dark:border dark:border-slate-800 p-3.5 space-y-2 transition-colors">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold text-[#0F0F0F] dark:text-slate-200 tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-medium text-[#0F0F0F] dark:text-slate-200 tabular-nums">
                 {(fullMetadata?.viewCount ||
                   (currentVideo.viewCountText &&
                     currentVideo.viewCountText !== 'Vistas no disponibles')) && (
-                  <span className="inline-flex items-center gap-1">
-                    <Eye className="h-3.5 w-3.5 text-[#606060]" />
-                    <span>
-                      {fullMetadata?.viewCount && /^\d+$/.test(fullMetadata.viewCount)
-                        ? `${Number(fullMetadata.viewCount).toLocaleString('es-ES')} vistas`
-                        : currentVideo.viewCountText || fullMetadata?.viewCount}
-                    </span>
+                  <span>
+                    {fullMetadata?.viewCount && /^\d+$/.test(fullMetadata.viewCount)
+                      ? `${Number(fullMetadata.viewCount).toLocaleString('es-ES')} vistas`
+                      : currentVideo.viewCountText || fullMetadata?.viewCount}
                   </span>
                 )}
 
                 {(fullMetadata?.publishedAt ||
                   (currentVideo.publishedAt && currentVideo.publishedAt !== 'Reciente')) && (
-                  <span className="inline-flex items-center gap-1">
-                    <Calendar className="h-3.5 w-3.5 text-[#606060]" />
-                    <span>{fullMetadata?.publishedAt || currentVideo.publishedAt}</span>
-                  </span>
+                  <span>{fullMetadata?.publishedAt || currentVideo.publishedAt}</span>
                 )}
 
                 {(currentVideo.durationText && currentVideo.durationText !== '0:00'
                   ? currentVideo.durationText
                   : fullMetadata?.duration) && (
-                  <span className="inline-flex items-center gap-1 text-[#606060] dark:text-slate-400 font-medium">
-                    <Clock className="h-3.5 w-3.5" />
-                    <span>
-                      {currentVideo.durationText && currentVideo.durationText !== '0:00'
-                        ? currentVideo.durationText
-                        : fullMetadata?.duration}
-                    </span>
+                  <span className="text-[#606060] dark:text-slate-400">
+                    {currentVideo.durationText && currentVideo.durationText !== '0:00'
+                      ? currentVideo.durationText
+                      : fullMetadata?.duration}
                   </span>
                 )}
 
                 {isLoadingMetadata && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-normal text-[#606060] dark:text-slate-400">
-                    <Loader2 className="h-3 w-3 animate-spin text-[#CC0000]" />
+                    <Loader2 className="h-3 w-3 animate-spin text-[#0F0F0F] dark:text-rose-400" />
                     <span>Cargando detalles...</span>
                   </span>
                 )}
@@ -1878,49 +1870,34 @@ export function YouTubeWatchViewer({
               <button
                 type="button"
                 onClick={() => setIsDescExpanded(!isDescExpanded)}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#0F0F0F] dark:text-rose-400 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0F0F0F] dark:text-rose-400 hover:underline cursor-pointer"
               >
-                <span>{isDescExpanded ? 'Mostrar menos' : 'Más'}</span>
-                {isDescExpanded ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
+                <span>{isDescExpanded ? 'Mostrar menos' : '...más'}</span>
               </button>
             </div>
 
             <div className="relative">
               <div
                 className={`transition-all duration-300 ease-in-out ${
-                  isDescExpanded ? 'max-h-none overflow-visible' : 'max-h-20 overflow-hidden'
+                  isDescExpanded ? 'max-h-none overflow-visible' : 'max-h-16 overflow-hidden'
                 }`}
               >
                 {renderFormattedDescription(descriptionText)}
               </div>
-
-              {!isDescExpanded && (
-                <button
-                  type="button"
-                  onClick={() => setIsDescExpanded(true)}
-                  className="mt-1 text-xs font-semibold text-[#0F0F0F] dark:text-rose-400 hover:underline cursor-pointer"
-                >
-                  ...más
-                </button>
-              )}
             </div>
 
             {/* Etiquetas colapsables junto a la descripción */}
             {displayTags.length > 0 && (
-              <div className="pt-2 border-t border-black/[0.07] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div className="pt-2 border-t border-black/[0.06] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-300 flex items-center gap-1 mr-1 shrink-0">
-                    <Tag className="h-3 w-3 text-[#CC0000] dark:text-rose-400" />
+                    <Tag className="h-3 w-3 text-[#606060] dark:text-rose-400" />
                     <span>Etiquetas:</span>
                   </span>
                   {displayTags.slice(0, isDescExpanded ? displayTags.length : 6).map((t, idx) => (
                     <span
                       key={`${t}-${idx}`}
-                      className="rounded-md bg-white dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-[#0F0F0F] dark:text-slate-200"
+                      className="rounded-md bg-white dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-[#065FD4] dark:text-slate-200"
                     >
                       #{t}
                     </span>
@@ -1930,7 +1907,7 @@ export function YouTubeWatchViewer({
                 <button
                   type="button"
                   onClick={handleCopyTags}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-neutral-50 dark:bg-slate-800 text-[11px] font-semibold text-[#606060] hover:text-[#0F0F0F] dark:text-slate-300 shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-neutral-50 dark:bg-slate-800 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-300 shrink-0 cursor-pointer"
                 >
                   {copiedTags ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
                   <span>{copiedTags ? 'Copiadas' : 'Copiar etiquetas'}</span>
@@ -1939,17 +1916,17 @@ export function YouTubeWatchViewer({
             )}
           </div>
 
-          {/* 5. DETECTOR DE PROBLEMAS URGENTES PAU (IA) */}
-          <div className="rounded-2xl border border-red-200/80 bg-gradient-to-r from-red-50/70 via-rose-50/30 to-white p-4 sm:p-5 dark:border-rose-800/50 dark:bg-gradient-to-r dark:from-rose-950/30 dark:to-slate-900 flex flex-col gap-4">
-            <div className="space-y-1.5">
+          {/* 5. DETECTOR DE PROBLEMAS URGENTES PAU (IA) - Superficie neutra limpia */}
+          <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] p-4 sm:p-5 dark:border-rose-800/50 dark:bg-gradient-to-r dark:from-rose-950/30 dark:to-slate-900 flex flex-col gap-3.5">
+            <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#CC0000] text-white shadow-xs">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F0F0F] dark:bg-[#CC0000] text-white shadow-2xs">
                   <Sparkles className="h-4 w-4" />
                 </span>
                 <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                   Detector de Problemas Urgentes PAU (IA)
                 </h3>
-                <span className="rounded-full bg-red-100 dark:bg-rose-950 px-2.5 py-0.5 text-[10px] font-bold text-[#CC0000] dark:text-rose-300">
+                <span className="rounded-full bg-[#E5E5E5] dark:bg-rose-950 px-2.5 py-0.5 text-[10px] font-semibold text-[#0F0F0F] dark:text-rose-300">
                   {AVAILABLE_GEMINI_MODELS.find((m) => m.id === selectedGeminiModel)?.shortName || 'Gemini'}
                 </span>
               </div>
@@ -1958,9 +1935,9 @@ export function YouTubeWatchViewer({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex items-center gap-1.5 rounded-xl border border-black/10 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950">
-                <Sparkles className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400 shrink-0" />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950">
+                <Sparkles className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400 shrink-0" />
                 <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-400">Prompt:</span>
                 <select
                   value={selectedPromptId}
@@ -1976,8 +1953,8 @@ export function YouTubeWatchViewer({
                 </select>
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-xl border border-black/10 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950">
-                <Cpu className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400 shrink-0" />
+              <div className="flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950">
+                <Cpu className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400 shrink-0" />
                 <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-400">Modelo:</span>
                 <select
                   value={selectedGeminiModel}
@@ -1993,7 +1970,7 @@ export function YouTubeWatchViewer({
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 rounded-xl border border-black/10 bg-white p-1 dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex flex-wrap items-center gap-1 rounded-full border border-black/[0.08] bg-white p-1 dark:border-slate-800 dark:bg-slate-950">
                 <span className="text-[11px] font-semibold text-[#606060] dark:text-slate-400 px-2">
                   Cantidad:
                 </span>
@@ -2003,7 +1980,7 @@ export function YouTubeWatchViewer({
                     type="button"
                     onClick={() => setPauLimit(qty)}
                     disabled={isAnalyzingPau}
-                    className={`px-2 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${
                       pauLimit === qty
                         ? 'bg-[#0F0F0F] text-white dark:bg-slate-800'
                         : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-white'
@@ -2019,7 +1996,7 @@ export function YouTubeWatchViewer({
                   type="button"
                   onClick={() => setIsViewingPauResults(true)}
                   disabled={isAnalyzingPau}
-                  className="flex items-center gap-1.5 rounded-xl border border-[#CC0000]/30 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-[#CC0000] dark:text-rose-300 hover:bg-red-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-full border border-black/15 bg-white dark:border-slate-700 dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-rose-300 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   <span>Ver análisis PAU</span>
@@ -2030,7 +2007,7 @@ export function YouTubeWatchViewer({
                 type="button"
                 onClick={handleRequestPauAnalysis}
                 disabled={isAnalyzingPau}
-                className="flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-4 py-2 text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-60"
+                className="flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white px-4 py-2 text-xs font-semibold transition-all shadow-2xs cursor-pointer disabled:opacity-60"
               >
                 {isAnalyzingPau ? (
                   <>
@@ -2048,7 +2025,7 @@ export function YouTubeWatchViewer({
           </div>
 
           {pauError && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4 dark:border-rose-900/50 dark:bg-rose-950/30 flex items-start justify-between gap-3">
+            <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-4 dark:border-rose-900/50 dark:bg-rose-950/30 flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="h-4 w-4 text-[#CC0000] dark:text-rose-400 mt-0.5 shrink-0" />
                 <div className="space-y-0.5">
@@ -2063,28 +2040,28 @@ export function YouTubeWatchViewer({
               <button
                 type="button"
                 onClick={handleRunPauAnalysis}
-                className="rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-3.5 py-1.5 text-xs font-semibold transition-colors shrink-0"
+                className="rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] text-white px-3.5 py-1.5 text-xs font-semibold transition-colors shrink-0"
               >
                 Reintentar
               </button>
             </div>
           )}
 
-          {/* 6. SECCIÓN DE COMENTARIOS Y AUDIENCIA */}
-          <div className="rounded-2xl border border-black/[0.08] bg-white p-4 sm:p-5 space-y-4 dark:border-slate-800 dark:bg-slate-900/60">
+          {/* 6. SECCIÓN DE COMENTARIOS Y AUDIENCIA (Fondo continuo #FFFFFF estilo YouTube) */}
+          <div className="bg-white pt-3 space-y-4 dark:rounded-2xl dark:border dark:border-slate-800 dark:bg-slate-900/60 dark:p-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-black/[0.06] dark:border-slate-800">
               <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-1 bg-[#F2F2F2] dark:bg-slate-800 p-1 rounded-xl">
+                <div className="flex items-center gap-1 bg-[#F2F2F2] dark:bg-slate-800 p-1 rounded-full">
                   <button
                     type="button"
                     onClick={() => setCommentsViewMode('normal')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                       commentsViewMode === 'normal'
-                        ? 'bg-white text-[#0F0F0F] dark:bg-slate-900 dark:text-white shadow-2xs'
+                        ? 'bg-[#0F0F0F] text-white dark:bg-slate-900 dark:text-white shadow-2xs'
                         : 'text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F]'
                     }`}
                   >
-                    <MessageSquare className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+                    <MessageSquare className="h-3.5 w-3.5" />
                     <span>
                       Comentarios ({officialCommentTotal > 0 ? officialCommentTotal : comments.length})
                     </span>
@@ -2093,10 +2070,10 @@ export function YouTubeWatchViewer({
                   <button
                     type="button"
                     onClick={() => setCommentsViewMode('live')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                       commentsViewMode === 'live'
                         ? 'bg-[#CC0000] text-white shadow-xs'
-                        : 'text-[#606060] dark:text-slate-400 hover:text-[#CC0000]'
+                        : 'text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F]'
                     }`}
                   >
                     <Radio className="h-3.5 w-3.5" />
@@ -2128,7 +2105,7 @@ export function YouTubeWatchViewer({
                     className="flex items-center gap-1.5 text-xs font-medium text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     {isAllSelected ? (
-                      <CheckSquare className="h-4 w-4 text-[#CC0000] dark:text-rose-500" />
+                      <CheckSquare className="h-4 w-4 text-[#0F0F0F] dark:text-rose-500" />
                     ) : (
                       <Square className="h-4 w-4 text-neutral-400" />
                     )}
@@ -2144,7 +2121,7 @@ export function YouTubeWatchViewer({
                       type="button"
                       onClick={() => setIsDownloadMenuOpen(!isDownloadMenuOpen)}
                       disabled={selectedCommentIds.size === 0}
-                      className="flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-3.5 py-1.5 text-xs font-bold transition-all disabled:opacity-40 cursor-pointer"
+                      className="flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 px-3.5 py-1.5 text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>Descargar ({selectedCommentIds.size})</span>
@@ -2152,7 +2129,7 @@ export function YouTubeWatchViewer({
                     </button>
 
                     {isDownloadMenuOpen && (
-                      <div className="absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-slate-900 border border-black/10 dark:border-slate-800 shadow-xl p-2 z-20 space-y-1">
+                      <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-white dark:bg-slate-900 border border-black/[0.08] dark:border-slate-800 shadow-lg p-2 z-20 space-y-1">
                         <div className="px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#606060] dark:text-slate-400 uppercase">
                           Selecciona Formato
                         </div>
@@ -2160,9 +2137,9 @@ export function YouTubeWatchViewer({
                         <button
                           type="button"
                           onClick={() => handleDownload('txt')}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
                         >
-                          <FileText className="h-4 w-4 text-sky-600 shrink-0" />
+                          <FileText className="h-4 w-4 text-[#0F0F0F] dark:text-sky-400 shrink-0" />
                           <div>
                             <span className="block leading-tight">Documento TXT</span>
                             <span className="text-[10px] text-[#606060] dark:text-slate-400 font-normal">
@@ -2174,9 +2151,9 @@ export function YouTubeWatchViewer({
                         <button
                           type="button"
                           onClick={() => handleDownload('csv')}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
                         >
-                          <FileSpreadsheet className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <FileSpreadsheet className="h-4 w-4 text-[#0F0F0F] dark:text-emerald-400 shrink-0" />
                           <div>
                             <span className="block leading-tight">Archivo CSV (Excel)</span>
                             <span className="text-[10px] text-[#606060] dark:text-slate-400 font-normal">
@@ -2188,9 +2165,9 @@ export function YouTubeWatchViewer({
                         <button
                           type="button"
                           onClick={() => handleDownload('json')}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
                         >
-                          <FileCode className="h-4 w-4 text-[#CC0000] shrink-0" />
+                          <FileCode className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400 shrink-0" />
                           <div>
                             <span className="block leading-tight">Datos JSON Estructurados</span>
                             <span className="text-[10px] text-[#606060] dark:text-slate-400 font-normal">
@@ -2221,7 +2198,7 @@ export function YouTubeWatchViewer({
 
                 {isLoadingComments && (
                   <div className="flex flex-col items-center justify-center py-10 text-center space-y-2">
-                    <Loader2 className="h-6 w-6 animate-spin text-[#CC0000] dark:text-rose-500" />
+                    <Loader2 className="h-6 w-6 animate-spin text-[#0F0F0F] dark:text-rose-500" />
                     <p className="text-xs text-[#606060] dark:text-slate-400">
                       Obteniendo comentarios y respuestas...
                     </p>
@@ -2229,7 +2206,7 @@ export function YouTubeWatchViewer({
                 )}
 
                 {!isLoadingComments && sortedComments.length > 0 && (
-                  <div className="space-y-4 divide-y divide-black/[0.06] dark:divide-slate-800/80">
+                  <div className="space-y-4">
                     {sortedComments.map((comment) => {
                       const isSelected = selectedCommentIds.has(comment.id);
                       const hasReplies = comment.replies && comment.replies.length > 0;
@@ -2239,25 +2216,23 @@ export function YouTubeWatchViewer({
                       return (
                         <div
                           key={comment.id}
-                          className={`pt-4 first:pt-0 rounded-xl transition-all ${
-                            isSelected ? 'bg-[#F8F8F8] dark:bg-slate-800/30 p-2' : ''
-                          }`}
+                          className="py-1.5 transition-colors"
                         >
                           <div className="flex items-start gap-3">
                             <button
                               type="button"
                               onClick={(e) => handleToggleSelectComment(comment.id, e)}
-                              className="pt-0.5 shrink-0 text-left cursor-pointer"
+                              className="pt-1 shrink-0 text-left cursor-pointer"
                               title={isSelected ? 'Deseleccionar' : 'Seleccionar'}
                             >
                               {isSelected ? (
-                                <CheckSquare className="h-4 w-4 text-[#CC0000] dark:text-rose-500" />
+                                <CheckSquare className="h-4 w-4 text-[#0F0F0F] dark:text-rose-500" />
                               ) : (
                                 <Square className="h-4 w-4 text-neutral-300 dark:text-slate-600" />
                               )}
                             </button>
 
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F2F2F2] dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-300 font-bold text-xs uppercase overflow-hidden">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E5E5E5] dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-300 font-bold text-xs uppercase overflow-hidden">
                               {comment.authorProfileImageUrl ? (
                                 <img
                                   src={comment.authorProfileImageUrl}
@@ -2272,21 +2247,21 @@ export function YouTubeWatchViewer({
 
                             <div className="flex-1 space-y-1 min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 truncate">
+                                <span className="text-[13px] font-medium text-[#0F0F0F] dark:text-slate-100 truncate">
                                   {comment.authorName}
                                 </span>
-                                <span className="text-[11px] text-[#606060] dark:text-slate-400">
+                                <span className="text-[12px] text-[#606060] dark:text-slate-400">
                                   {comment.publishedAt}
                                 </span>
                               </div>
 
-                              <p className="text-[13px] text-[#0F0F0F] dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                              <p className="text-[14px] text-[#0F0F0F] dark:text-slate-300 leading-[20px] whitespace-pre-wrap">
                                 {comment.text}
                               </p>
 
-                              <div className="flex items-center gap-4 text-[11px] text-[#606060] dark:text-slate-400 pt-1">
-                                <span className="flex items-center gap-1 font-mono text-[10px]">
-                                  <ThumbsUp className="h-3 w-3 text-[#606060]" />
+                              <div className="flex items-center gap-4 text-[12px] text-[#606060] dark:text-slate-400 pt-1">
+                                <span className="flex items-center gap-1 font-sans">
+                                  <ThumbsUp className="h-3.5 w-3.5 text-[#606060]" />
                                   <span>{comment.likeCount}</span>
                                 </span>
 
@@ -2294,13 +2269,13 @@ export function YouTubeWatchViewer({
                                   <button
                                     type="button"
                                     onClick={(e) => handleToggleReplies(comment.id, e)}
-                                    className="flex items-center gap-1 text-xs font-bold text-[#CC0000] dark:text-rose-400 hover:underline cursor-pointer"
+                                    className="flex items-center gap-1 text-xs font-semibold text-[#065FD4] dark:text-rose-400 hover:bg-[#DEF1FF] dark:hover:bg-slate-800 px-2.5 py-1 rounded-full transition-colors cursor-pointer"
                                   >
                                     <CornerDownRight className="h-3 w-3" />
                                     <span>
                                       {isRepliesExpanded
                                         ? 'Ocultar respuestas'
-                                        : `Ver ${replyCount} ${replyCount === 1 ? 'respuesta' : 'respuestas'}`}
+                                        : `${replyCount} ${replyCount === 1 ? 'respuesta' : 'respuestas'}`}
                                     </span>
                                     {isRepliesExpanded ? (
                                       <ChevronUp className="h-3 w-3" />
@@ -2314,10 +2289,10 @@ export function YouTubeWatchViewer({
                           </div>
 
                           {isRepliesExpanded && hasReplies && (
-                            <div className="mt-3 ml-8 sm:ml-11 pl-3 border-l-2 border-black/10 dark:border-slate-700 space-y-3 pt-1">
+                            <div className="mt-3 ml-10 sm:ml-14 pl-3 border-l-2 border-black/[0.08] dark:border-slate-700 space-y-3 pt-1">
                               {comment.replies!.map((reply) => (
                                 <div key={reply.id} className="flex items-start gap-2.5 pt-1.5">
-                                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F2F2F2] dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-300 font-bold text-[10px] uppercase overflow-hidden">
+                                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E5E5E5] dark:bg-slate-800 text-[#0F0F0F] dark:text-slate-300 font-bold text-[10px] uppercase overflow-hidden">
                                     {reply.authorProfileImageUrl ? (
                                       <img
                                         src={reply.authorProfileImageUrl}
@@ -2332,21 +2307,21 @@ export function YouTubeWatchViewer({
 
                                   <div className="flex-1 space-y-0.5 min-w-0">
                                     <div className="flex items-center gap-2">
-                                      <span className="text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 truncate">
+                                      <span className="text-[12px] font-medium text-[#0F0F0F] dark:text-slate-200 truncate">
                                         {reply.authorName}
                                       </span>
-                                      <span className="text-[10px] text-[#606060] dark:text-slate-400">
+                                      <span className="text-[11px] text-[#606060] dark:text-slate-400">
                                         {reply.publishedAt}
                                       </span>
                                     </div>
 
-                                    <p className="text-xs text-[#0F0F0F] dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                                    <p className="text-[13px] text-[#0F0F0F] dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
                                       {reply.text}
                                     </p>
 
-                                    <div className="flex items-center gap-1.5 text-[10px] text-[#606060] dark:text-slate-400 pt-0.5">
-                                      <ThumbsUp className="h-2.5 w-2.5 text-[#606060]" />
-                                      <span className="font-mono text-[9px]">{reply.likeCount}</span>
+                                    <div className="flex items-center gap-1.5 text-[11px] text-[#606060] dark:text-slate-400 pt-0.5">
+                                      <ThumbsUp className="h-3 w-3 text-[#606060]" />
+                                      <span>{reply.likeCount}</span>
                                     </div>
                                   </div>
                                 </div>
@@ -2368,11 +2343,11 @@ export function YouTubeWatchViewer({
                           type="button"
                           onClick={handleLoadMoreComments}
                           disabled={isLoadingMoreComments}
-                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 px-5 py-2.5 text-xs font-bold text-[#0F0F0F] dark:text-slate-100 transition-colors disabled:opacity-60 cursor-pointer"
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 px-5 py-2.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 transition-colors disabled:opacity-60 cursor-pointer"
                         >
                           {isLoadingMoreComments ? (
                             <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-rose-400" />
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F0F0F] dark:text-rose-400" />
                               <span>Cargando más comentarios...</span>
                             </>
                           ) : (
@@ -2397,7 +2372,7 @@ export function YouTubeWatchViewer({
                         <button
                           type="button"
                           onClick={() => setCommentsReloadTick((t) => t + 1)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-700 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-700 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
                         >
                           Reintentar carga de comentarios
                         </button>
@@ -2417,14 +2392,14 @@ export function YouTubeWatchViewer({
         </div>
 
         {/* COLUMNA DERECHA: LISTA COMPLETA DE REPRODUCCIÓN (si aplica) + VIDEOS RELACIONADOS AL FINAL */}
-        <aside className="w-full lg:w-[360px] xl:w-[402px] shrink-0 space-y-4">
+        <aside className="w-full lg:w-[380px] xl:w-[402px] shrink-0 space-y-4">
           {activePlaylist && activePlaylist.items.length > 0 && (
-            <div className="rounded-2xl border border-black/[0.08] bg-white p-3.5 space-y-3 dark:border-slate-800 dark:bg-slate-900/60">
+            <div className="rounded-xl border border-black/[0.08] bg-white p-3.5 space-y-3 dark:border-slate-800 dark:bg-slate-900/60">
               <div className="space-y-2.5 pb-3 border-b border-black/[0.06] dark:border-slate-800">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm shrink-0"
-                    style={{ backgroundColor: activePlaylist.color || '#CC0000' }}
+                    style={{ backgroundColor: activePlaylist.color || '#0F0F0F' }}
                   >
                     <ListMusic className="h-4 w-4" />
                   </div>
@@ -2434,7 +2409,7 @@ export function YouTubeWatchViewer({
                         {activePlaylist.name}
                       </h3>
                       {isReorderingPlaylist && (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-rose-400 shrink-0" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F0F0F] dark:text-rose-400 shrink-0" />
                       )}
                     </div>
                     <p className="text-[11px] font-mono text-[#606060] dark:text-slate-400 truncate">
@@ -2450,7 +2425,7 @@ export function YouTubeWatchViewer({
                     type="button"
                     onClick={handlePlaylistPrev}
                     disabled={activePlaylist.items.length <= 1}
-                    className="inline-flex items-center gap-1 rounded-full border border-black/10 bg-[#F2F2F2] hover:bg-[#E5E5E5] disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] disabled:opacity-40 dark:border dark:border-slate-800 dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
                   >
                     <SkipBack className="h-3 w-3" />
                     <span>Anterior</span>
@@ -2471,7 +2446,7 @@ export function YouTubeWatchViewer({
                     onClick={() => setIsPlaylistShuffle((prev) => !prev)}
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
                       isPlaylistShuffle
-                        ? 'bg-[#CC0000] text-white dark:bg-rose-600'
+                        ? 'bg-[#0F0F0F] text-white dark:bg-rose-600'
                         : 'bg-[#F2F2F2] text-[#606060] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
@@ -2541,12 +2516,12 @@ export function YouTubeWatchViewer({
                       onClick={() => handleSelectPlaylistIndex(idx)}
                       className={`group flex items-center justify-between gap-2 p-2 rounded-xl border transition-all cursor-pointer select-none ${
                         isDragging
-                          ? 'opacity-50 border-dashed border-[#CC0000] dark:border-rose-500'
+                          ? 'opacity-50 border-dashed border-[#0F0F0F] dark:border-rose-500'
                           : isDropTarget
-                          ? 'border-[#CC0000] ring-2 ring-[#CC0000]/25 bg-red-50/50 dark:border-rose-500 dark:ring-rose-500/25 dark:bg-rose-950/20'
+                          ? 'border-[#0F0F0F] ring-2 ring-black/15 bg-[#F2F2F2] dark:border-rose-500 dark:ring-rose-500/25 dark:bg-rose-950/20'
                           : isCurrent
-                          ? 'border-[#CC0000]/50 bg-red-50/70 dark:border-rose-500 dark:bg-rose-950/25'
-                          : 'border-black/[0.06] bg-[#F8F8F8] hover:bg-[#F2F2F2] dark:border-slate-800 dark:bg-slate-900/40 dark:hover:bg-slate-800/50'
+                          ? 'border-black/15 bg-[#F2F2F2] dark:border-rose-500 dark:bg-rose-950/25'
+                          : 'border-transparent bg-white hover:bg-[#F2F2F2]/70 dark:border-slate-800 dark:bg-slate-900/40 dark:hover:bg-slate-800/50'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -2560,7 +2535,7 @@ export function YouTubeWatchViewer({
 
                         <div className="w-5 text-center font-mono text-[11px] font-bold shrink-0">
                           {isCurrent ? (
-                            <Play className="h-3 w-3 text-[#CC0000] dark:text-rose-400 fill-current mx-auto" />
+                            <Play className="h-3 w-3 text-[#0F0F0F] dark:text-rose-400 fill-current mx-auto" />
                           ) : (
                             <span className="text-[#606060] dark:text-slate-400">{idx + 1}</span>
                           )}
@@ -2587,8 +2562,8 @@ export function YouTubeWatchViewer({
                           <h4
                             className={`text-xs font-semibold leading-snug line-clamp-2 ${
                               isCurrent
-                                ? 'text-[#CC0000] dark:text-rose-400'
-                                : 'text-[#0F0F0F] dark:text-slate-200 group-hover:text-[#CC0000] dark:group-hover:text-rose-400'
+                                ? 'text-[#0F0F0F] dark:text-rose-400'
+                                : 'text-[#0F0F0F] dark:text-slate-200'
                             }`}
                           >
                             {item.title}
@@ -2641,7 +2616,7 @@ export function YouTubeWatchViewer({
           {/* Videos relacionados (siempre al final, después de la lista de reproducción si existe) */}
           <div className="space-y-3">
             {activePlaylist && activePlaylist.items.length > 0 && (
-              <div className="pt-1 border-t border-black/[0.08] dark:border-slate-800">
+              <div className="pt-1 border-t border-black/[0.06] dark:border-slate-800">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-slate-400">
                   Videos relacionados
                 </h3>
@@ -2653,7 +2628,7 @@ export function YouTubeWatchViewer({
               <button
                 type="button"
                 onClick={() => setRelatedFilter('all')}
-                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-[14px] font-medium transition-colors cursor-pointer ${
                   relatedFilter === 'all'
                     ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
                     : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
@@ -2664,7 +2639,7 @@ export function YouTubeWatchViewer({
               <button
                 type="button"
                 onClick={() => setRelatedFilter('channel')}
-                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer truncate max-w-[200px] ${
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-[14px] font-medium transition-colors cursor-pointer truncate max-w-[200px] ${
                   relatedFilter === 'channel'
                     ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
                     : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
@@ -2675,10 +2650,10 @@ export function YouTubeWatchViewer({
             </div>
 
             {isLoadingRelated ? (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {[0, 1, 2, 3, 4, 5].map((idx) => (
                   <div key={idx} className="flex gap-2.5 animate-pulse">
-                    <div className="w-40 aspect-video rounded-lg bg-[#F2F2F2] dark:bg-slate-800 shrink-0" />
+                    <div className="w-[168px] aspect-video rounded-lg bg-[#F2F2F2] dark:bg-slate-800 shrink-0" />
                     <div className="flex-1 space-y-2 py-1">
                       <div className="h-3.5 bg-[#F2F2F2] dark:bg-slate-800 rounded w-11/12" />
                       <div className="h-3.5 bg-[#F2F2F2] dark:bg-slate-800 rounded w-3/4" />
@@ -2694,15 +2669,15 @@ export function YouTubeWatchViewer({
                   : 'No hay videos relacionados disponibles para este video.'}
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {filteredRelatedVideos.map((rel) => (
                   <button
                     key={rel.id}
                     type="button"
                     onClick={() => setCurrentVideo(rel)}
-                    className="w-full flex items-start gap-2.5 rounded-xl p-1 hover:bg-[#F2F2F2]/70 dark:hover:bg-slate-800/50 text-left transition-colors cursor-pointer group"
+                    className="w-full flex items-start gap-2 rounded-xl py-0.5 text-left transition-colors cursor-pointer group"
                   >
-                    <div className="relative w-40 aspect-video rounded-lg overflow-hidden bg-neutral-900 shrink-0">
+                    <div className="relative w-40 sm:w-[168px] aspect-video rounded-lg overflow-hidden bg-[#F2F2F2] dark:bg-neutral-900 shrink-0">
                       <img
                         src={
                           rel.thumbnailUrl ||
@@ -2710,7 +2685,7 @@ export function YouTubeWatchViewer({
                         }
                         alt={rel.title}
                         referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                        className="h-full w-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                       />
                       {rel.durationText && rel.durationText !== '0:00' && (
                         <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[11px] font-medium text-white tabular-nums leading-none">
@@ -2720,7 +2695,7 @@ export function YouTubeWatchViewer({
                     </div>
 
                     <div className="flex-1 min-w-0 space-y-0.5 pt-0.5">
-                      <h4 className="text-[14px] font-medium text-[#0F0F0F] dark:text-slate-100 group-hover:text-[#CC0000] dark:group-hover:text-rose-400 leading-[19px] line-clamp-2 transition-colors">
+                      <h4 className="text-[14px] font-medium text-[#0F0F0F] dark:text-slate-100 leading-[20px] line-clamp-2">
                         {rel.title}
                       </h4>
                       <p className="text-[12px] text-[#606060] dark:text-slate-400 truncate pt-0.5">
@@ -2732,6 +2707,10 @@ export function YouTubeWatchViewer({
                         </p>
                       )}
                     </div>
+
+                    <span className="shrink-0 pt-0.5 text-[#0F0F0F]/70 dark:text-slate-400 opacity-75 group-hover:opacity-100">
+                      <MoreVertical className="h-4 w-4" />
+                    </span>
                   </button>
                 ))}
 
@@ -2745,7 +2724,7 @@ export function YouTubeWatchViewer({
                     >
                       {isLoadingMoreRelated ? (
                         <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-rose-400" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F0F0F] dark:text-rose-400" />
                           <span>Cargando más videos...</span>
                         </>
                       ) : (
@@ -2779,7 +2758,7 @@ export function YouTubeWatchViewer({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-950">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-[#CC0000] dark:bg-rose-950/70 dark:text-rose-300">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-rose-950/70 dark:text-rose-300">
                 <Sparkles className="h-5 w-5" />
               </div>
               <div className="space-y-1.5 flex-1">
@@ -2793,12 +2772,12 @@ export function YouTubeWatchViewer({
                   </strong>.
                 </p>
 
-                <div className="rounded-xl border border-black/10 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/60 p-3 text-xs space-y-1.5">
+                <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/60 p-3 text-xs space-y-1.5">
                   <div className="flex items-center justify-between text-[#606060] dark:text-slate-400">
                     <span>Prompt y Versión:</span>
                     <strong className="text-[#0F0F0F] dark:text-white font-mono text-xs">
                       {pauPrompts.find((p) => p.id === selectedPromptId)?.title || 'Detector PAU'}{' '}
-                      <span className="text-[#CC0000] dark:text-rose-400 font-bold">
+                      <span className="text-[#0F0F0F] dark:text-rose-400 font-bold">
                         ({pauPrompts.find((p) => p.id === selectedPromptId)?.version || 'v2.0'})
                       </span>
                     </strong>
@@ -2826,18 +2805,18 @@ export function YouTubeWatchViewer({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-neutral-100 dark:border-slate-800">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-black/[0.06] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setIsConfirmModalOpen(false)}
-                className="rounded-xl border border-black/10 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="rounded-full border border-black/10 bg-white px-4 py-2 text-xs font-semibold text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleRunPauAnalysis}
-                className="rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-5 py-2 text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+                className="rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white px-5 py-2 text-xs font-semibold transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Confirmar y Analizar</span>
@@ -2864,14 +2843,14 @@ export function YouTubeWatchViewer({
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3 border-t border-neutral-100 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3 border-t border-black/[0.06] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => {
                   setShowPostAnalysisModal(false);
                   showPauToast('Análisis guardado en Salidas prompt para consultar cuando desees');
                 }}
-                className="w-full sm:w-auto rounded-xl border border-black/10 bg-white px-4 py-2.5 text-xs font-semibold text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="w-full sm:w-auto rounded-full border border-black/10 bg-white px-4 py-2.5 text-xs font-semibold text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Ver después
               </button>
@@ -2881,7 +2860,7 @@ export function YouTubeWatchViewer({
                   setShowPostAnalysisModal(false);
                   setIsViewingPauResults(true);
                 }}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-5 py-2.5 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] text-white px-5 py-2.5 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
               >
                 <Eye className="h-3.5 w-3.5" />
                 <span>Ver ahora</span>

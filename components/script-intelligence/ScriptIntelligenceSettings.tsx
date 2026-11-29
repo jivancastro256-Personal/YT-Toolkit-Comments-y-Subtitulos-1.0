@@ -216,7 +216,7 @@ export function ScriptIntelligenceSettings({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#606060] dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#606060] dark:text-slate-300 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Volver</span>
@@ -235,7 +235,7 @@ export function ScriptIntelligenceSettings({
           type="button"
           onClick={() => handleSaveGeneral()}
           disabled={isSavingGeneral}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
         >
           {isSavingGeneral ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
           <span>Guardar configuración</span>
@@ -264,7 +264,7 @@ export function ScriptIntelligenceSettings({
         {/* Bloque 1: Proveedor activo y modelo */}
         <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <Cpu className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+            <Cpu className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
             <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
               Proveedor activo y modelo
             </h3>
@@ -283,7 +283,7 @@ export function ScriptIntelligenceSettings({
                   onClick={() => setActiveProvider(prov.id)}
                   className={`w-full text-left rounded-xl border px-3.5 py-2.5 transition-colors cursor-pointer ${
                     selected
-                      ? 'border-[#CC0000] bg-[#FFF1F1]/60 dark:border-rose-500 dark:bg-rose-950/20'
+                      ? 'border-[#0F0F0F] bg-[#F2F2F2]/70 dark:border-rose-500 dark:bg-rose-950/20'
                       : 'border-neutral-200 dark:border-slate-800 hover:bg-neutral-50 dark:hover:bg-slate-800/50'
                   }`}
                 >
@@ -317,7 +317,7 @@ export function ScriptIntelligenceSettings({
                 }))
               }
               placeholder={activeProviderMeta.modelPresets[0]}
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
             />
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#606060] dark:text-slate-400">
               <span>Sugeridos:</span>
@@ -331,7 +331,7 @@ export function ScriptIntelligenceSettings({
                       [activeProvider]: preset,
                     }))
                   }
-                  className="font-mono underline decoration-dotted hover:text-[#CC0000] dark:hover:text-rose-400 cursor-pointer"
+                  className="font-mono underline decoration-dotted hover:text-[#065FD4] dark:hover:text-rose-400 cursor-pointer"
                 >
                   {preset}
                 </button>
@@ -343,7 +343,7 @@ export function ScriptIntelligenceSettings({
         {/* Bloque 2: Claves de API en servidor (enmascaradas) */}
         <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+            <KeyRound className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
             <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
               Claves de API (seguridad en servidor)
             </h3>
@@ -389,7 +389,7 @@ export function ScriptIntelligenceSettings({
                   : 'sk-...'
               }
               autoComplete="off"
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
             />
           </div>
 
@@ -429,7 +429,7 @@ export function ScriptIntelligenceSettings({
                   : 'sk-...'
               }
               autoComplete="off"
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
             />
           </div>
 
@@ -469,7 +469,7 @@ export function ScriptIntelligenceSettings({
                   : 'AIza...'
               }
               autoComplete="off"
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
             />
           </div>
 
@@ -496,7 +496,7 @@ export function ScriptIntelligenceSettings({
       {/* Bloque 3: Valores predeterminados de parámetros (Fases 2 y 3) */}
       <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <Sliders className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+          <Sliders className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
           <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
             Valores predeterminados de parámetros (Fases 2 y 3)
           </h3>
@@ -650,7 +650,7 @@ export function ScriptIntelligenceSettings({
       <section className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileCode2 className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+            <FileCode2 className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
             <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
               Prompts del módulo y control de versiones
             </h3>
@@ -668,7 +668,7 @@ export function ScriptIntelligenceSettings({
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 text-[11px] font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer"
               title="Descargar los prompts 00, 2, 2.1 y 2.2 con parámetros y plantilla Code.gs para Google Apps Script"
             >
-              <Download className="h-3.5 w-3.5 text-[#CC0000]" />
+              <Download className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
               <span>Exportar YouTube Script (.md + GAS)</span>
             </button>
             <button
@@ -704,15 +704,19 @@ export function ScriptIntelligenceSettings({
                   setSelectedPromptId(p.id);
                   setPromptDraftText(p.text);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                   active
-                    ? 'border-[#CC0000] bg-[#FFF1F1] text-[#CC0000] dark:border-rose-500 dark:bg-rose-950/30 dark:text-rose-300'
-                    : 'border-neutral-200 dark:border-slate-800 text-[#606060] dark:text-slate-300 hover:bg-neutral-50 dark:hover:bg-slate-800'
+                    ? 'border-[#0F0F0F] bg-[#0F0F0F] text-white dark:border-rose-500 dark:bg-rose-950/30 dark:text-rose-300'
+                    : 'border-neutral-200 dark:border-slate-800 text-[#606060] dark:text-slate-300 hover:bg-[#F2F2F2] dark:hover:bg-slate-800'
                 }`}
               >
                 <span>{p.code}</span>
                 <span className="ml-1.5 font-mono text-[10px] opacity-80">v{p.version}</span>
-                {p.isCustomized && <span className="ml-1.5 text-[10px] text-amber-600 dark:text-amber-400">· editado</span>}
+                {p.isCustomized && (
+                  <span className={`ml-1.5 text-[10px] ${active ? 'text-amber-300 dark:text-amber-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                    · editado
+                  </span>
+                )}
               </button>
             );
           })}
@@ -750,7 +754,7 @@ export function ScriptIntelligenceSettings({
                   type="button"
                   onClick={() => handleSavePromptOverride(false)}
                   disabled={isSavingPrompt}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 dark:bg-slate-800 hover:bg-neutral-800 dark:hover:bg-slate-700 text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F0F0F] dark:bg-slate-800 hover:bg-[#272727] dark:hover:bg-slate-700 text-xs font-semibold text-white cursor-pointer transition-colors"
                 >
                   <Save className="h-3.5 w-3.5" />
                   <span>Guardar prompt</span>
@@ -762,7 +766,7 @@ export function ScriptIntelligenceSettings({
               value={promptDraftText}
               onChange={(e) => setPromptDraftText(e.target.value)}
               rows={12}
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
             />
           </div>
         )}

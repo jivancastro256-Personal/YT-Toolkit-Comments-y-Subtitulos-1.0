@@ -468,11 +468,11 @@ export default function HomePage() {
         {/* 3. ÁREA CENTRAL DE TRABAJO */}
         <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
           <main
-            className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 ${
+            className={`flex-1 w-full mx-auto px-4 sm:px-6 ${
               activeTab === 'home' && !activeWatchVideo
-                ? 'max-w-[1600px] pb-8 pt-0'
+                ? 'max-w-[2400px] pb-8 pt-0'
                 : activeWatchVideo
-                ? 'max-w-[1440px] py-5 sm:py-6'
+                ? 'max-w-[1720px] pt-3 pb-8'
                 : 'max-w-7xl py-5 sm:py-6'
             }`}
           >
@@ -512,7 +512,7 @@ export default function HomePage() {
                 {activeTab === 'search' && (
                   isChannelLoading ? (
                     <div className="flex flex-col items-center justify-center py-20 text-center space-y-3">
-                      <Loader2 className="h-8 w-8 animate-spin text-[#CC0000] dark:text-rose-500" />
+                      <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-rose-500" />
                       <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
                         Cargando perfil y videos del canal...
                       </h3>
@@ -593,8 +593,8 @@ export default function HomePage() {
                     onSaveToLibrary={handleSaveAiDraft}
                   />
                 ) : (
-                  <div className="rounded-3xl border border-dashed border-black/15 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-8 sm:p-12 text-center space-y-4">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-[#CC0000] dark:bg-rose-950/40 dark:text-rose-400 border border-red-200/60 dark:border-rose-800/40 shadow-xs">
+                  <div className="rounded-2xl border border-black/[0.08] bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-8 sm:p-12 text-center space-y-4">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-rose-950/40 dark:text-rose-400 border border-black/[0.08] dark:border-rose-800/40 shadow-2xs">
                       <Sparkles className="h-7 w-7" />
                     </div>
                     <div className="space-y-1.5 max-w-md mx-auto">
@@ -607,7 +607,7 @@ export default function HomePage() {
                     </div>
                     <button
                       onClick={() => setActiveTab('search')}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs cursor-pointer"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-semibold text-white shadow-2xs cursor-pointer transition-colors"
                     >
                       <Search className="h-4 w-4" />
                       <span>Ir al Buscador de Videos</span>
@@ -686,7 +686,7 @@ export default function HomePage() {
         </main>
 
         {/* Footer minimalista */}
-        <footer className="mt-auto border-t border-black/[0.08] bg-white py-4 px-6 text-xs text-[#606060] dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 transition-colors">
+        <footer className="mt-auto bg-white py-3.5 px-6 text-[11px] text-[#606060] dark:border-t dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 transition-colors">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
             <span>YouTube Content Kit 2.0 · Persistencia en Supabase (PostgreSQL) activa</span>
             <span className="text-[#606060] dark:text-slate-400 font-mono text-[11px]">

@@ -411,7 +411,7 @@ export function PlaylistsTab({
               <button
                 type="button"
                 onClick={() => setIsAddVideoModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-3.5 py-2 text-xs font-bold shadow-xs transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-4 py-2 text-xs font-bold shadow-xs transition-all cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>Añadir Video a esta lista</span>
@@ -455,7 +455,7 @@ export function PlaylistsTab({
                   <button
                     type="button"
                     onClick={() => handlePlayAll()}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     <span>Reproducir lista</span>
@@ -465,10 +465,10 @@ export function PlaylistsTab({
                 <button
                   type="button"
                   onClick={() => setIsShuffle(!isShuffle)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                     isShuffle
-                      ? 'bg-[#CC0000]/10 text-[#CC0000] border-[#CC0000]/30 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-700'
-                      : 'bg-neutral-100 text-[#606060] border-transparent hover:bg-neutral-200/70 dark:bg-slate-800 dark:text-slate-400'
+                      ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-700'
+                      : 'bg-[#F2F2F2] text-[#606060] border-transparent hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-400'
                   }`}
                   title="Modo aleatorio"
                 >
@@ -495,8 +495,8 @@ export function PlaylistsTab({
 
           {/* Estado vacío si no hay videos o reproductor fallback si no hay onOpenVideoWatch */}
           {activePlaylist.items.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-[#CC0000] dark:bg-slate-800 dark:text-rose-400">
+            <div className="rounded-3xl border border-dashed border-neutral-200 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-slate-800 dark:text-rose-400">
                 <Music2 className="h-6 w-6" />
               </div>
               <div className="space-y-1">
@@ -510,7 +510,7 @@ export function PlaylistsTab({
               <button
                 type="button"
                 onClick={() => setIsAddVideoModalOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-4 py-2.5 text-xs font-bold shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-4.5 py-2.5 text-xs font-bold shadow-xs cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>Añadir primer video</span>
@@ -520,7 +520,7 @@ export function PlaylistsTab({
             <div className="space-y-4 rounded-3xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-5 sm:p-6 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-100 dark:border-slate-800">
                 <div className="space-y-0.5 min-w-0">
-                  <span className="text-[10px] font-bold tracking-wider text-[#CC0000] dark:text-rose-400 uppercase block font-mono">
+                  <span className="text-[10px] font-bold tracking-wider text-[#0F0F0F] dark:text-rose-400 uppercase block font-mono">
                     Reproduciendo {currentPlayingIndex + 1} de {activePlaylist.items.length}
                   </span>
                   <h3 className="text-sm sm:text-base font-bold text-[#0F0F0F] dark:text-white truncate font-heading">
@@ -623,12 +623,12 @@ export function PlaylistsTab({
                       onClick={() => handlePlayItemInWatch(index)}
                       className={`group flex items-center justify-between gap-3 p-3 rounded-2xl border transition-all cursor-pointer select-none ${
                         isDragging
-                          ? 'opacity-50 border-dashed border-[#CC0000] dark:border-rose-500'
+                          ? 'opacity-50 border-dashed border-[#0F0F0F] dark:border-rose-500'
                           : isDropTarget
-                          ? 'border-[#CC0000] ring-2 ring-[#CC0000]/25 bg-red-50/50 dark:border-rose-500 dark:ring-rose-500/25 dark:bg-rose-950/20'
+                          ? 'border-[#0F0F0F] ring-2 ring-[#0F0F0F]/20 bg-[#F8F8F8] dark:border-rose-500 dark:ring-rose-500/25 dark:bg-rose-950/20'
                           : isCurrent
-                          ? 'border-[#CC0000] bg-red-50/70 dark:border-rose-500 dark:bg-rose-950/20 shadow-xs'
-                          : 'border-neutral-200/90 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:bg-slate-800/40'
+                          ? 'border-[#0F0F0F] bg-[#F8F8F8] dark:border-rose-500 dark:bg-rose-950/20 shadow-xs'
+                          : 'border-neutral-200/90 bg-white hover:bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/60 dark:hover:bg-slate-800/40'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -644,7 +644,7 @@ export function PlaylistsTab({
                         {/* Número o Indicador de reproducción */}
                         <div className="flex h-7 w-7 items-center justify-center rounded-xl font-mono text-xs font-bold shrink-0">
                           {isCurrent ? (
-                            <Play className="h-4 w-4 text-[#CC0000] dark:text-rose-400 fill-current animate-pulse" />
+                            <Play className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400 fill-current animate-pulse" />
                           ) : (
                             <span className="text-[#606060] dark:text-slate-400">{index + 1}</span>
                           )}
@@ -671,8 +671,8 @@ export function PlaylistsTab({
                           <h5
                             className={`text-xs font-bold truncate leading-tight ${
                               isCurrent
-                                ? 'text-[#CC0000] dark:text-rose-400'
-                                : 'text-[#0F0F0F] dark:text-slate-200 group-hover:text-[#CC0000] dark:group-hover:text-rose-400'
+                                ? 'text-[#0F0F0F] dark:text-rose-400'
+                                : 'text-[#0F0F0F] dark:text-slate-200 group-hover:text-[#0F0F0F] dark:group-hover:text-rose-400'
                             }`}
                             title={item.title}
                           >
@@ -745,7 +745,7 @@ export function PlaylistsTab({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-3xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-6 shadow-xs">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#CC0000]/10 text-[#CC0000] dark:bg-rose-500/20 dark:text-rose-400">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F2F2F2] text-[#0F0F0F] dark:bg-rose-500/20 dark:text-rose-400">
                   <ListMusic className="h-4 w-4" />
                 </div>
                 <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
@@ -760,7 +760,7 @@ export function PlaylistsTab({
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-4 py-2.5 text-xs font-bold shadow-xs transition-all cursor-pointer self-start sm:self-auto"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-4.5 py-2.5 text-xs font-bold shadow-xs transition-all cursor-pointer self-start sm:self-auto"
             >
               <Plus className="h-4 w-4" />
               <span>Crear Nueva Lista</span>
@@ -770,14 +770,14 @@ export function PlaylistsTab({
           {/* Cuadrícula de Playlists */}
           {isLoading ? (
             <div className="rounded-3xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-14 text-center space-y-3">
-              <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#CC0000] dark:text-rose-500" />
+              <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#0F0F0F] dark:text-rose-500" />
               <p className="text-xs font-medium text-[#606060] dark:text-slate-400">
                 Cargando listas de reproducción desde Supabase...
               </p>
             </div>
           ) : playlists.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-[#CC0000] dark:bg-slate-800 dark:text-rose-400">
+            <div className="rounded-3xl border border-dashed border-neutral-200 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-slate-800 dark:text-rose-400">
                 <ListMusic className="h-6 w-6" />
               </div>
               <div className="space-y-1">
@@ -791,7 +791,7 @@ export function PlaylistsTab({
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-5 py-2.5 text-xs font-bold shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-5 py-2.5 text-xs font-bold shadow-xs cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>Crear Primera Lista</span>
@@ -851,7 +851,7 @@ export function PlaylistsTab({
                   {/* Contenido */}
                   <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                     <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading group-hover:text-[#CC0000] dark:group-hover:text-rose-400 transition-colors">
+                      <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading group-hover:text-[#0F0F0F] dark:group-hover:text-rose-400 transition-colors">
                         {playlist.name}
                       </h3>
                       <p className="text-xs text-[#606060] dark:text-slate-400 line-clamp-2">
@@ -859,7 +859,7 @@ export function PlaylistsTab({
                       </p>
                     </div>
 
-                    <div className="pt-2 border-t border-neutral-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-[#CC0000] dark:text-rose-400 font-bold">
+                    <div className="pt-2 border-t border-neutral-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-[#065FD4] dark:text-rose-400 font-bold">
                       <span className="flex items-center gap-1.5">
                         <Play className="h-3.5 w-3.5 fill-current" />
                         <span>Abrir y reproducir</span>
@@ -881,7 +881,7 @@ export function PlaylistsTab({
           <div className="relative w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-neutral-200 dark:border-slate-800 shadow-2xl p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <ListPlus className="h-5 w-5 text-[#CC0000] dark:text-rose-500" />
+                <ListPlus className="h-5 w-5 text-[#0F0F0F] dark:text-rose-500" />
                 <h3 className="text-base font-bold text-[#0F0F0F] dark:text-white font-heading">
                   Crear Lista de Reproducción
                 </h3>
@@ -906,7 +906,7 @@ export function PlaylistsTab({
                   value={newPlaylistName}
                   onChange={(e) => setNewPlaylistName(e.target.value)}
                   placeholder="ej. Mis Canciones Favoritas, Mix de Rock, Tutoriales..."
-                  className="w-full rounded-xl border border-neutral-200 bg-white py-2.5 px-3 text-xs text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#CC0000] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 shadow-2xs"
+                  className="w-full rounded-xl border border-[#CCCCCC] bg-white py-2.5 px-3 text-xs text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 shadow-2xs"
                 />
               </div>
 
@@ -919,7 +919,7 @@ export function PlaylistsTab({
                   value={newPlaylistDesc}
                   onChange={(e) => setNewPlaylistDesc(e.target.value)}
                   placeholder="Descripción de la lista de canciones o videos..."
-                  className="w-full rounded-xl border border-neutral-200 bg-white py-2 px-3 text-xs text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#CC0000] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 shadow-2xs"
+                  className="w-full rounded-xl border border-[#CCCCCC] bg-white py-2 px-3 text-xs text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 shadow-2xs"
                 />
               </div>
 
@@ -935,7 +935,7 @@ export function PlaylistsTab({
                       onClick={() => setNewPlaylistColor(col.id)}
                       className={`h-7 w-7 rounded-full transition-transform cursor-pointer flex items-center justify-center ${
                         col.bg
-                      } ${newPlaylistColor === col.id ? 'ring-2 ring-offset-2 ring-[#CC0000] scale-110' : ''}`}
+                      } ${newPlaylistColor === col.id ? 'ring-2 ring-offset-2 ring-[#0F0F0F] dark:ring-white scale-110' : ''}`}
                     >
                       {newPlaylistColor === col.id && <Check className="h-3.5 w-3.5 text-white" />}
                     </button>
@@ -947,14 +947,14 @@ export function PlaylistsTab({
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-neutral-200 bg-white hover:bg-[#F2F2F2] dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 font-semibold cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={!newPlaylistName.trim()}
-                  className="px-5 py-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 text-white font-bold cursor-pointer disabled:opacity-50"
                 >
                   Crear Lista
                 </button>
@@ -970,7 +970,7 @@ export function PlaylistsTab({
           <div className="relative w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-neutral-200 dark:border-slate-800 shadow-2xl p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <Plus className="h-5 w-5 text-[#CC0000] dark:text-rose-500" />
+                <Plus className="h-5 w-5 text-[#0F0F0F] dark:text-rose-500" />
                 <h3 className="text-base font-bold text-[#0F0F0F] dark:text-white font-heading">
                   Añadir Video a {activePlaylist?.name || 'la lista'}
                 </h3>
@@ -995,7 +995,7 @@ export function PlaylistsTab({
                   value={addVideoInput}
                   onChange={(e) => setAddVideoInput(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=... o ID"
-                  className="w-full rounded-xl border border-neutral-200 bg-white py-2.5 px-3 text-xs text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#CC0000] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 shadow-2xs"
+                  className="w-full rounded-xl border border-[#CCCCCC] bg-white py-2.5 px-3 text-xs text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 shadow-2xs"
                 />
               </div>
 
@@ -1010,14 +1010,14 @@ export function PlaylistsTab({
                 <button
                   type="button"
                   onClick={() => setIsAddVideoModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-neutral-200 bg-white hover:bg-[#F2F2F2] dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 font-semibold cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={!addVideoInput.trim() || isAddingVideo}
-                  className="px-5 py-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 text-white font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 text-white font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
                   {isAddingVideo ? (
                     <>

@@ -193,10 +193,10 @@ export function ScriptIntelligenceTab() {
                   }
                   setSubView(nav.id);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-white'
-                    : 'text-[#606060] dark:text-slate-400 hover:bg-neutral-100 dark:hover:bg-slate-800/60 hover:text-[#0F0F0F] dark:hover:text-slate-200'
+                    ? 'bg-[#0F0F0F] text-white dark:bg-slate-800 dark:text-white'
+                    : 'text-[#606060] dark:text-slate-400 hover:bg-[#F2F2F2] dark:hover:bg-slate-800/60 hover:text-[#0F0F0F] dark:hover:text-slate-200'
                 }`}
               >
                 {nav.label}
@@ -211,7 +211,7 @@ export function ScriptIntelligenceTab() {
           className="inline-flex items-center gap-2 text-xs text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer"
           title="Cambiar proveedor, modelo o claves API"
         >
-          <Sliders className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+          <Sliders className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
           <span className="font-semibold uppercase">{activeProvider}</span>
           <span className="font-mono text-[11px]">{activeModel}</span>
         </button>
@@ -232,10 +232,10 @@ export function ScriptIntelligenceTab() {
           {/* 3 Tarjetas de Fases (nombres alineados con los prompts) */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {/* Tarjeta 1: Fase 1 — Script Intelligence */}
-            <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-5 hover:border-[#CC0000]/50 dark:hover:border-rose-500/50 transition-colors">
+            <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-5 hover:border-neutral-300 dark:hover:border-rose-500/50 transition-colors">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="h-10 w-10 rounded-xl bg-[#FFF1F1] dark:bg-rose-950/40 text-[#CC0000] dark:text-rose-400 flex items-center justify-center">
+                  <div className="h-10 w-10 rounded-xl bg-[#F2F2F2] dark:bg-rose-950/40 text-[#0F0F0F] dark:text-rose-400 flex items-center justify-center">
                     <BrainCircuit className="h-5 w-5" />
                   </div>
                   <span className="text-[11px] font-mono text-[#606060] dark:text-slate-400">
@@ -261,7 +261,7 @@ export function ScriptIntelligenceTab() {
                 <button
                   type="button"
                   onClick={() => setSubView('phase1')}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer whitespace-nowrap"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <span>Abrir Fase 1</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -269,7 +269,7 @@ export function ScriptIntelligenceTab() {
                 <button
                   type="button"
                   onClick={() => setSubView('library')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-neutral-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
                 >
                   <BookMarked className="h-3.5 w-3.5" />
                   <span>Biblioteca</span>
@@ -278,10 +278,10 @@ export function ScriptIntelligenceTab() {
             </div>
 
             {/* Tarjeta 2: Fase 2 — Script Formatter & Refiner */}
-            <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-5 hover:border-[#CC0000]/50 dark:hover:border-rose-500/50 transition-colors">
+            <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-5 hover:border-neutral-300 dark:hover:border-rose-500/50 transition-colors">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="h-10 w-10 rounded-xl bg-[#FFF1F1] dark:bg-rose-950/40 text-[#CC0000] dark:text-rose-400 flex items-center justify-center">
+                  <div className="h-10 w-10 rounded-xl bg-[#F2F2F2] dark:bg-rose-950/40 text-[#0F0F0F] dark:text-rose-400 flex items-center justify-center">
                     <FileSpreadsheet className="h-5 w-5" />
                   </div>
                   <span className="text-[11px] font-mono text-[#606060] dark:text-slate-400">
@@ -307,7 +307,7 @@ export function ScriptIntelligenceTab() {
                 <button
                   type="button"
                   onClick={() => setSubView('phase2')}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
                 >
                   <span>Abrir Fase 2</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -316,10 +316,10 @@ export function ScriptIntelligenceTab() {
             </div>
 
             {/* Tarjeta 3: Fase 3 — Script Replicator & Polisher */}
-            <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-5 hover:border-[#CC0000]/50 dark:hover:border-rose-500/50 transition-colors">
+            <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-5 hover:border-neutral-300 dark:hover:border-rose-500/50 transition-colors">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="h-10 w-10 rounded-xl bg-[#FFF1F1] dark:bg-rose-950/40 text-[#CC0000] dark:text-rose-400 flex items-center justify-center">
+                  <div className="h-10 w-10 rounded-xl bg-[#F2F2F2] dark:bg-rose-950/40 text-[#0F0F0F] dark:text-rose-400 flex items-center justify-center">
                     <PenTool className="h-5 w-5" />
                   </div>
                   <span className="text-[11px] font-mono text-[#606060] dark:text-slate-400">
@@ -345,7 +345,7 @@ export function ScriptIntelligenceTab() {
                 <button
                   type="button"
                   onClick={() => setSubView('phase3')}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
                 >
                   <span>Abrir Fase 3</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -364,7 +364,7 @@ export function ScriptIntelligenceTab() {
                 <button
                   type="button"
                   onClick={() => setSubView('library')}
-                  className="text-xs font-semibold text-[#CC0000] dark:text-rose-400 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#065FD4] dark:text-rose-400 hover:underline cursor-pointer"
                 >
                   Ver todas ({structures.length})
                 </button>
@@ -388,7 +388,7 @@ export function ScriptIntelligenceTab() {
                           setPhase1LoadKey((k) => k + 1);
                           setSubView('phase1');
                         }}
-                        className="font-semibold text-[#0F0F0F] dark:text-slate-100 hover:text-[#CC0000] dark:hover:text-rose-400 truncate text-left cursor-pointer"
+                        className="font-semibold text-[#0F0F0F] dark:text-slate-100 hover:text-[#065FD4] dark:hover:text-rose-400 truncate text-left cursor-pointer"
                       >
                         {item.name}
                       </button>
@@ -420,7 +420,7 @@ export function ScriptIntelligenceTab() {
             <div className="rounded-2xl border border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <Settings className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+                  <Settings className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
                   <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
                     Configuración del motor
                   </h3>
@@ -432,7 +432,7 @@ export function ScriptIntelligenceTab() {
               <button
                 type="button"
                 onClick={() => setSubView('settings')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-[#0F0F0F] dark:text-white cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-neutral-200 dark:border-slate-700 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-[#0F0F0F] dark:text-white cursor-pointer"
               >
                 <Settings className="h-3.5 w-3.5" />
                 <span>Abrir Configuración</span>

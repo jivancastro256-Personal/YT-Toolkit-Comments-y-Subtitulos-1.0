@@ -259,7 +259,7 @@ export function PauContinuousView({
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>{backButtonText}</span>
             </button>
-            <span className="text-xs font-bold text-[#CC0000] dark:text-blue-400 flex items-center gap-1">
+            <span className="text-xs font-bold text-[#0F0F0F] dark:text-blue-400 flex items-center gap-1">
               <Sparkles className="h-3.5 w-3.5" />
               <span>Detector PAU</span>
             </span>
@@ -277,7 +277,7 @@ export function PauContinuousView({
             <span className="inline-flex items-center gap-1 font-semibold text-[#0F0F0F] dark:text-slate-200">
               Prompt: {promptName || 'Detector PAU'}
             </span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-red-50 text-[#CC0000] dark:bg-blue-950 dark:text-blue-300 border border-red-200/70 dark:border-blue-800">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#F2F2F2] text-[#0F0F0F] dark:bg-blue-950 dark:text-blue-300 border border-black/[0.08] dark:border-blue-800">
               {promptVersion || 'v2.0'}
             </span>
             {modelUsed && (
@@ -311,7 +311,7 @@ export function PauContinuousView({
             className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 px-3.5 py-2 text-xs font-bold text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-white transition-colors cursor-pointer shadow-2xs"
             title="Descargar análisis completo en formato Markdown (.md)"
           >
-            <FileText className="h-3.5 w-3.5 text-[#CC0000] dark:text-blue-400" />
+            <FileText className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400" />
             <span>Descargar .md</span>
           </button>
 
@@ -330,7 +330,7 @@ export function PauContinuousView({
       {/* BLOQUE 1: FICHA DEL CLIENTE IDEAL Y AVATAR */}
       <section className="space-y-4">
         <div className="flex items-center gap-2 border-b border-neutral-200/80 dark:border-slate-800 pb-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-red-100 text-[#CC0000] dark:bg-blue-950 dark:text-blue-300">
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#F2F2F2] text-[#0F0F0F] dark:bg-blue-950 dark:text-blue-300">
             <User className="h-3.5 w-3.5" />
           </span>
           <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading uppercase tracking-wider">
@@ -342,7 +342,7 @@ export function PauContinuousView({
           {/* Tarjeta Avatar */}
           <div className="md:col-span-2 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[#CC0000] dark:text-blue-400 font-heading uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[#0F0F0F] dark:text-blue-400 font-heading uppercase tracking-wider">
                 AVATAR IDENTIFICADO
               </span>
               <span className="text-xs font-semibold text-[#606060] dark:text-slate-400 font-mono">
@@ -374,7 +374,7 @@ export function PauContinuousView({
           {/* Tarjeta Nivel de Conciencia */}
           <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950 shadow-2xs space-y-3 flex flex-col justify-between">
             <div>
-              <span className="text-[11px] font-bold text-[#CC0000] dark:text-blue-400 font-heading uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[#0F0F0F] dark:text-blue-400 font-heading uppercase tracking-wider">
                 NIVEL DE CONCIENCIA
               </span>
               {(() => {
@@ -397,7 +397,7 @@ export function PauContinuousView({
                     {/* Barra de progreso visual */}
                     <div className="w-full bg-neutral-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden mt-3">
                       <div
-                        className="bg-[#CC0000] h-full rounded-full transition-all duration-500"
+                        className="bg-[#0F0F0F] dark:bg-blue-500 h-full rounded-full transition-all duration-500"
                         style={{ width: `${(lvl / 5) * 100}%` }}
                       />
                     </div>
@@ -687,7 +687,7 @@ export function PauContinuousView({
       <section className="space-y-4">
         <div className="flex items-center justify-between border-b border-neutral-200/80 dark:border-slate-800 pb-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-red-100 text-[#CC0000] dark:bg-indigo-950 dark:text-indigo-300">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#F2F2F2] text-[#0F0F0F] dark:bg-indigo-950 dark:text-indigo-300">
               <Quote className="h-3.5 w-3.5" />
             </span>
             <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading uppercase tracking-wider">
@@ -717,7 +717,7 @@ export function PauContinuousView({
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-[#CC0000] dark:text-indigo-400 font-heading">
+                      <span className="font-semibold text-[#0F0F0F] dark:text-indigo-400 font-heading">
                         {c.tema || 'Tema relevante'}
                       </span>
                       <span className="font-mono text-[#606060] dark:text-slate-500 tabular-nums">
@@ -737,7 +737,7 @@ export function PauContinuousView({
                           </span>
                         )}
                       </div>
-                      <blockquote className="text-xs font-medium text-[#0F0F0F] dark:text-slate-200 italic leading-relaxed border-l-2 border-[#CC0000]/50 pl-3">
+                      <blockquote className="text-xs font-medium text-[#0F0F0F] dark:text-slate-200 italic leading-relaxed border-l-2 border-[#0F0F0F]/40 pl-3">
                         &quot;{original}&quot;
                       </blockquote>
                     </div>
@@ -761,7 +761,7 @@ export function PauContinuousView({
                           type="button"
                           disabled={isTranslating}
                           onClick={() => handleTranslateQuote(original, i)}
-                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#CC0000] dark:text-blue-400 hover:underline pt-0.5 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#065FD4] dark:text-blue-400 hover:underline pt-0.5 cursor-pointer"
                         >
                           {isTranslating ? (
                             <>
@@ -910,7 +910,7 @@ export function PauContinuousView({
                     Brecha de Mercado & Saturación
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-red-50 text-[#CC0000] dark:bg-blue-950 dark:text-blue-300 border border-red-200/60">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#F2F2F2] text-[#0F0F0F] dark:bg-blue-950 dark:text-blue-300 border border-black/[0.08]">
                       Saturación: {brecha_mercado.saturacion}
                     </span>
                     {brecha_mercado.recomendacion && (
@@ -946,7 +946,7 @@ export function PauContinuousView({
                     <ul className="space-y-1 text-xs text-[#606060] dark:text-slate-300">
                       {brecha_mercado.evidencia.map((ev, i) => (
                         <li key={i} className="flex items-start gap-1.5 italic">
-                          <span className="text-[#CC0000] font-bold">•</span>
+                          <span className="text-[#0F0F0F] dark:text-slate-300 font-bold">•</span>
                           <BilingualInlineText text={ev} />
                         </li>
                       ))}
@@ -1016,7 +1016,7 @@ export function PauContinuousView({
 
                   <div className="flex items-center gap-4 text-xs text-[#606060] dark:text-slate-400">
                     <span className="flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-[#CC0000]" />
+                      <Clock className="h-3.5 w-3.5 text-[#606060]" />
                       <span>Resultado en <strong>{pau.tiempo_resultado_dias || '1 a 3 días'}</strong></span>
                     </span>
                     <span className="flex items-center gap-1">

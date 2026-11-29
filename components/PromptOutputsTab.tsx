@@ -225,7 +225,7 @@ export function PromptOutputsTab({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar por video, prompt o modelo..."
-            className="w-full rounded-xl border border-neutral-200 bg-white py-2 pl-9 pr-3 text-xs text-[#0F0F0F] placeholder-[#606060]/60 focus:border-emerald-600 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 shadow-2xs font-medium"
+            className="w-full rounded-full border border-[#CCCCCC] bg-white py-2 pl-9 pr-4 text-xs text-[#0F0F0F] placeholder-[#606060]/60 focus:border-[#1C62B9] focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 shadow-2xs font-medium"
           />
         </div>
 
@@ -344,7 +344,7 @@ export function PromptOutputsTab({
 
                     {/* Columna Versión (solicitada por el usuario antes del modelo Gemini) */}
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-red-50 text-[#CC0000] dark:bg-blue-950 dark:text-blue-300 border border-red-200/70 dark:border-blue-800">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#F2F2F2] text-[#0F0F0F] dark:bg-blue-950 dark:text-blue-300 border border-black/[0.08] dark:border-blue-800">
                         {item.promptVersion || (item.promptId?.includes('v1') ? 'v1.0' : 'v2.0')}
                       </span>
                     </td>
@@ -410,9 +410,9 @@ export function PromptOutputsTab({
                           type="button"
                           onClick={() => handleDownloadMarkdown(item)}
                           title="Descargar informe en formato Markdown (.md)"
-                          className="rounded-lg p-1.5 text-[#606060] hover:text-[#CC0000] hover:bg-red-50 dark:text-slate-400 dark:hover:text-blue-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          className="rounded-lg p-1.5 text-[#606060] hover:text-[#0F0F0F] hover:bg-[#F2F2F2] dark:text-slate-400 dark:hover:text-blue-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
-                          <FileText className="h-3.5 w-3.5 text-[#CC0000] dark:text-blue-400" />
+                          <FileText className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400" />
                         </button>
 
                         <button
