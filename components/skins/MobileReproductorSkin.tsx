@@ -136,6 +136,8 @@ export function MobileReproductorSkin({
   const [isMinimized, setIsMinimized] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [isManualFullscreen, setIsManualFullscreen] = useState(false);
+  const [showFullscreenHud, setShowFullscreenHud] = useState(true);
+  const fullscreenHudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Floating Menu & Search States
   const [isFabOpen, setIsFabOpen] = useState(false);
@@ -461,9 +463,14 @@ export function MobileReproductorSkin({
         height: '100%',
         playerVars: {
           autoplay: 1,
+          controls: 0,
           rel: 0,
           playsinline: 1,
           modestbranding: 1,
+          iv_load_policy: 3,
+          cc_load_policy: 0,
+          fs: 0,
+          disablekb: 1,
           enablejsapi: 1,
         },
         events: {
@@ -615,6 +622,28 @@ export function MobileReproductorSkin({
 
   const isFullscreenView = isLandscape || isNativeFullscreen || isManualFullscreen;
 
+  const scheduleHideFullscreenHud = () => {
+    if (fullscreenHudTimerRef.current) {
+      clearTimeout(fullscreenHudTimerRef.current);
+    }
+    fullscreenHudTimerRef.current = setTimeout(() => {
+      setShowFullscreenHud(false);
+    }, 3000);
+  };
+
+  useEffect(() => {
+    if (!isFullscreenView) return;
+    setShowFullscreenHud(true);
+    if (isPlaying && !isScrubbing) {
+      scheduleHideFullscreenHud();
+    }
+    return () => {
+      if (fullscreenHudTimerRef.current) {
+        clearTimeout(fullscreenHudTimerRef.current);
+      }
+    };
+  }, [isFullscreenView, isPlaying, isScrubbing]);
+
   const handleOpenVideoChannel = () => {
     if (!onOpenChannel) return;
     const target =
@@ -680,6 +709,16 @@ export function MobileReproductorSkin({
           />
         )}
 
+        {/* Capa táctil limpia sobre el video en vista vertical (oculta menús nativos de YouTube y alterna Play/Pausa) */}
+        {!isFullscreenView && !isMinimized && (
+          <button
+            type="button"
+            onClick={handleTogglePlayPause}
+            aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
+            className="absolute inset-0 z-10 cursor-pointer bg-transparent"
+          />
+        )}
+
         {/* Controles de esquina sobre video en vista vertical expandida */}
         {!isFullscreenView && !isMinimized && (
           <>
@@ -711,7 +750,7 @@ export function MobileReproductorSkin({
 
             {/* Feedback visual de salto rápido acumulable (-5s / +10s) */}
             {seekFeedbackText && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
                 <span className="rounded-full bg-black/75 border border-white/15 px-4 py-1.5 text-sm font-bold text-white shadow-xl backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100">
                   {seekFeedbackText}
                 </span>
@@ -720,17 +759,146 @@ export function MobileReproductorSkin({
           </>
         )}
 
-        {/* Botón discreto para salir de pantalla completa manual o horizontal */}
+        {/* Overlay interactivo limpio en Pantalla Completa / Horizontal con barra de avance propia */}
         {isFullscreenView && (
-          <button
-            type="button"
-            onClick={() => void exitFullscreen()}
-            aria-label="Salir de pantalla completa"
-            title="Salir de pantalla completa"
-            className="absolute top-3 right-3 z-40 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 hover:bg-black/85 border border-white/20 text-white backdrop-blur-md shadow-lg cursor-pointer"
+          <div
+            onClick={() => {
+              setShowFullscreenHud((prev) => {
+                const next = !prev;
+                if (next && isPlaying) scheduleHideFullscreenHud();
+                return next;
+              });
+            }}
+            className="absolute inset-0 z-30"
           >
-            <Minimize2 className="h-4 w-4" />
-          </button>
+            {seekFeedbackText && (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                <span className="rounded-full bg-black/75 border border-white/15 px-4 py-1.5 text-sm font-bold text-white shadow-xl backdrop-blur-sm">
+                  {seekFeedbackText}
+                </span>
+              </div>
+            )}
+
+            {showFullscreenHud && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute inset-0 flex flex-col justify-between bg-black/40 px-5 py-4 transition-opacity"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-white truncate drop-shadow">
+                    {title}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void exitFullscreen()}
+                    aria-label="Salir de pantalla completa"
+                    title="Salir de pantalla completa"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 hover:bg-black/85 border border-white/20 text-white backdrop-blur-md shadow-lg cursor-pointer shrink-0"
+                  >
+                    <Minimize2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-center gap-8">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAccumulativeSeek(-5);
+                      scheduleHideFullscreenHud();
+                    }}
+                    aria-label="Retroceder"
+                    className="flex h-12 w-12 items-center justify-center rounded-full bg-black/50 hover:bg-black/75 text-white cursor-pointer"
+                  >
+                    <Rewind className="h-6 w-6 fill-current" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleTogglePlayPause();
+                      scheduleHideFullscreenHud();
+                    }}
+                    aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
+                    className="flex h-14 w-14 items-center justify-center rounded-full bg-black/65 hover:bg-black/85 text-white cursor-pointer"
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-7 w-7 fill-current" />
+                    ) : (
+                      <Play className="h-7 w-7 fill-current ml-0.5" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAccumulativeSeek(5);
+                      scheduleHideFullscreenHud();
+                    }}
+                    aria-label="Adelantar"
+                    className="flex h-12 w-12 items-center justify-center rounded-full bg-black/50 hover:bg-black/75 text-white cursor-pointer"
+                  >
+                    <FastForward className="h-6 w-6 fill-current" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-3 pb-1">
+                  <span className="text-[11px] font-mono tabular-nums text-white/90 w-10 shrink-0">
+                    {formatTimeMMSS(displayTimeSec)}
+                  </span>
+
+                  <div className="relative flex-1 h-8 flex items-center">
+                    <div className="w-full h-[3px] rounded-full bg-white/30 overflow-hidden">
+                      <div
+                        className="h-full bg-[#CC0000] transition-[width] duration-150"
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                    </div>
+                    <div
+                      className="pointer-events-none absolute h-3.5 w-3.5 -ml-1.75 rounded-full bg-[#CC0000] shadow-md"
+                      style={{ left: `${progressPercent}%` }}
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={effectiveDurationSec > 0 ? effectiveDurationSec : 100}
+                      step={1}
+                      value={
+                        effectiveDurationSec > 0
+                          ? Math.min(effectiveDurationSec, displayTimeSec)
+                          : 0
+                      }
+                      disabled={effectiveDurationSec <= 0}
+                      onMouseDown={() => setIsScrubbing(true)}
+                      onTouchStart={() => setIsScrubbing(true)}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setScrubTimeSec(val);
+                        setCurrentTimeSec(val);
+                      }}
+                      onMouseUp={(e) => {
+                        const val = Number((e.target as HTMLInputElement).value);
+                        ytPlayerRef.current?.seekTo?.(val, true);
+                        setIsScrubbing(false);
+                        scheduleHideFullscreenHud();
+                      }}
+                      onTouchEnd={(e) => {
+                        const val = Number((e.target as HTMLInputElement).value);
+                        ytPlayerRef.current?.seekTo?.(val, true);
+                        setIsScrubbing(false);
+                        scheduleHideFullscreenHud();
+                      }}
+                      aria-label="Posición del video en pantalla completa"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+
+                  <span className="text-[11px] font-mono tabular-nums text-white/90 w-10 text-right shrink-0">
+                    {formatTimeMMSS(effectiveDurationSec)}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
@@ -747,9 +915,9 @@ export function MobileReproductorSkin({
             ref={scrollContainerRef}
             className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-24 [scrollbar-width:thin] [scrollbar-color:rgba(15,15,15,0.22)_transparent] dark:[scrollbar-color:rgba(255,255,255,0.28)_transparent] [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/20 dark:[&::-webkit-scrollbar-thumb]:bg-white/30"
           >
-            {/* Título, canal, barra de tiempo roja y 5 botones de reproducción */}
-            <div className="px-5 pt-5 pb-4 flex flex-col items-center">
-              <h1 className="text-[18px] font-bold text-[#0F0F0F] dark:text-[#F1F1F1] text-center leading-snug line-clamp-2 max-w-md">
+            {/* Título, canal, barra de tiempo roja y 5 botones de reproducción con espaciado amplio */}
+            <div className="min-h-[calc(100%-136px)] px-6 pt-11 pb-10 flex flex-col items-center justify-center">
+              <h1 className="text-[19px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] text-center leading-snug line-clamp-2 max-w-md">
                 {title}
               </h1>
 
@@ -757,7 +925,7 @@ export function MobileReproductorSkin({
                 type="button"
                 onClick={handleOpenVideoChannel}
                 disabled={!onOpenChannel}
-                className={`mt-1 text-sm text-[#606060] dark:text-[#AAAAAA] text-center truncate max-w-[280px] ${
+                className={`mt-2 text-sm text-[#606060] dark:text-[#AAAAAA] text-center truncate max-w-[280px] ${
                   onOpenChannel ? 'hover:text-[#0F0F0F] dark:hover:text-white cursor-pointer' : ''
                 }`}
               >
@@ -765,13 +933,13 @@ export function MobileReproductorSkin({
               </button>
 
               {/* Slider de progreso con marca roja (#CC0000) */}
-              <div className="w-full mt-5 space-y-1.5">
-                <div className="flex items-center gap-2.5">
+              <div className="w-full mt-9 space-y-1.5">
+                <div className="flex items-center gap-3">
                   <span className="text-[11px] font-mono tabular-nums text-[#606060] dark:text-[#AAAAAA] w-10 text-left shrink-0">
                     {formatTimeMMSS(displayTimeSec)}
                   </span>
 
-                  <div className="relative flex-1 h-8 flex items-center">
+                  <div className="relative flex-1 h-9 flex items-center">
                     <div className="w-full h-[3px] rounded-full bg-black/15 dark:bg-white/20 overflow-hidden">
                       <div
                         className="h-full bg-[#CC0000] transition-[width] duration-150"
@@ -821,19 +989,16 @@ export function MobileReproductorSkin({
                 </div>
               </div>
 
-              {/* 5 Botones centrales: -5s, Anterior, Play/Pause, Siguiente, +5s */}
-              <div className="mt-4 flex items-center justify-between w-full max-w-[330px]">
+              {/* 5 Botones centrales limpios sin etiquetas -5s / +5s */}
+              <div className="mt-8 flex items-center justify-between w-full max-w-[320px]">
                 <button
                   type="button"
                   onClick={() => handleAccumulativeSeek(-5)}
-                  aria-label="Retroceder 5 segundos"
-                  title="Retroceder 5s (acumulable)"
-                  className="flex flex-col items-center justify-center h-12 w-12 rounded-full text-[#0F0F0F] hover:bg-[#F2F2F2] active:scale-95 dark:text-[#F1F1F1] dark:hover:bg-[#272727] transition-all cursor-pointer"
+                  aria-label="Retroceder"
+                  title="Retroceder"
+                  className="flex items-center justify-center h-12 w-12 rounded-full text-[#0F0F0F] hover:bg-[#F2F2F2] active:scale-95 dark:text-[#F1F1F1] dark:hover:bg-[#272727] transition-all cursor-pointer"
                 >
                   <Rewind className="h-6 w-6 fill-current" />
-                  <span className="text-[9px] font-mono font-bold text-[#606060] dark:text-[#AAAAAA] leading-none mt-0.5">
-                    -5s
-                  </span>
                 </button>
 
                 <button
@@ -851,7 +1016,7 @@ export function MobileReproductorSkin({
                   onClick={handleTogglePlayPause}
                   aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
                   title={isPlaying ? 'Pausar' : 'Reproducir'}
-                  className="flex items-center justify-center h-14 w-14 rounded-full bg-[#0F0F0F] hover:bg-[#272727] text-white dark:bg-[#F1F1F1] dark:hover:bg-white dark:text-[#0F0F0F] shadow-lg active:scale-95 transition-all cursor-pointer"
+                  className="flex items-center justify-center h-13 w-13 rounded-full text-[#0F0F0F] hover:bg-[#F2F2F2] active:scale-95 dark:text-[#F1F1F1] dark:hover:bg-[#272727] transition-all cursor-pointer"
                 >
                   {isPlaying ? (
                     <Pause className="h-7 w-7 fill-current" />
@@ -874,14 +1039,11 @@ export function MobileReproductorSkin({
                 <button
                   type="button"
                   onClick={() => handleAccumulativeSeek(5)}
-                  aria-label="Adelantar 5 segundos"
-                  title="Adelantar 5s (acumulable)"
-                  className="flex flex-col items-center justify-center h-12 w-12 rounded-full text-[#0F0F0F] hover:bg-[#F2F2F2] active:scale-95 dark:text-[#F1F1F1] dark:hover:bg-[#272727] transition-all cursor-pointer"
+                  aria-label="Adelantar"
+                  title="Adelantar"
+                  className="flex items-center justify-center h-12 w-12 rounded-full text-[#0F0F0F] hover:bg-[#F2F2F2] active:scale-95 dark:text-[#F1F1F1] dark:hover:bg-[#272727] transition-all cursor-pointer"
                 >
                   <FastForward className="h-6 w-6 fill-current" />
-                  <span className="text-[9px] font-mono font-bold text-[#606060] dark:text-[#AAAAAA] leading-none mt-0.5">
-                    +5s
-                  </span>
                 </button>
               </div>
             </div>
