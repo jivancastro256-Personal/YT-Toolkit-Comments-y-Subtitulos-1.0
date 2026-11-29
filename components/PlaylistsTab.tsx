@@ -43,15 +43,24 @@ interface PlaylistsTabProps {
   onNavigateToSearch: () => void;
   initialPlaylistId?: string | null;
   onActivePlaylistChange?: (playlistId: string | null) => void;
+  resetSignal?: number;
 }
 
 const PLAYLIST_COLORS = [
+  { id: '#0F0F0F', label: 'Negro YouTube', bg: 'bg-[#0F0F0F]' },
   { id: '#CC0000', label: 'Rojo YouTube', bg: 'bg-[#CC0000]' },
-  { id: '#0284C7', label: 'Celeste Pro', bg: 'bg-sky-600' },
-  { id: '#9333EA', label: 'Púrpura Neón', bg: 'bg-purple-600' },
+  { id: '#606060', label: 'Gris Estudio', bg: 'bg-[#606060]' },
   { id: '#059669', label: 'Esmeralda', bg: 'bg-emerald-600' },
   { id: '#D97706', label: 'Ámbar Dorado', bg: 'bg-amber-600' },
 ];
+
+function resolvePlaylistBannerColor(color?: string): string {
+  const cleaned = typeof color === 'string' ? color.trim().toUpperCase() : '';
+  if (!cleaned || cleaned === '#2848F0' || cleaned === '#0284C7') {
+    return '#0F0F0F';
+  }
+  return color!.trim();
+}
 
 function playlistItemToWatchVideo(item: PlaylistItem): YouTubeSearchResultItem {
   return {
@@ -71,6 +80,7 @@ export function PlaylistsTab({
   onNavigateToSearch,
   initialPlaylistId = null,
   onActivePlaylistChange,
+  resetSignal,
 }: PlaylistsTabProps) {
   const [playlists, setPlaylists] = useState<UserPlaylist[]>([]);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(initialPlaylistId);
@@ -97,6 +107,17 @@ export function PlaylistsTab({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const [prevResetSignal, setPrevResetSignal] = useState(resetSignal);
+  if (resetSignal !== prevResetSignal) {
+    setPrevResetSignal(resetSignal);
+    if (activePlaylistId !== null) {
+      setActivePlaylistId(null);
+    }
+    setIsCreateModalOpen(false);
+    setIsAddVideoModalOpen(false);
+    setPlaylistToDelete(null);
+  }
 
   const repository = getContentRepository();
 
@@ -391,7 +412,7 @@ export function PlaylistsTab({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <button
               onClick={() => selectActivePlaylist(null)}
-              className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 px-4 py-2 text-xs font-bold text-[#0F0F0F] dark:text-slate-100 shadow-2xs hover:shadow-xs transition-all cursor-pointer self-start"
+              className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 px-4 py-2 text-xs font-bold text-[#0F0F0F] dark:text-slate-100 shadow-2xs transition-all cursor-pointer self-start"
             >
               <ArrowLeft className="h-4 w-4" />
               <span>Volver a todas las listas</span>
@@ -401,7 +422,7 @@ export function PlaylistsTab({
               <button
                 type="button"
                 onClick={() => handleDeletePlaylist(activePlaylist.id, activePlaylist.name)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-900 text-rose-600 dark:text-rose-400 px-3 py-2 text-xs font-bold transition-colors shadow-2xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-900 text-rose-600 dark:text-rose-400 px-3.5 py-2 text-xs font-bold transition-colors shadow-2xs cursor-pointer"
                 title="Eliminar esta lista"
               >
                 <Trash2 className="h-4 w-4" />
@@ -424,7 +445,7 @@ export function PlaylistsTab({
             <div className="flex items-center gap-4">
               <div
                 className="flex h-16 w-16 items-center justify-center rounded-2xl text-white shadow-md shrink-0"
-                style={{ backgroundColor: activePlaylist.color || '#CC0000' }}
+                style={{ backgroundColor: resolvePlaylistBannerColor(activePlaylist.color) }}
               >
                 <ListMusic className="h-8 w-8" />
               </div>
@@ -479,10 +500,10 @@ export function PlaylistsTab({
                 <button
                   type="button"
                   onClick={() => setIsAutoPlayNext(!isAutoPlayNext)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                     isAutoPlayNext
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                      : 'bg-neutral-100 text-[#606060] border-transparent hover:bg-neutral-200/70 dark:bg-slate-800 dark:text-slate-400'
+                      ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                      : 'bg-[#F2F2F2] text-[#606060] border-transparent hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-400'
                   }`}
                   title="Reproducir automáticamente el siguiente video al terminar"
                 >
@@ -815,26 +836,27 @@ export function PlaylistsTab({
                   {/* Cabecera / Portada */}
                   <div
                     className="relative h-32 w-full p-4 flex flex-col justify-between text-white overflow-hidden"
-                    style={{ backgroundColor: playlist.color || '#CC0000' }}
+                    style={{ backgroundColor: resolvePlaylistBannerColor(playlist.color) }}
                   >
                     {firstThumb && (
                       <img
                         src={firstThumb}
                         alt={playlist.name}
                         referrerPolicy="no-referrer"
-                        className="absolute inset-0 h-full w-full object-cover opacity-20 group-hover:scale-105 transition-transform duration-500"
+                        className="absolute inset-0 h-full w-full object-cover opacity-35 group-hover:scale-105 transition-transform duration-500"
                       />
                     )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/35 pointer-events-none" />
 
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/30 backdrop-blur-xs">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/40 backdrop-blur-xs">
                         <ListMusic className="h-4 w-4" />
                       </span>
 
                       <button
                         type="button"
                         onClick={(e) => handleDeletePlaylist(playlist.id, playlist.name, e)}
-                        className="p-1.5 rounded-lg bg-black/20 hover:bg-black/50 text-white/80 hover:text-white transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg bg-black/30 hover:bg-black/60 text-white/85 hover:text-white transition-colors cursor-pointer"
                         title="Eliminar lista"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -842,7 +864,7 @@ export function PlaylistsTab({
                     </div>
 
                     <div className="relative z-10 flex items-center justify-between">
-                      <span className="text-[11px] font-mono font-bold bg-black/40 px-2 py-0.5 rounded-md backdrop-blur-xs">
+                      <span className="text-[11px] font-mono font-bold bg-black/50 px-2 py-0.5 rounded-md backdrop-blur-xs">
                         {videoCount} {videoCount === 1 ? 'canción/video' : 'canciones/videos'}
                       </span>
                     </div>
@@ -859,7 +881,7 @@ export function PlaylistsTab({
                       </p>
                     </div>
 
-                    <div className="pt-2 border-t border-neutral-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-[#065FD4] dark:text-rose-400 font-bold">
+                    <div className="pt-2 border-t border-neutral-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-[#0F0F0F] dark:text-rose-400 font-bold">
                       <span className="flex items-center gap-1.5">
                         <Play className="h-3.5 w-3.5 fill-current" />
                         <span>Abrir y reproducir</span>

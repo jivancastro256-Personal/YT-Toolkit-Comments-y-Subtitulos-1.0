@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Search,
   Star,
@@ -17,35 +17,118 @@ import {
   StorageEstimateInfo,
   YouTubeSearchResultItem,
 } from '@/lib/types';
-import { formatCompactNumber, formatDuration } from '@/lib/youtube';
+import { formatDuration } from '@/lib/youtube';
+import { getContentRepository } from '@/lib/repository';
 
 interface LibraryTabProps {
   videos: YouTubeVideoMetadata[];
   aiDrafts: GeneratedContentItem[];
   storageInfo: StorageEstimateInfo;
+  apiKey?: string;
   onSelectVideo: (videoId: string) => void;
   onOpenVideoWatch?: (video: YouTubeSearchResultItem) => void;
   onDeleteVideo: (videoId: string, historyEntryId?: number) => Promise<void>;
   onDeleteDraft: (id: number) => Promise<void>;
   onToggleFavorite: (videoId: string) => Promise<void>;
   onClearHistory: () => Promise<void>;
+  onVideoDurationsResolved?: (
+    updates: Record<string, { duration: string; durationSeconds: number }>
+  ) => void;
+}
+
+function getResolvedHistoryDuration(video: YouTubeVideoMetadata): string | null {
+  if (
+    video.duration &&
+    video.duration.trim() &&
+    video.duration.trim() !== '0:00' &&
+    video.duration.trim() !== '00:00' &&
+    !/^n\/a$/i.test(video.duration.trim())
+  ) {
+    return video.duration.trim();
+  }
+  if (video.durationSeconds && video.durationSeconds > 0) {
+    return formatDuration(video.durationSeconds);
+  }
+  return null;
 }
 
 export function LibraryTab({
   videos,
   aiDrafts,
   storageInfo,
+  apiKey,
   onSelectVideo,
   onOpenVideoWatch,
   onDeleteVideo,
   onDeleteDraft,
   onToggleFavorite,
   onClearHistory,
+  onVideoDurationsResolved,
 }: LibraryTabProps) {
   const [filterType, setFilterType] = useState<'all' | 'favorites' | 'videos' | 'ai'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [isClearingHistory, setIsClearingHistory] = useState(false);
+  const [localDurations, setLocalDurations] = useState<
+    Record<string, { duration: string; durationSeconds: number }>
+  >({});
+  const attemptedDurationIdsRef = useRef<Set<string>>(new Set());
+  const onVideoDurationsResolvedRef = useRef(onVideoDurationsResolved);
+  useEffect(() => {
+    onVideoDurationsResolvedRef.current = onVideoDurationsResolved;
+  }, [onVideoDurationsResolved]);
+
+  useEffect(() => {
+    const missingIds = Array.from(
+      new Set(
+        videos
+          .filter(
+            (v) =>
+              !getResolvedHistoryDuration(v) &&
+              !localDurations[v.videoId] &&
+              !attemptedDurationIdsRef.current.has(v.videoId)
+          )
+          .map((v) => v.videoId)
+      )
+    );
+
+    if (missingIds.length === 0) return;
+    missingIds.forEach((id) => attemptedDurationIdsRef.current.add(id));
+
+    let cancelled = false;
+    const repo = getContentRepository();
+
+    void (async () => {
+      try {
+        const res = await fetch('/api/youtube/durations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ videoIds: missingIds, apiKey }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const resolvedMap: Record<string, { duration: string; durationSeconds: number }> =
+          data?.durations || {};
+        const entries = Object.entries(resolvedMap);
+        if (cancelled || entries.length === 0) return;
+
+        setLocalDurations((prev) => ({ ...prev, ...resolvedMap }));
+        onVideoDurationsResolvedRef.current?.(resolvedMap);
+
+        await Promise.all(
+          entries.map(([videoId, info]) =>
+            repo.updateVideoDuration(videoId, info.duration, info.durationSeconds)
+          )
+        );
+      } catch {
+        // Ignorar errores silenciosamente
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [videos, localDurations, apiKey]);
 
   const filteredVideos = useMemo(() => {
     let result = videos;
@@ -82,6 +165,8 @@ export function LibraryTab({
   }, [aiDrafts, filterType, searchQuery]);
 
   const handleOpenWatch = (video: YouTubeVideoMetadata) => {
+    const durationText =
+      getResolvedHistoryDuration(video) || localDurations[video.videoId]?.duration;
     if (onOpenVideoWatch) {
       onOpenVideoWatch({
         id: video.videoId,
@@ -94,7 +179,7 @@ export function LibraryTab({
           video.thumbnails?.mq?.url ||
           video.thumbnails?.default?.url ||
           `https://img.youtube.com/vi/${video.videoId}/hqdefault.jpg`,
-        durationText: video.duration || (video.durationSeconds ? formatDuration(video.durationSeconds) : undefined),
+        durationText,
         viewCountText: video.viewCount,
       });
     } else {
@@ -249,9 +334,11 @@ export function LibraryTab({
                     >
                       <Star className={`h-4 w-4 ${video.isFavorite ? 'fill-amber-400 text-amber-400' : ''}`} />
                     </button>
-                    <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/80 px-2 py-0.5 font-mono text-[10px] text-white tabular-nums">
-                      {video.duration || (video.durationSeconds ? formatDuration(video.durationSeconds) : 'N/A')}
-                    </span>
+                    {(getResolvedHistoryDuration(video) || localDurations[video.videoId]?.duration) && (
+                      <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/80 px-2 py-0.5 font-mono text-[10px] text-white tabular-nums">
+                        {getResolvedHistoryDuration(video) || localDurations[video.videoId]?.duration}
+                      </span>
+                    )}
                   </div>
 
                   <div className="p-4 flex flex-col flex-1 justify-between gap-3">

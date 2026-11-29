@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Star,
   Users,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { FavoriteChannel, YouTubeVideoMetadata, YouTubeSearchResultItem } from '@/lib/types';
 import { getContentRepository } from '@/lib/repository';
+import { formatDuration } from '@/lib/youtube';
 
 interface FavoritesTabProps {
   onOpenChannel: (channelQuery: string) => void;
@@ -30,6 +31,23 @@ interface FavoritesTabProps {
   onDownloadAudioVideo: (videoId: string) => void;
   onNavigateToSearch: () => void;
   onFavoriteChanged?: () => void;
+  apiKey?: string;
+}
+
+function getResolvedDurationLabel(vid: YouTubeVideoMetadata): string | null {
+  if (
+    vid.duration &&
+    vid.duration.trim() &&
+    vid.duration.trim() !== '0:00' &&
+    vid.duration.trim() !== '00:00' &&
+    !/^n\/a$/i.test(vid.duration.trim())
+  ) {
+    return vid.duration.trim();
+  }
+  if (vid.durationSeconds && vid.durationSeconds > 0) {
+    return formatDuration(vid.durationSeconds);
+  }
+  return null;
 }
 
 export function FavoritesTab({
@@ -39,12 +57,14 @@ export function FavoritesTab({
   onDownloadAudioVideo,
   onNavigateToSearch,
   onFavoriteChanged,
+  apiKey,
 }: FavoritesTabProps) {
   const [subTab, setSubTab] = useState<'videos' | 'channels'>('videos');
   const [channels, setChannels] = useState<FavoriteChannel[]>([]);
   const [favoriteVideos, setFavoriteVideos] = useState<YouTubeVideoMetadata[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const attemptedDurationIdsRef = useRef<Set<string>>(new Set());
 
   const repository = getContentRepository();
 
@@ -81,6 +101,58 @@ export function FavoritesTab({
     };
   }, [repository]);
 
+  // Resolver automáticamente duraciones faltantes para videos existentes en Favoritos
+  useEffect(() => {
+    const missingIds = favoriteVideos
+      .filter((v) => !getResolvedDurationLabel(v) && !attemptedDurationIdsRef.current.has(v.videoId))
+      .map((v) => v.videoId);
+
+    if (missingIds.length === 0) return;
+
+    missingIds.forEach((id) => attemptedDurationIdsRef.current.add(id));
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const res = await fetch('/api/youtube/durations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ videoIds: missingIds, apiKey }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const resolvedMap: Record<string, { duration: string; durationSeconds: number }> =
+          data?.durations || {};
+        const entries = Object.entries(resolvedMap);
+        if (cancelled || entries.length === 0) return;
+
+        setFavoriteVideos((prev) =>
+          prev.map((vid) => {
+            const match = resolvedMap[vid.videoId];
+            if (!match) return vid;
+            return {
+              ...vid,
+              duration: match.duration,
+              durationSeconds: match.durationSeconds,
+            };
+          })
+        );
+
+        await Promise.all(
+          entries.map(([videoId, info]) =>
+            repository.updateVideoDuration(videoId, info.duration, info.durationSeconds)
+          )
+        );
+      } catch {
+        // Ignorar errores silenciosamente
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [favoriteVideos, apiKey, repository]);
+
   const handleRemoveChannel = async (channelId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
@@ -104,6 +176,7 @@ export function FavoritesTab({
   };
 
   const handleOpenWatch = (vid: YouTubeVideoMetadata) => {
+    const resolvedDur = getResolvedDurationLabel(vid) || undefined;
     onOpenVideoWatch({
       id: vid.videoId,
       title: vid.title,
@@ -115,7 +188,7 @@ export function FavoritesTab({
         vid.thumbnails?.mq?.url ||
         vid.thumbnails?.default?.url ||
         `https://img.youtube.com/vi/${vid.videoId}/hqdefault.jpg`,
-      durationText: vid.duration || '05:00',
+      durationText: resolvedDur,
       viewCountText: vid.viewCount || '10 K vistas',
     });
   };
@@ -305,11 +378,13 @@ export function FavoritesTab({
                         </div>
                       </div>
 
-                      <div className="absolute bottom-2 right-2">
-                        <span className="rounded-md bg-black/85 px-2 py-0.5 text-[11px] font-mono font-bold text-white backdrop-blur-xs">
-                          {vid.duration || '05:00'}
-                        </span>
-                      </div>
+                      {getResolvedDurationLabel(vid) && (
+                        <div className="absolute bottom-2 right-2">
+                          <span className="rounded-md bg-black/85 px-2 py-0.5 text-[11px] font-mono font-bold text-white backdrop-blur-xs">
+                            {getResolvedDurationLabel(vid)}
+                          </span>
+                        </div>
+                      )}
 
                       <button
                         onClick={(e) => handleRemoveVideoFavorite(vid.videoId, e)}

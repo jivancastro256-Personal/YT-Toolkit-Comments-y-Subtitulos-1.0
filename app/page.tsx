@@ -53,6 +53,7 @@ export default function HomePage() {
   const [activeWatchVideo, setActiveWatchVideo] = useState<YouTubeSearchResultItem | null>(null);
   const [activeWatchPlaylist, setActiveWatchPlaylist] = useState<WatchPlaylistContext | null>(null);
   const [lastOpenedPlaylistId, setLastOpenedPlaylistId] = useState<string | null>(null);
+  const [resetPlaylistsSignal, setResetPlaylistsSignal] = useState(0);
 
   const [savedVideos, setSavedVideos] = useState<YouTubeVideoMetadata[]>([]);
   const [savedAiDrafts, setSavedAiDrafts] = useState<GeneratedContentItem[]>([]);
@@ -171,6 +172,23 @@ export default function HomePage() {
     }
   }, [repository]);
 
+  const handleVideoDurationsResolved = useCallback(
+    (updates: Record<string, { duration: string; durationSeconds: number }>) => {
+      setSavedVideos((prev) =>
+        prev.map((v) => {
+          const match = updates[v.videoId];
+          if (!match) return v;
+          return {
+            ...v,
+            duration: match.duration,
+            durationSeconds: match.durationSeconds,
+          };
+        })
+      );
+    },
+    []
+  );
+
   // Cargar datos guardados inicialmente
   useEffect(() => {
     let isMounted = true;
@@ -243,6 +261,11 @@ export default function HomePage() {
       setActiveChannel(null);
       setChannelError(null);
       setResetSearchSignal((prev) => prev + 1);
+    }
+    if (tab === 'playlists') {
+      // Al hacer clic en Lista de reproducción en la barra lateral, ir siempre a todas las listas
+      setLastOpenedPlaylistId(null);
+      setResetPlaylistsSignal((prev) => prev + 1);
     }
     setActiveTab(tab);
   };
@@ -574,6 +597,7 @@ export default function HomePage() {
               <PlaylistsTab
                 initialPlaylistId={lastOpenedPlaylistId}
                 onActivePlaylistChange={setLastOpenedPlaylistId}
+                resetSignal={resetPlaylistsSignal}
                 onNavigateToSearch={() => {
                   setResetSearchSignal((prev) => prev + 1);
                   setActiveTab('search');
@@ -628,6 +652,7 @@ export default function HomePage() {
                 setActiveTab('search');
               }}
               onFavoriteChanged={refreshLibraryData}
+              apiKey={apiKey}
             />
           )}
 
@@ -637,6 +662,7 @@ export default function HomePage() {
               videos={savedVideos}
               aiDrafts={savedAiDrafts}
               storageInfo={storageInfo}
+              apiKey={apiKey}
               onSelectVideo={handleSelectVideoFromLibrary}
               onOpenVideoWatch={handleOpenWatchVideo}
               onDeleteVideo={handleDeleteVideo}
@@ -646,6 +672,7 @@ export default function HomePage() {
                 await refreshLibraryData();
               }}
               onClearHistory={handleClearHistory}
+              onVideoDurationsResolved={handleVideoDurationsResolved}
             />
           )}
 
