@@ -120,20 +120,20 @@ export function SettingsModal({
         <div className="flex items-center gap-1.5 border-b border-neutral-100 dark:border-slate-800/80 pb-2.5 overflow-x-auto">
           <button
             onClick={() => setActiveSubTab('preferences')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all whitespace-nowrap ${
               activeSubTab === 'preferences'
-                ? 'bg-[#1C1C1C] text-white shadow-xs dark:bg-slate-800'
-                : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-800'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-transparent dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             Preferencias Locales
           </button>
           <button
             onClick={() => setActiveSubTab('prompts')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all flex items-center gap-1.5 whitespace-nowrap ${
               activeSubTab === 'prompts'
-                ? 'bg-[#CC0000] text-white shadow-xs'
-                : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-rose-600'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-transparent dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
@@ -141,13 +141,13 @@ export function SettingsModal({
           </button>
           <button
             onClick={() => setActiveSubTab('supabase')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-all flex items-center gap-1.5 whitespace-nowrap ${
               activeSubTab === 'supabase'
-                ? 'bg-red-50 text-[#CC0000] border border-[#CC0000]/30 shadow-2xs dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/50'
-                : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-[#0F0F0F] text-white shadow-2xs dark:bg-emerald-950/60 dark:text-emerald-300 dark:border dark:border-emerald-800/50'
+                : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-transparent dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
-            <Database className="h-3.5 w-3.5 text-[#CC0000] dark:text-emerald-400" />
+            <Database className="h-3.5 w-3.5" />
             <span>Migración a Supabase (SQL DDL)</span>
           </button>
         </div>
@@ -159,24 +159,24 @@ export function SettingsModal({
               {/* Tema visual */}
               <div className="space-y-2.5 rounded-2xl border border-neutral-200/90 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/50 p-4.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
-                  <Palette className="h-4 w-4 text-[#CC0000] dark:text-blue-400" />
+                  <Palette className="h-4 w-4 text-[#0F0F0F] dark:text-blue-400" />
                   <span>Tema de la interfaz</span>
                 </div>
                 <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
-                  Elige entre el nuevo estilo moderno con fondo blanco inspirado en Beacons o el modo oscuro cinematográfico.
+                  Elige entre el estilo claro oficial tipo YouTube o el modo oscuro cinematográfico.
                 </p>
                 <div className="flex items-center gap-2.5 pt-1">
                   {[
-                    { id: 'light', label: 'Modo Claro (Beacons Style)' },
+                    { id: 'light', label: 'Modo Claro (YouTube)' },
                     { id: 'dark', label: 'Modo Oscuro' },
                   ].map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => onChangeTheme(t.id)}
-                      className={`px-4 py-2 rounded-xl border text-xs font-semibold transition-all shadow-2xs ${
+                      className={`px-4 py-2 rounded-full border text-xs font-semibold transition-all shadow-2xs ${
                         theme === t.id
-                          ? 'border-[#CC0000] bg-white text-[#CC0000] ring-2 ring-[#CC0000]/20 dark:border-rose-500 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-500/20'
+                          ? 'border-[#0F0F0F] bg-[#0F0F0F] text-white dark:border-rose-500 dark:bg-rose-950/40 dark:text-rose-300'
                           : 'border-neutral-200 bg-white text-[#606060] hover:text-[#0F0F0F] hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400'
                       }`}
                     >
@@ -189,7 +189,7 @@ export function SettingsModal({
               {/* YouTube Data API Key opcional */}
               <div className="space-y-2.5 rounded-2xl border border-neutral-200/90 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/50 p-4.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
-                  <Key className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+                  <Key className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
                   <span>Clave de YouTube Data API v3 (Opcional)</span>
                 </div>
                 <p className="text-xs text-[#606060] dark:text-slate-400 leading-relaxed">
@@ -200,7 +200,7 @@ export function SettingsModal({
                   value={tempApiKey}
                   onChange={(e) => setTempApiKey(e.target.value)}
                   placeholder="AIzaSy..."
-                  className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs text-[#0F0F0F] font-mono placeholder-[#606060]/60 focus:border-[#CC0000] focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:placeholder-slate-600 dark:focus:border-rose-500 shadow-2xs"
+                  className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs text-[#0F0F0F] font-mono placeholder-[#606060]/60 focus:border-[#0F0F0F] focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:placeholder-slate-600 dark:focus:border-rose-500 shadow-2xs"
                 />
                 <p className="text-[11px] text-[#606060] dark:text-slate-500">
                   Esta clave se almacena de forma persistente en tu tabla app_settings de Supabase.
@@ -212,13 +212,13 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+                  className="rounded-full border border-neutral-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
                 >
                   Cerrar
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:shadow-md transition-all"
+                  className="rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:shadow-md transition-all"
                 >
                   Guardar Preferencias
                 </button>
@@ -227,18 +227,18 @@ export function SettingsModal({
           ) : activeSubTab === 'prompts' ? (
             <div className="space-y-4">
               {/* Información del Prompt PAU */}
-              <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4 space-y-2 dark:border-blue-900/40 dark:bg-blue-950/20">
+              <div className="rounded-2xl border border-black/[0.08] bg-[#F8F8F8] p-4 space-y-2 dark:border-blue-900/40 dark:bg-blue-950/20">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#0F0F0F] dark:text-blue-300 font-heading">
-                    <Sparkles className="h-4 w-4 text-[#CC0000] dark:text-blue-400" />
+                    <Sparkles className="h-4 w-4 text-[#0F0F0F] dark:text-blue-400" />
                     <span>Prompt: “Detector de Problemas Urgentes PAU”</span>
                   </div>
-                  <span className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-white text-[#CC0000] border border-red-200 shadow-2xs dark:bg-slate-900 dark:text-blue-300 dark:border-blue-800">
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-white text-[#0F0F0F] border border-black/[0.1] shadow-2xs dark:bg-slate-900 dark:text-blue-300 dark:border-blue-800">
                     Guardado persistente
                   </span>
                 </div>
                 <p className="text-xs text-[#0F0F0F]/80 dark:text-slate-300 leading-relaxed">
-                  Este prompt se envía a Gemini al presionar <strong>“✨ Analizar comentarios con IA”</strong> en la ficha de un video. Reemplaza dinámicamente el marcador <code className="font-mono bg-white/80 dark:bg-slate-900 px-1 py-0.5 rounded text-[#CC0000] dark:text-blue-300 font-bold">{`{{COMENTARIOS}}`}</code> por los comentarios ya limpios y ordenados por likes.
+                  Este prompt se envía a Gemini al presionar <strong>“✨ Analizar comentarios con IA”</strong> en la ficha de un video. Reemplaza dinámicamente el marcador <code className="font-mono bg-white dark:bg-slate-900 px-1 py-0.5 rounded text-[#0F0F0F] dark:text-blue-300 font-bold">{`{{COMENTARIOS}}`}</code> por los comentarios ya limpios y ordenados por likes.
                 </p>
                 <div className="flex items-center gap-2 pt-1 text-[11px]">
                   {pauPrompt.includes('{{COMENTARIOS}}') ? (
@@ -264,7 +264,7 @@ export function SettingsModal({
                   onChange={(e) => setPauPrompt(e.target.value)}
                   rows={14}
                   placeholder="Pega aquí tu prompt..."
-                  className="w-full rounded-2xl border border-neutral-200 bg-[#FAFAFA] p-4 text-xs font-mono text-[#0F0F0F] leading-relaxed placeholder-[#606060]/60 focus:border-[#CC0000] focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:focus:border-blue-500 shadow-inner resize-y"
+                  className="w-full rounded-2xl border border-neutral-200 bg-[#FAFAFA] p-4 text-xs font-mono text-[#0F0F0F] leading-relaxed placeholder-[#606060]/60 focus:border-[#0F0F0F] focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:focus:border-blue-500 shadow-inner resize-y"
                   spellCheck={false}
                 />
               </div>
@@ -274,7 +274,7 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={handleRestoreDefaultPrompt}
-                  className="flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-red-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-red-400 transition-colors shadow-2xs"
+                  className="flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#606060] hover:bg-neutral-100 hover:text-[#0F0F0F] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-red-400 transition-colors shadow-2xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Restaurar prompt por defecto</span>
@@ -289,7 +289,7 @@ export function SettingsModal({
                   <button
                     type="button"
                     onClick={handleSavePrompt}
-                    className="flex items-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] text-white px-5 py-2 text-xs font-semibold shadow-xs hover:shadow-md transition-all"
+                    className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 text-white px-5 py-2 text-xs font-semibold shadow-xs hover:shadow-md transition-all"
                   >
                     <Check className="h-3.5 w-3.5" />
                     <span>Guardar Prompt</span>

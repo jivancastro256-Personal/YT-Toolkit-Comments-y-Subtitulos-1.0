@@ -127,10 +127,10 @@ export function LibraryTab({
       </div>
 
       {/* Monitor de cuota de almacenamiento */}
-      <div className="rounded-2xl border border-neutral-200/90 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/50 p-4 shadow-xs">
+      <div className="rounded-2xl border border-neutral-200/90 bg-[#F8F8F8] dark:border-slate-800 dark:bg-slate-900/50 p-4 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-[#0F0F0F] dark:text-slate-300 font-semibold font-heading">
-            <HardDrive className="h-4 w-4 text-[#CC0000] dark:text-slate-400" />
+            <HardDrive className="h-4 w-4 text-[#0F0F0F] dark:text-slate-400" />
             <span>Uso de Datos en Supabase</span>
           </div>
           <div className="font-mono text-[#606060] dark:text-slate-400 tabular-nums">
@@ -140,7 +140,7 @@ export function LibraryTab({
         <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-neutral-200/80 dark:bg-slate-800">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
-              storageInfo.percentageUsed > 80 ? 'bg-amber-500' : 'bg-[#CC0000] dark:bg-rose-500'
+              storageInfo.percentageUsed > 80 ? 'bg-amber-500' : 'bg-[#0F0F0F] dark:bg-rose-500'
             }`}
             style={{ width: `${Math.min(100, Math.max(2, storageInfo.percentageUsed))}%` }}
           />
@@ -149,12 +149,12 @@ export function LibraryTab({
 
       {/* Barra de filtros y búsqueda */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-1 bg-[#F5F5F5] dark:bg-slate-900 p-1 rounded-xl border border-neutral-200/60 dark:border-slate-800 shadow-2xs">
+        <div className="flex items-center gap-1 bg-[#F2F2F2] dark:bg-slate-900 p-1 rounded-full border border-neutral-200/60 dark:border-slate-800 shadow-2xs overflow-x-auto max-w-full">
           <button
             onClick={() => setFilterType('all')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap cursor-pointer ${
               filterType === 'all'
-                ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-800 dark:text-white'
+                ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-800 dark:text-white'
                 : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -162,9 +162,9 @@ export function LibraryTab({
           </button>
           <button
             onClick={() => setFilterType('favorites')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap cursor-pointer ${
               filterType === 'favorites'
-                ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-800 dark:text-white'
+                ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-800 dark:text-white'
                 : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -172,9 +172,9 @@ export function LibraryTab({
           </button>
           <button
             onClick={() => setFilterType('videos')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap cursor-pointer ${
               filterType === 'videos'
-                ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-800 dark:text-white'
+                ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-800 dark:text-white'
                 : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -182,9 +182,9 @@ export function LibraryTab({
           </button>
           <button
             onClick={() => setFilterType('ai')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap cursor-pointer ${
               filterType === 'ai'
-                ? 'bg-white text-[#0F0F0F] shadow-xs dark:bg-slate-800 dark:text-white'
+                ? 'bg-[#0F0F0F] text-white shadow-xs dark:bg-slate-800 dark:text-white'
                 : 'text-[#606060] hover:text-[#0F0F0F] dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -193,7 +193,7 @@ export function LibraryTab({
         </div>
 
         <div className="relative w-full sm:w-64">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#606060] dark:text-slate-500">
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#606060] dark:text-slate-500">
             <Search className="h-3.5 w-3.5" />
           </div>
           <input
@@ -201,7 +201,7 @@ export function LibraryTab({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar en la biblioteca..."
-            className="w-full rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900/90 py-2 pl-9 pr-3 text-xs text-[#0F0F0F] dark:text-slate-200 placeholder-[#606060]/70 focus:border-[#CC0000] dark:focus:border-rose-500 focus:outline-none shadow-xs"
+            className="w-full rounded-full border border-[#CCCCCC] bg-white dark:border-slate-800 dark:bg-slate-900/90 py-2 pl-9 pr-4 text-xs text-[#0F0F0F] dark:text-slate-200 placeholder-[#606060]/70 focus:border-[#1C62B9] dark:focus:border-rose-500 focus:outline-none shadow-xs"
           />
         </div>
       </div>
@@ -258,7 +258,7 @@ export function LibraryTab({
                     <div className="space-y-1">
                       <h4
                         onClick={() => handleOpenWatch(video)}
-                        className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100 line-clamp-2 leading-snug font-heading cursor-pointer hover:text-[#CC0000] dark:hover:text-rose-400 transition-colors"
+                        className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100 line-clamp-2 leading-snug font-heading cursor-pointer hover:text-[#0F0F0F] dark:hover:text-rose-400 transition-colors"
                         title={video.title}
                       >
                         {video.title}
@@ -281,7 +281,7 @@ export function LibraryTab({
                     <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-slate-800/80">
                       <button
                         onClick={() => handleOpenWatch(video)}
-                        className="flex items-center gap-1.5 text-xs font-semibold text-[#CC0000] dark:text-rose-400 hover:underline transition-colors cursor-pointer"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-rose-400 hover:underline transition-colors cursor-pointer"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
                         <span>Reproducir video</span>
@@ -323,7 +323,7 @@ export function LibraryTab({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#CC0000] dark:text-rose-400 font-bold uppercase tracking-wider font-heading">
+                      <div className="flex items-center gap-1.5 text-[11px] text-[#0F0F0F] dark:text-rose-400 font-bold uppercase tracking-wider font-heading">
                         <Sparkles className="h-3 w-3" />
                         <span>{draft.type.replace('_', ' ')}</span>
                       </div>
@@ -342,7 +342,7 @@ export function LibraryTab({
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-[#FAFAFA] dark:bg-slate-950 p-3.5 font-mono text-[11px] text-[#0F0F0F] dark:text-slate-300 line-clamp-4 leading-relaxed border border-neutral-200/60 dark:border-slate-800/60">
+                  <div className="rounded-xl bg-[#F8F8F8] dark:bg-slate-950 p-3.5 font-mono text-[11px] text-[#0F0F0F] dark:text-slate-300 line-clamp-4 leading-relaxed border border-neutral-200/60 dark:border-slate-800/60">
                     {draft.content}
                   </div>
 
@@ -354,7 +354,7 @@ export function LibraryTab({
                       onClick={() => {
                         navigator.clipboard.writeText(draft.content);
                       }}
-                      className="text-[#CC0000] hover:underline font-semibold dark:text-slate-400 dark:hover:text-white transition-colors"
+                      className="text-[#065FD4] hover:underline font-semibold dark:text-slate-400 dark:hover:text-white transition-colors"
                     >
                       Copiar texto
                     </button>

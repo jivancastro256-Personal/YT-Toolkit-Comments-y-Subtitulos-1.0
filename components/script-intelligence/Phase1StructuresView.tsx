@@ -470,7 +470,7 @@ export function Phase1StructuresView({
             <button
               type="button"
               onClick={handleResetNewAnalysis}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
             >
               <FilePlus2 className="h-3.5 w-3.5" />
               <span>Nuevo análisis</span>
@@ -479,9 +479,9 @@ export function Phase1StructuresView({
           <button
             type="button"
             onClick={onOpenLibrary}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-neutral-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-slate-800 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <BookMarked className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+            <BookMarked className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
             <span>Biblioteca ({libraryCount})</span>
           </button>
         </div>
@@ -546,7 +546,7 @@ export function Phase1StructuresView({
               onClick={() => fileInputRef.current?.click()}
               className={`rounded-xl border border-dashed p-4 flex items-center gap-3 cursor-pointer transition-colors ${
                 isDraggingFile
-                  ? 'border-[#CC0000] bg-[#FFF1F1]/60 dark:border-rose-500 dark:bg-rose-950/20'
+                  ? 'border-[#0F0F0F] bg-[#F2F2F2]/60 dark:border-rose-500 dark:bg-rose-950/20'
                   : 'border-neutral-300 dark:border-slate-700 hover:bg-neutral-50 dark:hover:bg-slate-800/40'
               }`}
             >
@@ -561,11 +561,11 @@ export function Phase1StructuresView({
                   e.target.value = '';
                 }}
               />
-              <div className="h-9 w-9 rounded-lg bg-neutral-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-lg bg-[#F2F2F2] dark:bg-slate-800 flex items-center justify-center shrink-0">
                 {isExtracting ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#CC0000] dark:text-rose-400" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0F0F0F] dark:text-rose-400" />
                 ) : (
-                  <UploadCloud className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+                  <UploadCloud className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
                 )}
               </div>
               <div className="min-w-0">
@@ -590,13 +590,13 @@ export function Phase1StructuresView({
                   value={youtubeUrlInput}
                   onChange={(e) => setYoutubeUrlInput(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=..."
-                  className="flex-1 min-w-0 rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+                  className="flex-1 min-w-0 rounded-full border border-[#CCCCCC] dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
                 />
                 <button
                   type="button"
                   onClick={handleExtractYouTube}
                   disabled={isExtracting || !youtubeUrlInput.trim()}
-                  className="px-3 py-1.5 rounded-lg bg-neutral-900 dark:bg-slate-800 hover:bg-neutral-800 dark:hover:bg-slate-700 text-xs font-semibold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full bg-[#0F0F0F] dark:bg-slate-800 hover:bg-[#272727] dark:hover:bg-slate-700 text-xs font-semibold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   {isExtracting ? 'Extrayendo...' : 'Extraer'}
                 </button>
@@ -625,7 +625,7 @@ export function Phase1StructuresView({
               onChange={(e) => setScriptText(e.target.value)}
               rows={9}
               placeholder="Pega aquí el guion o transcripción completa del video de referencia (con o sin timestamps)..."
-              className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+              className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-3.5 text-xs leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
             />
           </div>
 
@@ -713,7 +713,7 @@ export function Phase1StructuresView({
               type="button"
               onClick={handleRunPhase1}
               disabled={isAnalyzing || !scriptText.trim()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isAnalyzing ? (
                 <>
@@ -858,7 +858,7 @@ export function Phase1StructuresView({
                   onClick={() => setActiveTab(tab.key)}
                   className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'border-[#CC0000] text-[#CC0000] dark:border-rose-500 dark:text-rose-400'
+                      ? 'border-[#0F0F0F] text-[#0F0F0F] dark:border-rose-500 dark:text-rose-400'
                       : 'border-transparent text-[#606060] dark:text-slate-400 hover:text-[#0F0F0F] dark:hover:text-slate-200'
                   }`}
                 >
@@ -928,7 +928,7 @@ export function Phase1StructuresView({
                       )
                     }
                     rows={18}
-                    className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+                    className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
                   />
                 ) : (
                   <MarkdownRenderer content={activeRecord.structureSheetMarkdown} />
@@ -938,7 +938,7 @@ export function Phase1StructuresView({
                 <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-slate-800 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="text-xs font-bold text-[#0F0F0F] dark:text-white flex items-center gap-1.5">
-                      <Wand2 className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+                      <Wand2 className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-rose-400" />
                       <span>Pedir ajuste a la IA sobre esta Ficha de Estructura</span>
                     </label>
                     <ModelExecutionSelector
@@ -961,13 +961,13 @@ export function Phase1StructuresView({
                         }
                       }}
                       placeholder="Ej: Haz más abstracta la etapa 3, separa mejor el puente a la oferta o añade un ejemplo de finanzas personales..."
-                      className="flex-1 rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-3.5 py-2 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+                      className="flex-1 rounded-full border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 px-4 py-2 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
                     />
                     <button
                       type="button"
                       onClick={handleRequestAiAdjustment}
                       disabled={isAdjusting || !adjustInstruction.trim()}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 dark:bg-slate-800 hover:bg-neutral-800 dark:hover:bg-slate-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] dark:bg-slate-800 hover:bg-[#272727] dark:hover:bg-slate-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
                       {isAdjusting ? (
                         <>

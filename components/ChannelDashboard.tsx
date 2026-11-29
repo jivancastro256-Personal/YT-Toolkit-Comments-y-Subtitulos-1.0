@@ -233,12 +233,12 @@ export function ChannelDashboard({
                   {channel.title}
                 </h1>
                 <span title="Canal Verificado">
-                  <ShieldCheck className="h-5 w-5 text-[#CC0000] dark:text-rose-400 shrink-0" />
+                  <ShieldCheck className="h-5 w-5 text-[#606060] dark:text-rose-400 shrink-0" />
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#606060] dark:text-slate-400">
-                <span className="font-bold text-[#CC0000] dark:text-rose-400 font-mono">
+                <span className="font-semibold text-[#0F0F0F] dark:text-rose-400 font-mono">
                   {channel.handle || `@${channel.title.replace(/\s+/g, '').toLowerCase()}`}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -255,10 +255,10 @@ export function ChannelDashboard({
           <div className="flex items-center gap-2.5 self-start md:self-auto shrink-0">
             <button
               onClick={handleToggleFavorite}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all shadow-xs cursor-pointer ${
+              className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold transition-all shadow-xs cursor-pointer ${
                 isFavorite
                   ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20'
-                  : 'bg-[#1C1C1C] hover:bg-[#2E2E2E] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900'
+                  : 'bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900'
               }`}
             >
               <Star className={`h-4 w-4 ${isFavorite ? 'fill-current text-white' : ''}`} />
@@ -273,7 +273,7 @@ export function ChannelDashboard({
             <div className="flex items-center gap-4 text-xs font-mono text-[#606060] dark:text-slate-400">
               {channel.viewCount && (
                 <span className="flex items-center gap-1.5">
-                  <Eye className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+                  <Eye className="h-3.5 w-3.5 text-[#606060] dark:text-rose-400" />
                   <span>{channel.viewCount}</span>
                 </span>
               )}
@@ -288,7 +288,7 @@ export function ChannelDashboard({
             {channel.description && (
               <button
                 onClick={() => setIsDescExpanded(!isDescExpanded)}
-                className="flex items-center gap-1 text-xs font-semibold text-[#CC0000] dark:text-rose-400 hover:underline cursor-pointer"
+                className="flex items-center gap-1 text-xs font-semibold text-[#0F0F0F] dark:text-rose-400 hover:underline cursor-pointer"
               >
                 <span>{isDescExpanded ? 'Menos info' : 'Ver descripción completa'}</span>
                 {isDescExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -309,7 +309,7 @@ export function ChannelDashboard({
         {/* Barra de Ordenamiento de Videos */}
         <div className="rounded-2xl border border-neutral-200/90 bg-white dark:border-slate-800 dark:bg-slate-900/60 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Video className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+            <Video className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
             <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
               Videos de {channel.title} ({videos.length})
             </h3>
@@ -334,8 +334,8 @@ export function ChannelDashboard({
                 onClick={() => handleChangeSort(opt.id as any)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   sortBy === opt.id
-                    ? 'bg-neutral-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs'
-                    : 'bg-neutral-100 text-[#606060] hover:text-[#0F0F0F] hover:bg-neutral-200/70 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    ? 'bg-[#0F0F0F] text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs'
+                    : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                 }`}
               >
                 {opt.label}
@@ -347,7 +347,7 @@ export function ChannelDashboard({
         {/* Cuadrícula de videos */}
         {isSortingLoading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 animate-spin text-[#CC0000]" />
+            <Loader2 className="h-8 w-8 animate-spin text-[#0F0F0F] dark:text-rose-500" />
           </div>
         ) : videos.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -385,7 +385,7 @@ export function ChannelDashboard({
                   <div className="space-y-1.5">
                     <h4
                       onClick={() => handleOpenVideoFicha(video)}
-                      className="text-xs sm:text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading line-clamp-2 leading-snug group-hover:text-[#CC0000] dark:group-hover:text-rose-400 transition-colors cursor-pointer"
+                      className="text-xs sm:text-sm font-bold text-[#0F0F0F] dark:text-slate-100 font-heading line-clamp-2 leading-snug transition-colors cursor-pointer"
                       title={video.title}
                     >
                       {video.title}
@@ -393,7 +393,7 @@ export function ChannelDashboard({
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-[#606060] dark:text-slate-400">
                       <span className="flex items-center gap-1 font-semibold text-[#0F0F0F] dark:text-slate-200">
-                        <Eye className="h-3.5 w-3.5 text-[#CC0000] dark:text-rose-400" />
+                        <Eye className="h-3.5 w-3.5 text-[#606060] dark:text-rose-400" />
                         <span>{video.viewCountText || '0 vistas'}</span>
                       </span>
 
@@ -411,17 +411,17 @@ export function ChannelDashboard({
                     <button
                       type="button"
                       onClick={() => handleOpenVideoFicha(video)}
-                      className="flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 dark:border-slate-800 dark:bg-slate-900 py-1.5 px-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-slate-800 dark:bg-slate-900 py-1.5 px-2 text-xs font-semibold text-[#0F0F0F] dark:text-slate-200 transition-colors cursor-pointer"
                       title="Ver ficha del video, reproducir y comentarios"
                     >
-                      <Play className="h-3 w-3 text-[#CC0000] dark:text-rose-400 fill-current" />
+                      <Play className="h-3 w-3 text-[#0F0F0F] dark:text-rose-400 fill-current" />
                       <span>Ver Ficha</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onDownloadAudioVideo(video.id)}
-                      className="flex items-center justify-center gap-1.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 py-1.5 px-2 text-xs font-bold text-white transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 py-1.5 px-2 text-xs font-bold text-white transition-colors cursor-pointer"
                       title="Descargar audio MP3 o video"
                     >
                       <Download className="h-3.5 w-3.5" />

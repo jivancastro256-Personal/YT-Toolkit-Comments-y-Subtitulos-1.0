@@ -593,11 +593,11 @@ export function MobileYouTubeWatchSkin({
               disabled={isSavingFavorite}
               className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-medium transition-colors cursor-pointer ${
                 isFavorite
-                  ? 'bg-amber-500 text-black font-semibold'
+                  ? 'bg-[#0F0F0F] text-white dark:bg-amber-500 dark:text-black font-semibold'
                   : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#333333] dark:text-white'
               }`}
             >
-              <Star className={`h-3.5 w-3.5 shrink-0 ${isFavorite ? 'fill-current text-black' : 'text-amber-500 dark:text-amber-400'}`} />
+              <Star className={`h-3.5 w-3.5 shrink-0 ${isFavorite ? 'fill-current text-amber-400 dark:text-black' : 'text-[#0F0F0F] dark:text-amber-400'}`} />
               <span className="truncate">{isFavorite ? 'En Favoritos' : 'Favorito'}</span>
             </button>
 
@@ -606,7 +606,7 @@ export function MobileYouTubeWatchSkin({
               onClick={onOpenPlaylistModal}
               className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] px-2 py-2 text-[11px] font-medium text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#333333] dark:text-white transition-colors cursor-pointer"
             >
-              <ListPlus className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-[#3EA6FF]" />
+              <ListPlus className="h-3.5 w-3.5 shrink-0 text-[#0F0F0F] dark:text-[#3EA6FF]" />
               <span className="truncate">Añadir a lista</span>
             </button>
 
@@ -622,7 +622,7 @@ export function MobileYouTubeWatchSkin({
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5 shrink-0 text-[#606060] dark:text-[#E5E5E5]" />
+                  <Copy className="h-3.5 w-3.5 shrink-0 text-[#0F0F0F] dark:text-[#E5E5E5]" />
                   <span className="truncate">Copiar enlace</span>
                 </>
               )}
@@ -770,7 +770,7 @@ export function MobileYouTubeWatchSkin({
                   </div>
                 ) : isLoadingComments ? (
                   <div className="flex flex-col items-center justify-center py-8 gap-2 text-xs text-[#606060] dark:text-[#AAAAAA]">
-                    <Loader2 className="h-5 w-5 animate-spin text-[#CC0000] dark:text-white" />
+                    <Loader2 className="h-5 w-5 animate-spin text-[#0F0F0F] dark:text-white" />
                     <span>Cargando comentarios sincronizados...</span>
                   </div>
                 ) : sortedComments.length > 0 ? (
@@ -887,7 +887,7 @@ export function MobileYouTubeWatchSkin({
                       >
                         {isLoadingMoreComments ? (
                           <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CC0000] dark:text-white" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F0F0F] dark:text-white" />
                             <span>Cargando más comentarios...</span>
                           </>
                         ) : (
@@ -936,7 +936,7 @@ export function MobileYouTubeWatchSkin({
               <div className="px-3.5 py-3 bg-[#F2F2F2] dark:bg-[#212121] border-b border-black/10 dark:border-white/10 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#CC0000] text-white shrink-0 shadow-xs">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F0F0F] dark:bg-[#CC0000] text-white shrink-0 shadow-xs">
                       <ListMusic className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
@@ -952,7 +952,7 @@ export function MobileYouTubeWatchSkin({
                   </div>
 
                   {isReorderingPlaylist && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-red-500 shrink-0" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F0F0F] dark:text-red-500 shrink-0" />
                   )}
                 </div>
 
@@ -986,7 +986,7 @@ export function MobileYouTubeWatchSkin({
                       onClick={() => onTogglePlaylistShuffle?.()}
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                         playlistShuffle
-                          ? 'bg-[#CC0000] text-white'
+                          ? 'bg-[#0F0F0F] dark:bg-[#CC0000] text-white'
                           : 'bg-white border border-black/10 text-[#0F0F0F] hover:bg-neutral-100 dark:border-transparent dark:bg-[#272727] dark:text-[#E5E5E5] dark:hover:bg-[#333333]'
                       }`}
                     >
@@ -1060,9 +1060,9 @@ export function MobileYouTubeWatchSkin({
                         isDragging
                           ? 'opacity-45 bg-[#EAEAEA] dark:bg-[#212121]'
                           : isDropTarget
-                          ? 'bg-red-500/15 border-y border-red-500'
+                          ? 'bg-[#E5E5E5] border-y border-[#0F0F0F] dark:bg-red-500/15 dark:border-red-500'
                           : isCurrent
-                          ? 'bg-red-50 dark:bg-red-600/15'
+                          ? 'bg-[#F2F2F2] dark:bg-red-600/15'
                           : 'hover:bg-neutral-100 dark:hover:bg-[#1F1F1F]'
                       }`}
                     >
@@ -1079,7 +1079,7 @@ export function MobileYouTubeWatchSkin({
 
                         <span className="w-5 text-center font-mono text-[11px] font-bold shrink-0">
                           {isCurrent ? (
-                            <Play className="h-3.5 w-3.5 text-[#CC0000] dark:text-red-500 fill-current mx-auto" />
+                            <Play className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-red-500 fill-current mx-auto" />
                           ) : (
                             <span className="text-[#606060] dark:text-[#AAAAAA]">{idx + 1}</span>
                           )}
@@ -1105,7 +1105,7 @@ export function MobileYouTubeWatchSkin({
                         <div className="min-w-0 flex-1">
                           <p
                             className={`text-xs font-semibold truncate ${
-                              isCurrent ? 'text-[#CC0000] dark:text-red-400' : 'text-[#0F0F0F] dark:text-white'
+                              isCurrent ? 'text-[#0F0F0F] dark:text-red-400' : 'text-[#0F0F0F] dark:text-white'
                             }`}
                           >
                             {item.title}
@@ -1170,7 +1170,7 @@ export function MobileYouTubeWatchSkin({
               <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">Reproducir automáticamente</span>
               <span
                 className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                  autoplayNext ? 'bg-[#CC0000]' : 'bg-neutral-300 dark:bg-[#3F3F3F]'
+                  autoplayNext ? 'bg-[#0F0F0F] dark:bg-[#CC0000]' : 'bg-neutral-300 dark:bg-[#3F3F3F]'
                 }`}
               >
                 <span
@@ -1306,7 +1306,7 @@ export function MobileYouTubeWatchSkin({
               aria-label="Abrir buscador rápido"
               className="absolute right-16 bottom-0.5 flex flex-col items-center gap-1 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-150"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#CC0000] hover:bg-[#B00000] border border-white/20 text-white shadow-xl">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] border border-white/20 text-white shadow-xl">
                 <Search className="h-5 w-5" />
               </span>
               <span className="rounded-full bg-white border border-black/10 text-[#0F0F0F] dark:bg-[#212121] dark:border-white/15 px-2 py-0.5 text-[10px] font-semibold dark:text-white shadow-md whitespace-nowrap">
@@ -1345,7 +1345,7 @@ export function MobileYouTubeWatchSkin({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-50 text-[#CC0000] dark:bg-red-600/20 dark:text-red-500">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F2F2F2] text-[#0F0F0F] dark:bg-red-600/20 dark:text-red-500">
                   <Search className="h-4 w-4" />
                 </span>
                 <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
@@ -1387,7 +1387,7 @@ export function MobileYouTubeWatchSkin({
                   value={quickSearchText}
                   onChange={(e) => setQuickSearchText(e.target.value)}
                   placeholder="Escribe un tema, título o canal..."
-                  className="w-full rounded-xl bg-[#F8F8F8] border border-black/15 px-3.5 py-3 pr-9 text-sm text-[#0F0F0F] placeholder-[#606060] dark:bg-[#212121] dark:border-white/15 dark:text-white dark:placeholder-[#9999A1] focus:border-[#CC0000] dark:focus:border-red-500 focus:outline-none"
+                  className="w-full rounded-xl bg-[#F8F8F8] border border-black/15 px-3.5 py-3 pr-9 text-sm text-[#0F0F0F] placeholder-[#606060] dark:bg-[#212121] dark:border-white/15 dark:text-white dark:placeholder-[#9999A1] focus:border-[#0F0F0F] dark:focus:border-red-500 focus:outline-none"
                 />
                 {quickSearchText && (
                   <button
@@ -1408,7 +1408,7 @@ export function MobileYouTubeWatchSkin({
                 type="submit"
                 disabled={!quickSearchText.trim()}
                 aria-label="Buscar ahora"
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] disabled:opacity-40 py-2.5 px-4 text-sm font-semibold text-white shadow-lg transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] disabled:opacity-40 py-2.5 px-4 text-sm font-semibold text-white shadow-lg transition-colors cursor-pointer"
               >
                 <span>Buscar</span>
                 <ArrowRight className="h-4 w-4" />

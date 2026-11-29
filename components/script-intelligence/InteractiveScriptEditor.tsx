@@ -276,7 +276,7 @@ export function InteractiveScriptEditor({
               onClick={() => setViewMode('interactive')}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                 viewMode === 'interactive'
-                  ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-white'
+                  ? 'bg-[#0F0F0F] text-white dark:bg-slate-800 dark:text-white'
                   : 'text-[#606060] dark:text-slate-400'
               }`}
             >
@@ -291,7 +291,7 @@ export function InteractiveScriptEditor({
               }}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                 viewMode === 'raw'
-                  ? 'bg-[#FFF1F1] text-[#CC0000] dark:bg-slate-800 dark:text-white'
+                  ? 'bg-[#0F0F0F] text-white dark:bg-slate-800 dark:text-white'
                   : 'text-[#606060] dark:text-slate-400'
               }`}
             >
@@ -362,14 +362,14 @@ export function InteractiveScriptEditor({
             value={scriptText}
             onChange={(e) => onChangeScript(e.target.value)}
             rows={22}
-            className="w-full rounded-xl border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+            className="w-full rounded-xl border border-[#CCCCCC] dark:border-slate-700 bg-neutral-50 dark:bg-slate-950 p-4 text-xs font-mono leading-relaxed text-[#0F0F0F] dark:text-slate-200 focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
           />
           {onCommitManualEdit && (
             <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => void onCommitManualEdit()}
-                className="px-3.5 py-1.5 rounded-xl bg-neutral-900 dark:bg-slate-800 text-xs font-bold text-white cursor-pointer"
+                className="px-4 py-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-800 text-xs font-bold text-white cursor-pointer transition-colors"
               >
                 Guardar edición manual
               </button>
@@ -473,7 +473,7 @@ export function InteractiveScriptEditor({
                           ? 'Escribe aquí tu propia historia, cifra, herramienta o CTA para reemplazar esta marca...'
                           : 'Escribe tu ejemplo o aporte propio, o pulsa "Quitar marca" si prefieres omitirlo...'
                       }
-                      className="w-full rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#CC0000] dark:focus:ring-rose-500"
+                      className="w-full rounded-lg border border-[#CCCCCC] dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-[#0F0F0F] dark:text-white focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-rose-500"
                     />
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -502,7 +502,7 @@ export function InteractiveScriptEditor({
                           type="button"
                           onClick={() => handleApplyReplacement(activeMark)}
                           disabled={!replacementDraft.trim()}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer transition-colors"
                         >
                           <Check className="h-3.5 w-3.5" />
                           <span>Reemplazar aquí</span>

@@ -73,7 +73,7 @@ export function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-black/[0.08] dark:bg-slate-950/95 dark:border-slate-800/80 transition-colors">
+    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md dark:bg-slate-950/95 dark:border-b dark:border-slate-800/80 transition-colors">
       <div className="flex h-14 items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4">
         {/* Izquierda: Menú hamburguesa + Logo YouTube Content Kit */}
         {!isMobileSearchExpanded && (
@@ -113,7 +113,7 @@ export function Navbar({
           className={`${
             isMobileSearchExpanded
               ? 'flex flex-1 items-center gap-2'
-              : 'hidden md:flex flex-1 max-w-[580px] mx-auto items-center'
+              : 'hidden md:flex flex-1 max-w-[600px] mx-auto items-center'
           }`}
         >
           {isMobileSearchExpanded && (
@@ -127,14 +127,14 @@ export function Navbar({
             </button>
           )}
 
-          <div className="flex flex-1 items-center h-10 rounded-full border border-[#CCCCCC] bg-white dark:border-slate-700 dark:bg-slate-900 overflow-hidden focus-within:border-[#CC0000] dark:focus-within:border-rose-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] transition-colors">
+          <div className="flex flex-1 items-center h-10 rounded-full border border-[#CCCCCC] bg-white dark:border-slate-700 dark:bg-slate-900 overflow-hidden focus-within:border-[#1C62B9] dark:focus-within:border-rose-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] transition-colors">
             <div className="flex items-center pl-4 pr-2 flex-1 min-w-0">
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Buscar videos, canales o pegar enlace de YouTube..."
-                className="w-full bg-transparent text-sm text-[#0F0F0F] placeholder-[#606060] dark:text-slate-100 dark:placeholder-slate-400 focus:outline-none"
+                placeholder="Buscar"
+                className="w-full bg-transparent text-[15px] text-[#0F0F0F] placeholder-[#606060] dark:text-slate-100 dark:placeholder-slate-400 focus:outline-none"
               />
               {searchInput && (
                 <button
@@ -152,9 +152,9 @@ export function Navbar({
               type="submit"
               aria-label="Buscar"
               title="Buscar"
-              className="flex h-full w-14 sm:w-16 items-center justify-center bg-[#F8F8F8] hover:bg-[#F0F0F0] border-l border-[#CCCCCC] text-[#0F0F0F] dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+              className="flex h-full w-16 items-center justify-center bg-[#F8F8F8] hover:bg-[#F0F0F0] border-l border-[#D3D3D3] text-[#0F0F0F] dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
             >
-              <Search className="h-4.5 w-4.5" />
+              <Search className="h-5 w-5 stroke-[1.75]" />
             </button>
           </div>
         </form>
@@ -175,20 +175,20 @@ export function Navbar({
               <PWAInstallButton variant="navbar" />
             </div>
 
-            {/* Botón de acción personalizado (reemplaza el botón "+ Crear", oculto en móvil para hacer espacio) */}
+            {/* Botón de acción personalizado (estilo "+ Crear" monocromático de YouTube) */}
             <div className="relative hidden sm:block" ref={actionMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsActionMenuOpen((prev) => !prev)}
-                className="hidden sm:flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] active:scale-[0.98] text-[#0F0F0F] dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 text-[13px] font-medium transition-all cursor-pointer"
+                className="hidden sm:flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] active:scale-[0.98] text-[#0F0F0F] dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 text-[14px] font-medium transition-all cursor-pointer"
                 title="Acciones rápidas del Toolkit"
               >
-                <Plus className="h-4 w-4 text-[#CC0000] dark:text-rose-400 stroke-[2.5]" />
+                <Plus className="h-4.5 w-4.5 text-[#0F0F0F] dark:text-slate-200 stroke-[2]" />
                 <span className="hidden sm:inline">Analizar</span>
               </button>
 
               {isActionMenuOpen && (
-                <div className="absolute right-0 top-11 z-50 w-60 rounded-2xl border border-black/10 bg-white dark:bg-slate-900 dark:border-slate-800 shadow-xl py-2 animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute right-0 top-11 z-50 w-60 rounded-xl border border-black/[0.08] bg-white dark:bg-slate-900 dark:border-slate-800 shadow-lg py-2 animate-in fade-in zoom-in-95 duration-100">
                   <div className="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#606060] dark:text-slate-400">
                     Acciones rápidas
                   </div>
@@ -200,7 +200,7 @@ export function Navbar({
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 text-left cursor-pointer"
                   >
-                    <Download className="h-4 w-4 text-[#CC0000]" />
+                    <Download className="h-4 w-4 text-[#0F0F0F] dark:text-slate-300" />
                     <span>Inspeccionar o descargar URL</span>
                   </button>
                   <button
@@ -211,7 +211,7 @@ export function Navbar({
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 text-left cursor-pointer"
                   >
-                    <Search className="h-4 w-4 text-sky-600" />
+                    <Search className="h-4 w-4 text-[#0F0F0F] dark:text-slate-300" />
                     <span>Buscador avanzado</span>
                   </button>
                   <button
@@ -222,7 +222,7 @@ export function Navbar({
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 text-left cursor-pointer"
                   >
-                    <BrainCircuit className="h-4 w-4 text-emerald-600" />
+                    <BrainCircuit className="h-4 w-4 text-[#0F0F0F] dark:text-slate-300" />
                     <span>Script Intelligence Studio</span>
                   </button>
                   <button
@@ -233,7 +233,7 @@ export function Navbar({
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 text-left cursor-pointer"
                   >
-                    <ListMusic className="h-4 w-4 text-[#606060]" />
+                    <ListMusic className="h-4 w-4 text-[#0F0F0F] dark:text-slate-300" />
                     <span>Mis listas de reproducción</span>
                   </button>
                   <button
@@ -244,7 +244,7 @@ export function Navbar({
                     }}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#0F0F0F] dark:text-slate-200 hover:bg-[#F2F2F2] dark:hover:bg-slate-800 text-left cursor-pointer"
                   >
-                    <Sparkles className="h-4 w-4 text-[#CC0000]" />
+                    <Sparkles className="h-4 w-4 text-[#0F0F0F] dark:text-slate-300" />
                     <span>Repurposing con IA</span>
                   </button>
                 </div>
@@ -257,7 +257,7 @@ export function Navbar({
               onClick={onOpenSettings}
               title="Iván Castro · Configuración"
               aria-label="Cuenta de Iván Castro"
-              className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#CC0000] hover:bg-[#B00000] text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer shrink-0"
+              className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer shrink-0"
             >
               <span>IC</span>
             </button>

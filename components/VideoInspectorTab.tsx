@@ -75,7 +75,7 @@ export function VideoInspectorTab({
                 href={metadata.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[#CC0000] hover:underline dark:text-slate-300 dark:hover:text-white"
+                className="inline-flex items-center gap-1 text-[#065FD4] hover:underline dark:text-slate-300 dark:hover:text-white font-medium"
               >
                 <span>Abrir en YouTube</span>
                 <ExternalLink className="h-3 w-3" />
@@ -112,7 +112,7 @@ export function VideoInspectorTab({
                       href={metadata.channelUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[#CC0000] hover:underline dark:text-slate-400 dark:hover:text-slate-200"
+                      className="text-[#065FD4] hover:underline dark:text-slate-400 dark:hover:text-slate-200 font-medium"
                     >
                       Canal
                     </a>
@@ -162,7 +162,7 @@ export function VideoInspectorTab({
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 <button
                   onClick={() => onNavigateTab('audio')}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 transition-all shadow-2xs cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-2 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 transition-all shadow-2xs cursor-pointer"
                 >
                   <Music2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>Audio MP3</span>
@@ -170,33 +170,33 @@ export function VideoInspectorTab({
 
                 <button
                   onClick={() => onNavigateTab('thumbnails')}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] px-2.5 py-2 text-xs font-semibold text-[#0F0F0F] hover:border-[#CC0000] hover:text-[#CC0000] hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:border-slate-700 transition-all shadow-2xs cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-full border border-transparent bg-[#F2F2F2] px-2.5 py-2 text-xs font-medium text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:border-slate-700 transition-all cursor-pointer"
                 >
-                  <ImageIcon className="h-3.5 w-3.5 text-[#CC0000] dark:text-blue-400" />
+                  <ImageIcon className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-blue-400" />
                   <span>Miniaturas</span>
                 </button>
 
                 <button
                   onClick={() => onNavigateTab('transcript')}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] px-2.5 py-2 text-xs font-semibold text-[#0F0F0F] hover:border-[#CC0000] hover:text-[#CC0000] hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:border-slate-700 transition-all shadow-2xs cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-full border border-transparent bg-[#F2F2F2] px-2.5 py-2 text-xs font-medium text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:border-slate-700 transition-all cursor-pointer"
                 >
-                  <FileText className="h-3.5 w-3.5 text-[#CC0000] dark:text-emerald-400" />
+                  <FileText className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-emerald-400" />
                   <span>Subtítulos</span>
                 </button>
 
                 <button
                   onClick={() => onNavigateTab('comments')}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-[#FAFAFA] px-2.5 py-2 text-xs font-semibold text-[#0F0F0F] hover:border-[#CC0000] hover:text-[#CC0000] hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:border-slate-700 transition-all shadow-2xs cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 rounded-full border border-transparent bg-[#F2F2F2] px-2.5 py-2 text-xs font-medium text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:border-slate-700 transition-all cursor-pointer"
                 >
-                  <MessageSquare className="h-3.5 w-3.5 text-[#CC0000] dark:text-slate-300" />
+                  <MessageSquare className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-slate-300" />
                   <span>Comentarios</span>
                 </button>
 
                 <button
                   onClick={() => onNavigateTab('repurpose')}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-[#CC0000]/30 bg-red-50 px-2.5 py-2 text-xs font-bold text-[#CC0000] hover:bg-[#CC0000] hover:text-white dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-900/40 transition-all shadow-2xs cursor-pointer col-span-2 sm:col-span-1 group/rp"
+                  className="flex items-center justify-center gap-1.5 rounded-full bg-[#0F0F0F] px-2.5 py-2 text-xs font-medium text-white hover:bg-[#272727] dark:border dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-900/40 transition-all cursor-pointer col-span-2 sm:col-span-1"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#CC0000] group-hover/rp:text-white dark:text-rose-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-white dark:text-rose-400" />
                   <span>Repurpose</span>
                 </button>
               </div>
@@ -211,7 +211,7 @@ export function VideoInspectorTab({
         <div className="lg:col-span-6 rounded-2xl border border-neutral-200/90 bg-white p-5 space-y-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900/60">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Tag className="h-4 w-4 text-[#CC0000] dark:text-rose-400" />
+              <Tag className="h-4 w-4 text-[#0F0F0F] dark:text-rose-400" />
               <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
                 Etiquetas y Palabras Clave ({metadata.tags?.length || 0})
               </h3>
@@ -233,7 +233,7 @@ export function VideoInspectorTab({
                 <button
                   key={idx}
                   onClick={() => handleCopySingleTag(tag, idx)}
-                  className="group flex items-center gap-1 rounded-lg border border-neutral-200 bg-[#FAFAFA] px-2.5 py-1 text-xs text-[#606060] hover:border-[#CC0000] hover:text-[#CC0000] hover:bg-white dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white transition-all"
+                  className="group flex items-center gap-1 rounded-full border border-transparent bg-[#F2F2F2] px-3 py-1 text-xs text-[#0F0F0F] hover:bg-[#E5E5E5] dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white transition-all"
                   title="Haz clic para copiar"
                 >
                   <span>#{tag}</span>

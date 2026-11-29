@@ -140,8 +140,8 @@ export function DownloadsHubTab({
       label: 'Descargar Video MP4',
       icon: Video,
       badge: '1080p Full HD',
-      color: 'text-[#CC0000] dark:text-blue-400',
-      activeBg: 'bg-[#CC0000] text-white shadow-red-500/20 dark:bg-blue-600',
+      color: 'text-[#0F0F0F] dark:text-blue-400',
+      activeBg: 'bg-[#0F0F0F] text-white dark:bg-blue-600',
     },
     {
       id: 'thumbnails' as DownloadCategory,
@@ -469,7 +469,7 @@ export function DownloadsHubTab({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#CC0000]/10 text-[#CC0000] dark:bg-rose-500/20 dark:text-rose-400">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F2F2F2] text-[#0F0F0F] dark:bg-rose-500/20 dark:text-rose-400">
                 <Download className="h-4 w-4" />
               </div>
               <h2 className="text-xl font-bold text-[#0F0F0F] dark:text-slate-100 font-heading">
@@ -507,7 +507,7 @@ export function DownloadsHubTab({
               value={inputUrl}
               onChange={(e) => setInputUrl(e.target.value)}
               placeholder="Pega cualquier enlace de YouTube o ID (ej: https://www.youtube.com/watch?v=LP9afeSiUpM)..."
-              className="w-full rounded-xl border border-neutral-200 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#CC0000] focus:outline-none dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 shadow-2xs"
+              className="w-full rounded-full border border-[#CCCCCC] bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-[#0F0F0F] placeholder-[#606060]/70 focus:border-[#1C62B9] focus:outline-none dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 shadow-2xs"
             />
           </div>
 
@@ -515,7 +515,7 @@ export function DownloadsHubTab({
             <button
               type="submit"
               disabled={!inputUrl.trim() || isLoadingVideo}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-rose-600 dark:hover:bg-rose-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-rose-600 dark:hover:bg-rose-500 px-5 py-2.5 text-xs sm:text-sm font-medium text-white shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
             >
               {isLoadingVideo ? (
                 <>
@@ -541,7 +541,7 @@ export function DownloadsHubTab({
                 }
               }}
               disabled={!inputUrl.trim() || isLoadingVideo}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 text-xs sm:text-sm font-bold shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-amber-600 dark:hover:bg-amber-700 dark:text-white px-4 py-2.5 text-xs sm:text-sm font-medium shadow-2xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
               title="Cargar video y mostrar directamente sus subtítulos e idiomas"
             >
               <FileText className="h-4 w-4" />
@@ -559,10 +559,10 @@ export function DownloadsHubTab({
                 }
               }}
               disabled={!inputUrl.trim() || isLoadingVideo}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 text-xs sm:text-sm font-bold shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-red-600 dark:hover:bg-red-700 dark:text-white px-4 py-2.5 text-xs sm:text-sm font-medium shadow-2xs whitespace-nowrap cursor-pointer disabled:opacity-50 transition-all"
               title="Cargar video y extraer directamente los comentarios del en vivo"
             >
-              <Radio className="h-4 w-4" />
+              <Radio className="h-4 w-4 text-red-600 dark:text-white" />
               <span>Comentarios en Live</span>
             </button>
           </div>
@@ -603,8 +603,8 @@ export function DownloadsHubTab({
       {/* 2. Contenido de la categoría seleccionada */}
       {!metadata ? (
         <div className="rounded-2xl border border-dashed border-neutral-200 bg-[#FAFAFA] dark:border-slate-800 dark:bg-slate-900/30 p-12 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-[#606060] dark:text-slate-400 shadow-2xs border border-neutral-200 dark:border-slate-800">
-            <Download className="h-6 w-6 text-[#CC0000] dark:text-rose-400" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#F2F2F2] dark:bg-slate-900 text-[#0F0F0F] dark:text-rose-400 shadow-2xs border border-black/[0.08] dark:border-slate-800">
+            <Download className="h-6 w-6" />
           </div>
           <div className="space-y-1">
             <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-slate-200 font-heading">
@@ -662,14 +662,14 @@ export function DownloadsHubTab({
                       onClick={() => setVideoDownloadQuality(res.id as any)}
                       className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                         isSelected
-                          ? 'border-[#CC0000] bg-red-50/60 dark:border-blue-500 dark:bg-blue-950/20 ring-1 ring-[#CC0000]/40 dark:ring-blue-500/40'
+                          ? 'border-[#0F0F0F] bg-[#F8F8F8] dark:border-blue-500 dark:bg-blue-950/20 ring-1 ring-[#0F0F0F]/20 dark:ring-blue-500/40'
                           : 'border-neutral-200 bg-white hover:border-neutral-300 dark:border-slate-800 dark:bg-slate-900/40'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-xs font-bold text-[#0F0F0F] dark:text-slate-100">{res.label}</span>
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
-                          isSelected ? 'bg-[#CC0000] dark:bg-blue-600 text-white' : 'bg-neutral-100 dark:bg-slate-800 text-[#606060]'
+                          isSelected ? 'bg-[#0F0F0F] dark:bg-blue-600 text-white' : 'bg-[#F2F2F2] dark:bg-slate-800 text-[#606060]'
                         }`}>
                           {res.badge}
                         </span>
@@ -689,7 +689,7 @@ export function DownloadsHubTab({
                   type="button"
                   onClick={handleDownloadVideoMp4}
                   disabled={isVideoDownloading}
-                  className="w-full flex items-center justify-center gap-2.5 rounded-xl bg-[#CC0000] hover:bg-[#B00000] dark:bg-blue-600 dark:hover:bg-blue-700 text-white py-3.5 px-4 text-sm font-bold shadow-xs hover:shadow-md transition-all cursor-pointer disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-2.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-blue-600 dark:hover:bg-blue-700 text-white py-3 px-4 text-sm font-medium shadow-xs hover:shadow-md transition-all cursor-pointer disabled:opacity-50"
                 >
                   {isVideoDownloading ? (
                     <>
@@ -755,7 +755,7 @@ export function DownloadsHubTab({
                           void handleSelectTranscriptLanguage(val);
                         }
                       }}
-                      className="rounded-xl border border-neutral-200 bg-[#FAFAFA] dark:border-slate-700 dark:bg-slate-900 py-2 px-3 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 focus:border-[#CC0000] dark:focus:border-rose-500 focus:outline-none cursor-pointer disabled:opacity-50"
+                      className="rounded-xl border border-neutral-200 bg-[#F8F8F8] dark:border-slate-700 dark:bg-slate-900 py-2 px-3 text-xs font-semibold text-[#0F0F0F] dark:text-slate-100 focus:border-[#1C62B9] dark:focus:border-rose-500 focus:outline-none cursor-pointer disabled:opacity-50"
                     >
                       <option value="">Seleccionar idioma...</option>
                       {TRANSCRIPT_LANGUAGES.map((lang) => (
@@ -783,12 +783,12 @@ export function DownloadsHubTab({
                         type="button"
                         disabled={Boolean(activeLangState?.isLoading)}
                         onClick={() => void handleSelectTranscriptLanguage(lang.code)}
-                        className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 ${
+                        className={`flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium border transition-all cursor-pointer disabled:opacity-60 ${
                           isSelected
                             ? activeLangState?.sourceType === 'gemini'
-                              ? 'bg-[#CC0000] dark:bg-indigo-600 text-white border-[#CC0000] dark:border-indigo-600 shadow-xs'
-                              : 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                            : 'bg-neutral-50 text-[#0F0F0F] border-neutral-200 hover:bg-neutral-100 dark:bg-slate-800/70 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
+                              ? 'bg-[#0F0F0F] dark:bg-indigo-600 text-white border-[#0F0F0F] dark:border-indigo-600 shadow-xs'
+                              : 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-amber-600 dark:border-amber-600 shadow-xs'
+                            : 'bg-[#F2F2F2] text-[#0F0F0F] border-transparent hover:bg-[#E5E5E5] dark:bg-slate-800/70 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
                         }`}
                       >
                         {isThisLoading ? (
@@ -815,13 +815,13 @@ export function DownloadsHubTab({
 
                 {/* Estado de carga, origen (YouTube vs Gemini) o error */}
                 {activeLangState?.isLoading && (
-                  <div className="rounded-xl border border-red-200 bg-red-50/70 dark:border-blue-900/50 dark:bg-blue-950/20 px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] dark:border-blue-900/50 dark:bg-blue-950/20 px-4 py-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 text-xs font-medium text-[#0F0F0F] dark:text-blue-200">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#CC0000] dark:text-blue-400 shrink-0" />
+                      <Loader2 className="h-4 w-4 animate-spin text-[#0F0F0F] dark:text-blue-400 shrink-0" />
                       <span>{activeLangState.sourceMessage}</span>
                     </div>
                     {activeLangState.progress && (
-                      <span className="text-[11px] font-mono font-bold text-[#CC0000] dark:text-blue-300 shrink-0 tabular-nums">
+                      <span className="text-[11px] font-mono font-bold text-[#0F0F0F] dark:text-blue-300 shrink-0 tabular-nums">
                         {Math.round(
                           (activeLangState.progress.done / Math.max(1, activeLangState.progress.total)) *
                             100
@@ -886,16 +886,16 @@ export function DownloadsHubTab({
           {activeCategory === 'comments' && (
             <div className="space-y-4">
               {/* Banner directo para cambiar a Comentarios en Live */}
-              <div className="rounded-xl border border-red-200 bg-red-50/70 dark:border-red-900/40 dark:bg-red-950/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+              <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] dark:border-red-900/40 dark:bg-red-950/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 text-white shrink-0 shadow-xs">
-                    <Radio className="h-5 w-5" />
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F0F0F] text-white dark:bg-red-600 shrink-0 shadow-xs">
+                    <Radio className="h-5 w-5 text-red-400 dark:text-white" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-red-950 dark:text-red-200">
+                    <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-red-200">
                       ¿Este video fue una Transmisión en Vivo?
                     </h4>
-                    <p className="text-[11px] text-red-800 dark:text-red-400">
+                    <p className="text-[11px] text-[#606060] dark:text-red-400">
                       Los comentarios mostrados aquí abajo son los comentarios estáticos. Si deseas extraer los cientos o miles de mensajes que el público escribió en tiempo real durante el directo, ve a Comentarios en Live.
                     </p>
                   </div>
@@ -903,9 +903,9 @@ export function DownloadsHubTab({
                 <button
                   type="button"
                   onClick={() => setActiveCategory('live-comments')}
-                  className="flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-xs font-bold shadow-xs whitespace-nowrap cursor-pointer transition-colors"
+                  className="flex items-center gap-1.5 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-red-600 dark:hover:bg-red-700 text-white px-4 py-2 text-xs font-medium shadow-xs whitespace-nowrap cursor-pointer transition-colors"
                 >
-                  <Radio className="h-3.5 w-3.5" />
+                  <Radio className="h-3.5 w-3.5 text-red-400 dark:text-white" />
                   <span>Ver Comentarios en Live →</span>
                 </button>
               </div>
