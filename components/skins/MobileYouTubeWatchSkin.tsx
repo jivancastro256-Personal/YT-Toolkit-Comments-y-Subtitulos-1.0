@@ -24,6 +24,8 @@ import {
   CheckCircle2,
   RefreshCw,
   Maximize,
+  Minimize2,
+  Pause,
   Play,
   SkipBack,
   SkipForward,
@@ -44,6 +46,64 @@ import { LiveChatDownloader } from '@/components/LiveChatDownloader';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { useBackgroundAudioBridge } from '@/lib/useBackgroundAudioBridge';
 import { parseDurationTextToSeconds } from '@/lib/youtube';
+
+const PIP_EDGE_MARGIN = 12;
+const PIP_BOTTOM_MARGIN = 16;
+const PIP_MIN_WIDTH_RATIO = 0.6;
+
+interface FloatingPipRect {
+  x: number;
+  y: number;
+  width: number;
+}
+
+function getDefaultPipRect(vw: number, vh: number): FloatingPipRect {
+  const safeVw = Math.max(280, vw);
+  const safeVh = Math.max(360, vh);
+  const minW = Math.round(safeVw * PIP_MIN_WIDTH_RATIO);
+  const maxW = Math.max(minW, safeVw - PIP_EDGE_MARGIN * 2);
+  const width = Math.min(maxW, minW);
+  const height = Math.round((width * 9) / 16);
+  return {
+    x: Math.max(PIP_EDGE_MARGIN, safeVw - width - PIP_EDGE_MARGIN),
+    y: Math.max(PIP_EDGE_MARGIN, safeVh - height - PIP_BOTTOM_MARGIN),
+    width,
+  };
+}
+
+function clampPipRect(
+  x: number,
+  y: number,
+  width: number,
+  vw: number,
+  vh: number
+): FloatingPipRect {
+  const safeVw = Math.max(280, vw);
+  const safeVh = Math.max(360, vh);
+  const minW = Math.round(safeVw * PIP_MIN_WIDTH_RATIO);
+  const maxW = Math.max(minW, safeVw - PIP_EDGE_MARGIN * 2);
+  const clampedW = Math.max(minW, Math.min(maxW, Math.round(width)));
+  const clampedH = Math.round((clampedW * 9) / 16);
+  const maxX = Math.max(PIP_EDGE_MARGIN, safeVw - clampedW - PIP_EDGE_MARGIN);
+  const maxY = Math.max(PIP_EDGE_MARGIN, safeVh - clampedH - PIP_EDGE_MARGIN);
+  return {
+    x: Math.max(PIP_EDGE_MARGIN, Math.min(maxX, Math.round(x))),
+    y: Math.max(PIP_EDGE_MARGIN, Math.min(maxY, Math.round(y))),
+    width: clampedW,
+  };
+}
+
+function formatTimeMMSS(totalSeconds: number): string {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '0:00';
+  const rounded = Math.floor(totalSeconds);
+  const hours = Math.floor(rounded / 3600);
+  const minutes = Math.floor((rounded % 3600) / 60);
+  const seconds = rounded % 60;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
 
 function formatViewsCompact(viewCount?: string, viewCountText?: string): string {
   if (viewCount && /^\d+$/.test(viewCount)) {
@@ -153,6 +213,9 @@ export interface MobileYouTubeWatchSkinProps {
   onTogglePlaylistAutoplay?: () => void;
   onReorderPlaylistItems?: (fromIndex: number, toIndex: number) => void;
   onPlaylistEndedNext?: () => boolean;
+  isMinimized?: boolean;
+  onMinimizedChange?: (minimized: boolean) => void;
+  onClosePlayer?: () => void;
 }
 
 export function MobileYouTubeWatchSkin({
@@ -210,6 +273,9 @@ export function MobileYouTubeWatchSkin({
   onTogglePlaylistAutoplay,
   onReorderPlaylistItems,
   onPlaylistEndedNext,
+  isMinimized: controlledMinimized,
+  onMinimizedChange,
+  onClosePlayer,
 }: MobileYouTubeWatchSkinProps) {
   const fullscreenRootRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -245,9 +311,87 @@ export function MobileYouTubeWatchSkin({
   const [quickSearchText, setQuickSearchText] = useState('');
   const quickSearchInputRef = useRef<HTMLInputElement | null>(null);
   const [ytReady, setYtReady] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
+  const [durationSec, setDurationSec] = useState(
+    () => parseDurationTextToSeconds(video.durationText) || 0
+  );
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [scrubTimeSec, setScrubTimeSec] = useState(0);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [isManualFullscreen, setIsManualFullscreen] = useState(false);
   const [draggedPlaylistIdx, setDraggedPlaylistIdx] = useState<number | null>(null);
   const [dragOverPlaylistIdx, setDragOverPlaylistIdx] = useState<number | null>(null);
+
+  // Estado controlado / no controlado de minimización a reproductor flotante (PiP)
+  const [uncontrolledMinimized, setUncontrolledMinimized] = useState(false);
+  const isMinimized =
+    controlledMinimized !== undefined ? controlledMinimized : uncontrolledMinimized;
+
+  const setMinimizedState = (next: boolean) => {
+    if (next && typeof window !== 'undefined') {
+      setPipRect(getDefaultPipRect(window.innerWidth, window.innerHeight));
+    }
+    if (controlledMinimized === undefined) {
+      setUncontrolledMinimized(next);
+    }
+    onMinimizedChange?.(next);
+  };
+
+  // HUD minimalista temporal sobre el video en vista vertical expandida
+  const [showVideoHud, setShowVideoHud] = useState(false);
+  const videoHudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Deslizar hacia abajo en vista normal para minimizar al cuadro flotante
+  const [expandedDragY, setExpandedDragY] = useState(0);
+  const [isExpandedSwiping, setIsExpandedSwiping] = useState(false);
+  const expandedSwipeRef = useRef<{
+    active: boolean;
+    lockedVertical: boolean;
+    wasSwipe: boolean;
+    startX: number;
+    startY: number;
+    startTime: number;
+    lastDy: number;
+  }>({
+    active: false,
+    lockedVertical: false,
+    wasSwipe: false,
+    startX: 0,
+    startY: 0,
+    startTime: 0,
+    lastDy: 0,
+  });
+  const lastExpandedTouchAtRef = useRef(0);
+
+  // Estado de posición y tamaño del reproductor flotante (PiP)
+  const [pipRect, setPipRect] = useState<FloatingPipRect | null>(null);
+  const pipRectRef = useRef<FloatingPipRect | null>(null);
+  pipRectRef.current = pipRect;
+  const [isPipInteracting, setIsPipInteracting] = useState(false);
+  const pipGestureRef = useRef<{
+    mode: 'none' | 'drag' | 'pinch';
+    hasMoved: boolean;
+    wasMultiTouch: boolean;
+    startTouchX: number;
+    startTouchY: number;
+    startRect: FloatingPipRect;
+    initialDistance: number;
+    anchorRatioX: number;
+    anchorRatioY: number;
+  }>({
+    mode: 'none',
+    hasMoved: false,
+    wasMultiTouch: false,
+    startTouchX: 0,
+    startTouchY: 0,
+    startRect: { x: 12, y: 12, width: 240 },
+    initialDistance: 100,
+    anchorRatioX: 0.5,
+    anchorRatioY: 0.5,
+  });
+  const lastPipTouchAtRef = useRef(0);
+  const prevMinimizedRef = useRef(isMinimized);
 
   // Reset UI states cleanly during render when changing video
   const [prevVideoId, setPrevVideoId] = useState(video.id);
@@ -258,6 +402,8 @@ export function MobileYouTubeWatchSkin({
     setIsFabOpen(false);
     setIsQuickSearchOpen(false);
     setQuickSearchText('');
+    setCurrentTimeSec(0);
+    setDurationSec(parseDurationTextToSeconds(video.durationText) || 0);
   }
 
   useEffect(() => {
@@ -268,9 +414,38 @@ export function MobileYouTubeWatchSkin({
     return () => clearTimeout(timer);
   }, [isQuickSearchOpen]);
 
-  // Bloquear scroll/fondo debajo mientras está activa la skin móvil (evita borde superior de 1px y doble scroll)
+  // Inicializar posición abajo a la derecha (60% de ancho) cada vez que entra a modo minimizado
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isMinimized && (!prevMinimizedRef.current || !pipRectRef.current)) {
+      setPipRect(getDefaultPipRect(window.innerWidth, window.innerHeight));
+      setIsManualFullscreen(false);
+      setIsFabOpen(false);
+      setExpandedDragY(0);
+      setIsExpandedSwiping(false);
+    }
+    prevMinimizedRef.current = isMinimized;
+  }, [isMinimized]);
+
+  // Reajustar bordes del reproductor flotante si cambia el tamaño de pantalla
+  useEffect(() => {
+    if (!isMinimized || typeof window === 'undefined') return;
+    const handleResize = () => {
+      setPipRect((prev) => {
+        if (!prev) return getDefaultPipRect(window.innerWidth, window.innerHeight);
+        return clampPipRect(prev.x, prev.y, prev.width, window.innerWidth, window.innerHeight);
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [isMinimized]);
+
+  const isFullscreenView = (isLandscape && !isMinimized) || isManualFullscreen;
+
+  // Bloquear scroll/fondo debajo SOLO cuando la vista está expandida o en pantalla completa (no cuando está flotando minimizada)
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    if (isMinimized && !isFullscreenView) return;
     const prevHtmlBg = document.documentElement.style.backgroundColor;
     const prevBodyBg = document.body.style.backgroundColor;
     const prevBodyOverflow = document.body.style.overflow;
@@ -286,14 +461,18 @@ export function MobileYouTubeWatchSkin({
       document.body.style.backgroundColor = prevBodyBg;
       document.body.style.overflow = prevBodyOverflow;
     };
-  }, []);
+  }, [isMinimized, isFullscreenView]);
 
   // Sincronizar estado nativo de Fullscreen y entrar/salir automáticamente al rotar a horizontal
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const handleFsChange = () => {
       const doc = document as Document & { webkitFullscreenElement?: Element | null };
-      setIsNativeFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
+      const fsActive = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+      setIsNativeFullscreen(fsActive);
+      if (!fsActive) {
+        setIsManualFullscreen(false);
+      }
     };
     document.addEventListener('fullscreenchange', handleFsChange);
     document.addEventListener('webkitfullscreenchange', handleFsChange);
@@ -304,6 +483,7 @@ export function MobileYouTubeWatchSkin({
   }, []);
 
   const enterNativeFullscreen = async () => {
+    setIsManualFullscreen(true);
     const el = fullscreenRootRef.current as (HTMLDivElement & {
       webkitRequestFullscreen?: () => Promise<void> | void;
     }) | null;
@@ -319,6 +499,24 @@ export function MobileYouTubeWatchSkin({
     }
   };
 
+  const exitManualOrNativeFullscreen = async () => {
+    setIsManualFullscreen(false);
+    if (typeof document === 'undefined') return;
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    try {
+      if (doc.fullscreenElement && typeof doc.exitFullscreen === 'function') {
+        await doc.exitFullscreen();
+      } else if (doc.webkitFullscreenElement && typeof doc.webkitExitFullscreen === 'function') {
+        void doc.webkitExitFullscreen();
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const doc = document as Document & {
@@ -326,11 +524,11 @@ export function MobileYouTubeWatchSkin({
       webkitExitFullscreen?: () => Promise<void> | void;
     };
 
-    if (isLandscape) {
+    if (isLandscape && !isMinimized) {
       if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
         void enterNativeFullscreen();
       }
-    } else {
+    } else if (!isManualFullscreen) {
       if (doc.fullscreenElement && typeof doc.exitFullscreen === 'function') {
         void doc.exitFullscreen().catch(() => {});
       } else if (doc.webkitFullscreenElement && typeof doc.webkitExitFullscreen === 'function') {
@@ -341,14 +539,14 @@ export function MobileYouTubeWatchSkin({
         }
       }
     }
-  }, [isLandscape]);
+  }, [isLandscape, isMinimized, isManualFullscreen]);
 
   // Scroll to top when video changes
   useEffect(() => {
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [video.id]);
 
-  // Inicializar YouTube IFrame Player API una sola vez para soportar ENDED -> Autoplay siguiente sin recargar al rotar
+  // Inicializar YouTube IFrame Player API una sola vez (sobrevive minimizar, mover, redimensionar y rotar)
   useEffect(() => {
     let active = true;
     const host = playerWrapperRef.current;
@@ -378,16 +576,30 @@ export function MobileYouTubeWatchSkin({
           enablejsapi: 1,
         },
         events: {
-          onReady: () => {
+          onReady: (event) => {
             if (!active) return;
             setYtReady(true);
+            const dur = event.target?.getDuration?.();
+            if (typeof dur === 'number' && dur > 0) {
+              setDurationSec(dur);
+            }
             if (loadedVideoIdRef.current && loadedVideoIdRef.current !== initialId) {
               ytPlayerRef.current?.loadVideoById?.(loadedVideoIdRef.current);
             }
           },
           onStateChange: (event) => {
-            // YT.PlayerState.ENDED === 0
-            if (event.data === 0) {
+            if (!active) return;
+            // 1: PLAYING, 2: PAUSED, 3: BUFFERING, 0: ENDED
+            if (event.data === 1 || event.data === 3) {
+              setIsPlaying(true);
+              const dur = event.target?.getDuration?.();
+              if (typeof dur === 'number' && dur > 0) {
+                setDurationSec(dur);
+              }
+            } else if (event.data === 2) {
+              setIsPlaying(false);
+            } else if (event.data === 0) {
+              setIsPlaying(false);
               if (onPlaylistEndedNextRef.current?.()) {
                 return;
               }
@@ -425,7 +637,12 @@ export function MobileYouTubeWatchSkin({
     parseDurationTextToSeconds(video.durationText) ||
     0;
 
-  const { isBackgroundAudioActive } = useBackgroundAudioBridge({
+  const {
+    isBackgroundAudioActive,
+    notifyExplicitPause,
+    notifyExplicitPlay,
+    notifyExplicitSeek,
+  } = useBackgroundAudioBridge({
     videoId: video.id,
     title,
     channelTitle,
@@ -433,6 +650,11 @@ export function MobileYouTubeWatchSkin({
     durationSec: durationSeconds,
     ytPlayerRef,
     ytReady,
+    isPlaying,
+    onSyncForegroundState: (timeSec, playing) => {
+      setCurrentTimeSec(timeSec);
+      setIsPlaying(playing);
+    },
     onNextTrack: () => {
       if (playlist && playlist.items.length > 0 && onPlaylistNext) {
         onPlaylistNext();
@@ -470,8 +692,343 @@ export function MobileYouTubeWatchSkin({
     loadedVideoIdRef.current = video.id;
     if (ytReady && ytPlayerRef.current?.loadVideoById) {
       ytPlayerRef.current.loadVideoById(video.id);
+      setIsPlaying(true);
     }
   }, [video.id, ytReady, isBackgroundAudioActive]);
+
+  // Sondeo ligero para mantener barra de tiempo y estado Play/Pausa sincronizados
+  useEffect(() => {
+    if (!ytReady) return;
+    const timer = setInterval(() => {
+      if (isScrubbing || isBackgroundAudioActive) return;
+      const player = ytPlayerRef.current;
+      if (!player) return;
+      const t = player.getCurrentTime?.();
+      const d = player.getDuration?.();
+      const state = player.getPlayerState?.();
+      if (typeof t === 'number' && Number.isFinite(t) && t >= 0) {
+        setCurrentTimeSec(t);
+      }
+      if (typeof d === 'number' && Number.isFinite(d) && d > 0) {
+        setDurationSec(d);
+      }
+      if (typeof state === 'number') {
+        if (state === 1 || state === 3) setIsPlaying(true);
+        else if (state === 2 || state === 0) setIsPlaying(false);
+      }
+    }, 400);
+
+    return () => clearInterval(timer);
+  }, [ytReady, isScrubbing, isBackgroundAudioActive]);
+
+  const handleTogglePlayPause = () => {
+    const player = ytPlayerRef.current;
+    if (!player) return;
+    if (isPlaying) {
+      notifyExplicitPause();
+      player.pauseVideo?.();
+      setIsPlaying(false);
+    } else {
+      notifyExplicitPlay();
+      player.playVideo?.();
+      setIsPlaying(true);
+    }
+  };
+
+  const handleCloseFloatingPlayer = () => {
+    notifyExplicitPause();
+    try {
+      ytPlayerRef.current?.pauseVideo?.();
+    } catch {
+      // ignore
+    }
+    if (onClosePlayer) {
+      onClosePlayer();
+    } else {
+      onBackToResults();
+    }
+  };
+
+  const scheduleHideVideoHud = () => {
+    if (videoHudTimerRef.current) {
+      clearTimeout(videoHudTimerRef.current);
+    }
+    videoHudTimerRef.current = setTimeout(() => {
+      setShowVideoHud(false);
+    }, 2800);
+  };
+
+  const revealVideoHud = () => {
+    setShowVideoHud(true);
+    scheduleHideVideoHud();
+  };
+
+  useEffect(() => {
+    return () => {
+      if (videoHudTimerRef.current) {
+        clearTimeout(videoHudTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Gestos en vista expandida sobre cualquier parte del video: deslizar hacia abajo minimiza; tap muestra/alterna play
+  const handleExpandedSwipeStart = (clientX: number, clientY: number) => {
+    expandedSwipeRef.current = {
+      active: true,
+      lockedVertical: false,
+      wasSwipe: false,
+      startX: clientX,
+      startY: clientY,
+      startTime: Date.now(),
+      lastDy: 0,
+    };
+  };
+
+  const handleExpandedSwipeMove = (clientX: number, clientY: number) => {
+    const st = expandedSwipeRef.current;
+    if (!st.active) return;
+    const dx = clientX - st.startX;
+    const dy = clientY - st.startY;
+    if (!st.lockedVertical) {
+      if (dy > 8 && dy > Math.abs(dx)) {
+        st.lockedVertical = true;
+        st.wasSwipe = true;
+        setIsExpandedSwiping(true);
+      } else if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy)) {
+        st.active = false;
+        st.wasSwipe = true;
+        return;
+      } else {
+        return;
+      }
+    }
+    const clampedDy = Math.max(0, Math.min(260, dy));
+    st.lastDy = clampedDy;
+    setExpandedDragY(clampedDy);
+  };
+
+  const handleExpandedSwipeEnd = (isTouch: boolean) => {
+    const st = expandedSwipeRef.current;
+    if (!st.active) {
+      setIsExpandedSwiping(false);
+      setExpandedDragY(0);
+      return;
+    }
+    st.active = false;
+    setIsExpandedSwiping(false);
+
+    if (st.lockedVertical) {
+      const elapsed = Math.max(1, Date.now() - st.startTime);
+      const velocity = st.lastDy / elapsed;
+      const shouldMinimize = st.lastDy >= 60 || (velocity >= 0.4 && st.lastDy >= 28);
+      setExpandedDragY(0);
+      if (shouldMinimize) {
+        setShowVideoHud(false);
+        setMinimizedState(true);
+      }
+      return;
+    }
+
+    setExpandedDragY(0);
+    if (!st.wasSwipe) {
+      if (isTouch) {
+        lastExpandedTouchAtRef.current = Date.now();
+      }
+      if (!showVideoHud) {
+        revealVideoHud();
+      } else {
+        handleTogglePlayPause();
+        revealVideoHud();
+      }
+    }
+  };
+
+  // Gestos en reproductor flotante minimizado: 1 dedo mueve, 2 dedos escala (60% -> ancho pantalla), 1 tap maximiza
+  const handlePipTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    lastPipTouchAtRef.current = Date.now();
+    if (typeof window === 'undefined') return;
+    const currentRect =
+      pipRectRef.current || getDefaultPipRect(window.innerWidth, window.innerHeight);
+
+    if (e.touches.length >= 2) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const midX = (t1.clientX + t2.clientX) / 2;
+      const midY = (t1.clientY + t2.clientY) / 2;
+      const currH = Math.round((currentRect.width * 9) / 16);
+
+      pipGestureRef.current = {
+        mode: 'pinch',
+        hasMoved: true,
+        wasMultiTouch: true,
+        startTouchX: midX,
+        startTouchY: midY,
+        startRect: currentRect,
+        initialDistance: Math.max(12, dist),
+        anchorRatioX: Math.max(0, Math.min(1, (midX - currentRect.x) / Math.max(1, currentRect.width))),
+        anchorRatioY: Math.max(0, Math.min(1, (midY - currentRect.y) / Math.max(1, currH))),
+      };
+      setIsPipInteracting(true);
+    } else if (e.touches.length === 1) {
+      const t = e.touches[0];
+      pipGestureRef.current = {
+        mode: 'drag',
+        hasMoved: false,
+        wasMultiTouch: false,
+        startTouchX: t.clientX,
+        startTouchY: t.clientY,
+        startRect: currentRect,
+        initialDistance: 100,
+        anchorRatioX: 0.5,
+        anchorRatioY: 0.5,
+      };
+      setIsPipInteracting(true);
+    }
+  };
+
+  const handlePipTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    lastPipTouchAtRef.current = Date.now();
+    if (typeof window === 'undefined') return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const st = pipGestureRef.current;
+
+    if (e.touches.length >= 2) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const midX = (t1.clientX + t2.clientX) / 2;
+      const midY = (t1.clientY + t2.clientY) / 2;
+
+      if (st.mode !== 'pinch') {
+        const currentRect = pipRectRef.current || st.startRect;
+        const currH = Math.round((currentRect.width * 9) / 16);
+        st.mode = 'pinch';
+        st.hasMoved = true;
+        st.wasMultiTouch = true;
+        st.startRect = currentRect;
+        st.initialDistance = Math.max(12, dist);
+        st.anchorRatioX = Math.max(
+          0,
+          Math.min(1, (midX - currentRect.x) / Math.max(1, currentRect.width))
+        );
+        st.anchorRatioY = Math.max(0, Math.min(1, (midY - currentRect.y) / Math.max(1, currH)));
+        setIsPipInteracting(true);
+        return;
+      }
+
+      const scale = dist / Math.max(12, st.initialDistance);
+      const targetWidth = st.startRect.width * scale;
+      const minW = Math.round(vw * PIP_MIN_WIDTH_RATIO);
+      const maxW = Math.max(minW, vw - PIP_EDGE_MARGIN * 2);
+      const clampedW = Math.max(minW, Math.min(maxW, targetWidth));
+      const clampedH = (clampedW * 9) / 16;
+
+      const targetX = midX - st.anchorRatioX * clampedW;
+      const targetY = midY - st.anchorRatioY * clampedH;
+      setPipRect(clampPipRect(targetX, targetY, clampedW, vw, vh));
+      return;
+    }
+
+    if (e.touches.length === 1 && st.mode === 'drag') {
+      const t = e.touches[0];
+      const dx = t.clientX - st.startTouchX;
+      const dy = t.clientY - st.startTouchY;
+      if (Math.hypot(dx, dy) > 6) {
+        st.hasMoved = true;
+      }
+      setPipRect(
+        clampPipRect(
+          st.startRect.x + dx,
+          st.startRect.y + dy,
+          st.startRect.width,
+          vw,
+          vh
+        )
+      );
+    }
+  };
+
+  const handlePipTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    lastPipTouchAtRef.current = Date.now();
+    if (typeof window === 'undefined') return;
+    const st = pipGestureRef.current;
+
+    if (e.touches.length === 1) {
+      const t = e.touches[0];
+      const currentRect =
+        pipRectRef.current || getDefaultPipRect(window.innerWidth, window.innerHeight);
+      st.mode = 'drag';
+      st.startTouchX = t.clientX;
+      st.startTouchY = t.clientY;
+      st.startRect = currentRect;
+      st.wasMultiTouch = true;
+      st.hasMoved = true;
+      return;
+    }
+
+    if (e.touches.length === 0) {
+      const shouldMaximize = st.mode === 'drag' && !st.hasMoved && !st.wasMultiTouch;
+      st.mode = 'none';
+      setIsPipInteracting(false);
+      if (shouldMaximize) {
+        setMinimizedState(false);
+      }
+    }
+  };
+
+  const handlePipMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (Date.now() - lastPipTouchAtRef.current < 500) return;
+    if (typeof window === 'undefined') return;
+    const currentRect =
+      pipRectRef.current || getDefaultPipRect(window.innerWidth, window.innerHeight);
+    pipGestureRef.current = {
+      mode: 'drag',
+      hasMoved: false,
+      wasMultiTouch: false,
+      startTouchX: e.clientX,
+      startTouchY: e.clientY,
+      startRect: currentRect,
+      initialDistance: 100,
+      anchorRatioX: 0.5,
+      anchorRatioY: 0.5,
+    };
+    setIsPipInteracting(true);
+  };
+
+  const handlePipMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (Date.now() - lastPipTouchAtRef.current < 500) return;
+    if (typeof window === 'undefined') return;
+    const st = pipGestureRef.current;
+    if (st.mode !== 'drag') return;
+    const dx = e.clientX - st.startTouchX;
+    const dy = e.clientY - st.startTouchY;
+    if (Math.hypot(dx, dy) > 5) {
+      st.hasMoved = true;
+    }
+    setPipRect(
+      clampPipRect(
+        st.startRect.x + dx,
+        st.startRect.y + dy,
+        st.startRect.width,
+        window.innerWidth,
+        window.innerHeight
+      )
+    );
+  };
+
+  const handlePipMouseUp = () => {
+    if (Date.now() - lastPipTouchAtRef.current < 500) return;
+    const st = pipGestureRef.current;
+    if (st.mode !== 'drag') return;
+    const shouldMaximize = !st.hasMoved && !st.wasMultiTouch;
+    st.mode = 'none';
+    setIsPipInteracting(false);
+    if (shouldMaximize) {
+      setMinimizedState(false);
+    }
+  };
   const viewsText = formatViewsCompact(fullMetadata?.viewCount, video.viewCountText);
   const publishedText =
     fullMetadata?.publishedAt ||
@@ -506,46 +1063,348 @@ export function MobileYouTubeWatchSkin({
     onOpenChannel(target);
   };
 
+  const effectiveDurationSec = durationSec > 0 ? durationSec : durationSeconds;
+  const displayTimeSec = isScrubbing ? scrubTimeSec : currentTimeSec;
+  const progressPercent =
+    effectiveDurationSec > 0
+      ? Math.max(0, Math.min(100, (displayTimeSec / effectiveDurationSec) * 100))
+      : 0;
+
+  const activePipRect =
+    pipRect ||
+    (typeof window !== 'undefined'
+      ? getDefaultPipRect(window.innerWidth, window.innerHeight)
+      : { x: 140, y: 500, width: 234 });
+  const activePipHeight = Math.round((activePipRect.width * 9) / 16);
+
+  const expandedSwipeProgress = Math.min(1, expandedDragY / 220);
+  const expandedSwipeStyle: React.CSSProperties | undefined =
+    !isFullscreenView && !isMinimized && expandedDragY > 0
+      ? {
+          transform: `translateY(${Math.round(expandedDragY * 0.45)}px) scale(${(
+            1 -
+            expandedSwipeProgress * 0.22
+          ).toFixed(3)})`,
+          borderRadius: `${Math.round(expandedSwipeProgress * 14)}px`,
+          transition: isExpandedSwiping ? 'none' : 'transform 180ms ease-out, border-radius 180ms ease-out',
+        }
+      : !isFullscreenView && !isMinimized
+      ? {
+          transition: isExpandedSwiping ? 'none' : 'transform 180ms ease-out',
+        }
+      : undefined;
+
+  const floatingPipStyle: React.CSSProperties | undefined =
+    !isFullscreenView && isMinimized
+      ? {
+          position: 'fixed',
+          left: activePipRect.x,
+          top: activePipRect.y,
+          width: activePipRect.width,
+          height: activePipHeight,
+          transition: isPipInteracting
+            ? 'none'
+            : 'left 200ms ease-out, top 200ms ease-out, width 200ms ease-out, height 200ms ease-out',
+        }
+      : undefined;
+
   return (
     <div
       ref={fullscreenRootRef}
+      style={
+        !isFullscreenView && !isMinimized && expandedDragY > 0
+          ? {
+              backgroundColor: `rgba(0, 0, 0, ${(1 - expandedSwipeProgress * 0.6).toFixed(2)})`,
+            }
+          : undefined
+      }
       className={
-        isLandscape
-          ? 'fixed inset-0 z-40 h-[100dvh] w-screen bg-black flex items-center justify-center overflow-hidden'
+        isFullscreenView
+          ? 'fixed inset-0 z-50 h-[100dvh] w-screen bg-black flex items-center justify-center overflow-hidden'
+          : isMinimized
+          ? 'fixed inset-0 z-40 pointer-events-none'
           : 'fixed inset-0 z-40 h-[100dvh] w-screen bg-white text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-white flex flex-col overflow-hidden'
       }
     >
-      {/* 1. REPRODUCTOR EDGE-TO-EDGE (0px margen/borde superior, separado del área con scroll para evitar deslizador sobre el video) */}
+      {/* 1. CONTENEDOR ÚNICO CONTINUO DEL VIDEO (NUNCA SE DESMONTA AL MINIMIZAR, MOVER O REDIMENSIONAR) */}
       <div
+        style={isMinimized && !isFullscreenView ? floatingPipStyle : expandedSwipeStyle}
         className={
-          isLandscape
-            ? 'relative w-full h-full bg-black border-0 outline-none overflow-hidden'
-            : 'relative w-full aspect-video bg-black shrink-0 border-0 outline-none overflow-hidden'
+          isFullscreenView
+            ? 'relative w-full h-full bg-black border-0 outline-none overflow-hidden pointer-events-auto'
+            : isMinimized
+            ? 'z-30 rounded-xl overflow-hidden bg-black shadow-[0_10px_32px_rgba(0,0,0,0.45)] ring-1 ring-white/15 pointer-events-auto'
+            : 'relative w-full aspect-video bg-black shrink-0 border-0 outline-none overflow-hidden pointer-events-auto'
         }
       >
         <div
           ref={playerWrapperRef}
-          className="w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none"
+          className={`w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none ${
+            isFullscreenView ? '[&_iframe]:pointer-events-auto' : '[&_iframe]:pointer-events-none'
+          }`}
         />
 
-        {/* Respaldo discreto si el navegador móvil bloqueó el requestFullscreen automático al rotar */}
-        {isLandscape && !isNativeFullscreen && (
+        {/* Capa de gestos en vista expandida: deslizar hacia abajo desde cualquier parte del video para minimizar */}
+        {!isFullscreenView && !isMinimized && (
+          <div
+            onTouchStart={(e) => {
+              if (e.touches[0]) {
+                handleExpandedSwipeStart(e.touches[0].clientX, e.touches[0].clientY);
+              }
+            }}
+            onTouchMove={(e) => {
+              if (e.touches[0]) {
+                handleExpandedSwipeMove(e.touches[0].clientX, e.touches[0].clientY);
+              }
+            }}
+            onTouchEnd={() => handleExpandedSwipeEnd(true)}
+            onTouchCancel={() => handleExpandedSwipeEnd(true)}
+            onMouseDown={(e) => {
+              if (Date.now() - lastExpandedTouchAtRef.current < 500) return;
+              handleExpandedSwipeStart(e.clientX, e.clientY);
+            }}
+            onMouseMove={(e) => {
+              if (expandedSwipeRef.current.active) {
+                handleExpandedSwipeMove(e.clientX, e.clientY);
+              }
+            }}
+            onMouseUp={() => {
+              if (Date.now() - lastExpandedTouchAtRef.current < 500) return;
+              handleExpandedSwipeEnd(false);
+            }}
+            className="absolute inset-0 z-20 touch-none select-none cursor-pointer"
+          >
+            {/* Controles mínimos al tocar el video expandido (se ocultan solos en ~2.8s) */}
+            {showVideoHud && (
+              <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-b from-black/55 via-black/15 to-black/70 p-2.5 transition-opacity duration-200">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onTouchEnd={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      setShowVideoHud(false);
+                      setMinimizedState(true);
+                    }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowVideoHud(false);
+                      setMinimizedState(true);
+                    }}
+                    aria-label="Minimizar reproductor"
+                    title="Minimizar reproductor"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs cursor-pointer"
+                  >
+                    <ChevronDown className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-center pointer-events-none">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-xs shadow-lg">
+                    {isPlaying ? (
+                      <Pause className="h-6 w-6 fill-current" />
+                    ) : (
+                      <Play className="h-6 w-6 fill-current ml-0.5" />
+                    )}
+                  </span>
+                </div>
+
+                <div
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex items-center gap-2"
+                >
+                  <span className="text-[11px] font-mono tabular-nums text-white/95 shrink-0">
+                    {formatTimeMMSS(displayTimeSec)}
+                  </span>
+
+                  <div className="relative flex-1 h-7 flex items-center">
+                    <div className="w-full h-[3px] rounded-full bg-white/30 overflow-hidden">
+                      <div
+                        className="h-full bg-[#CC0000] transition-[width] duration-150"
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                    </div>
+                    <div
+                      className="pointer-events-none absolute h-3 w-3 -ml-1.5 rounded-full bg-[#CC0000] shadow"
+                      style={{ left: `${progressPercent}%` }}
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={effectiveDurationSec > 0 ? effectiveDurationSec : 100}
+                      step={1}
+                      value={
+                        effectiveDurationSec > 0
+                          ? Math.min(effectiveDurationSec, displayTimeSec)
+                          : 0
+                      }
+                      disabled={effectiveDurationSec <= 0}
+                      onMouseDown={() => setIsScrubbing(true)}
+                      onTouchStart={() => setIsScrubbing(true)}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setScrubTimeSec(val);
+                        setCurrentTimeSec(val);
+                      }}
+                      onMouseUp={(e) => {
+                        const val = Number((e.target as HTMLInputElement).value);
+                        ytPlayerRef.current?.seekTo?.(val, true);
+                        notifyExplicitSeek(val);
+                        setIsScrubbing(false);
+                        revealVideoHud();
+                      }}
+                      onTouchEnd={(e) => {
+                        const val = Number((e.target as HTMLInputElement).value);
+                        ytPlayerRef.current?.seekTo?.(val, true);
+                        notifyExplicitSeek(val);
+                        setIsScrubbing(false);
+                        revealVideoHud();
+                      }}
+                      aria-label="Posición del video"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+
+                  <span className="text-[11px] font-mono tabular-nums text-white/95 shrink-0">
+                    {formatTimeMMSS(effectiveDurationSec)}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowVideoHud(false);
+                      void enterNativeFullscreen();
+                    }}
+                    aria-label="Pantalla completa"
+                    title="Pantalla completa"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs cursor-pointer shrink-0"
+                  >
+                    <Maximize className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Capa interactiva del reproductor flotante (PiP): 1 dedo mueve, 2 dedos escala, 1 tap maximiza */}
+        {!isFullscreenView && isMinimized && (
+          <>
+            <div
+              onTouchStart={handlePipTouchStart}
+              onTouchMove={handlePipTouchMove}
+              onTouchEnd={handlePipTouchEnd}
+              onTouchCancel={handlePipTouchEnd}
+              onMouseDown={handlePipMouseDown}
+              onMouseMove={handlePipMouseMove}
+              onMouseUp={handlePipMouseUp}
+              onMouseLeave={() => {
+                if (pipGestureRef.current.mode === 'drag') {
+                  pipGestureRef.current.mode = 'none';
+                  setIsPipInteracting(false);
+                }
+              }}
+              aria-label="Reproductor flotante: toca para maximizar, arrastra para mover o pellizca con dos dedos para cambiar tamaño"
+              className="absolute inset-0 z-10 touch-none select-none cursor-grab active:cursor-grabbing"
+            />
+
+            {/* Botón Play / Pausa arriba a la izquierda */}
+            <button
+              type="button"
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+              onTouchEnd={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                handleTogglePlayPause();
+              }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleTogglePlayPause();
+              }}
+              aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
+              title={isPlaying ? 'Pausar' : 'Reproducir'}
+              className="absolute top-1.5 left-1.5 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 active:scale-95 text-white backdrop-blur-xs shadow-md transition-transform cursor-pointer"
+            >
+              {isPlaying ? (
+                <Pause className="h-4.5 w-4.5 fill-current" />
+              ) : (
+                <Play className="h-4.5 w-4.5 fill-current ml-0.5" />
+              )}
+            </button>
+
+            {/* Botón X arriba a la derecha para cerrar por completo */}
+            <button
+              type="button"
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+              onTouchEnd={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                handleCloseFloatingPlayer();
+              }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleCloseFloatingPlayer();
+              }}
+              aria-label="Cerrar reproductor"
+              title="Cerrar reproductor"
+              className="absolute top-1.5 right-1.5 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 active:scale-95 text-white backdrop-blur-xs shadow-md transition-transform cursor-pointer"
+            >
+              <X className="h-4.5 w-4.5" />
+            </button>
+          </>
+        )}
+
+        {/* Respaldo discreto si el navegador móvil bloqueó el requestFullscreen automático al rotar o botón salir de fullscreen manual */}
+        {isFullscreenView && (!isNativeFullscreen || isManualFullscreen) && (
           <button
             type="button"
-            onClick={() => void enterNativeFullscreen()}
+            onClick={() => {
+              if (isManualFullscreen && !isLandscape) {
+                void exitManualOrNativeFullscreen();
+              } else {
+                void enterNativeFullscreen();
+              }
+            }}
             className="absolute top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md shadow-lg cursor-pointer"
           >
-            <Maximize className="h-3.5 w-3.5" />
-            <span>Pantalla completa</span>
+            {isManualFullscreen && !isLandscape ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                <span>Salir</span>
+              </>
+            ) : (
+              <>
+                <Maximize className="h-3.5 w-3.5" />
+                <span>Pantalla completa</span>
+              </>
+            )}
           </button>
         )}
       </div>
 
-      {/* CONTENIDO EN MODO VERTICAL (OCULTO EN HORIZONTAL FULLSCREEN; SCROLL SOLO AQUÍ ABAJO) */}
+      {/* CONTENIDO EN MODO VERTICAL (OCULTO EN HORIZONTAL FULLSCREEN O CUANDO ESTÁ MINIMIZADO FLOTANDO) */}
       <div
         ref={scrollContainerRef}
+        style={
+          !isFullscreenView && !isMinimized && expandedDragY > 0
+            ? {
+                opacity: Math.max(0.15, 1 - expandedSwipeProgress * 0.85),
+                transition: isExpandedSwiping ? 'none' : 'opacity 180ms ease-out',
+              }
+            : undefined
+        }
         className={
-          isLandscape
+          isFullscreenView || isMinimized
             ? 'hidden'
             : 'flex-1 min-h-0 overflow-y-auto overscroll-y-contain pb-28 [scrollbar-width:thin] [scrollbar-color:rgba(15,15,15,0.22)_transparent] dark:[scrollbar-color:rgba(255,255,255,0.28)_transparent] [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/20 dark:[&::-webkit-scrollbar-thumb]:bg-white/30'
         }
@@ -1313,97 +2172,101 @@ export function MobileYouTubeWatchSkin({
         </div>
       </div>
 
-      {/* BOTÓN FLOTANTE INFERIOR IZQUIERDO: IR AL HOME */}
-      <div className="fixed bottom-5 left-5 z-[45]">
-        <button
-          type="button"
-          onClick={() => {
-            setIsFabOpen(false);
-            if (onGoHome) {
-              onGoHome();
-            } else {
-              onBackToResults();
-            }
-          }}
-          aria-label="Ir al inicio"
-          title="Ir al inicio"
-          className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-2xl transition-all cursor-pointer ${
-            isLandscape
-              ? 'bg-[#212121]/60 hover:bg-[#212121]/90 text-white/85 border-white/15 backdrop-blur-md'
-              : 'bg-white/95 hover:bg-neutral-100 text-[#0F0F0F] border-black/15 dark:bg-[#212121]/90 dark:hover:bg-[#2F2F2F] dark:text-white dark:border-white/20 backdrop-blur-md'
-          }`}
-        >
-          <Home className="h-5 w-5" />
-        </button>
-      </div>
-
-      {/* 6. BOTÓN FLOTANTE INFERIOR DERECHO */}
-      <div className="fixed bottom-5 right-5 z-[45]">
-        {isFabOpen && (
-          <div
-            onClick={() => setIsFabOpen(false)}
-            className="fixed inset-0 bg-black/50 dark:bg-black/65 backdrop-blur-xs -z-10"
-          />
-        )}
-
-        <div className="relative flex items-center justify-center">
-          {/* Botón Atrás (Arriba del hamburguesa) */}
-          {isFabOpen && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsFabOpen(false);
-                onBackToResults();
-              }}
-              aria-label="Volver atrás"
-              className="absolute bottom-16 right-0 flex items-center gap-2 group cursor-pointer animate-in fade-in slide-in-from-bottom-2 duration-150"
-            >
-              <span className="rounded-full bg-white border border-black/10 text-[#0F0F0F] dark:bg-[#212121] dark:border-white/15 px-2.5 py-1 text-[11px] font-semibold dark:text-white shadow-md whitespace-nowrap">
-                Atrás
-              </span>
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white hover:bg-neutral-100 border border-black/15 text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:border-white/20 dark:text-white shadow-xl">
-                <ArrowLeft className="h-5 w-5" />
-              </span>
-            </button>
-          )}
-
-          {/* Botón Lupita / Buscador rápido en popup (A la izquierda del hamburguesa) */}
-          {isFabOpen && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsFabOpen(false);
-                setIsQuickSearchOpen(true);
-              }}
-              aria-label="Abrir buscador rápido"
-              className="absolute right-16 bottom-0.5 flex flex-col items-center gap-1 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-150"
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] border border-white/20 text-white shadow-xl">
-                <Search className="h-5 w-5" />
-              </span>
-              <span className="rounded-full bg-white border border-black/10 text-[#0F0F0F] dark:bg-[#212121] dark:border-white/15 px-2 py-0.5 text-[10px] font-semibold dark:text-white shadow-md whitespace-nowrap">
-                Buscar
-              </span>
-            </button>
-          )}
-
-          {/* Botón Hamburguesa Discreto Principal */}
+      {/* BOTÓN FLOTANTE INFERIOR IZQUIERDO: IR AL HOME (OCULTO CUANDO ESTÁ EN MINI FLOTANTE) */}
+      {!isMinimized && (
+        <div className="fixed bottom-5 left-5 z-[45]">
           <button
             type="button"
-            onClick={() => setIsFabOpen((prev) => !prev)}
-            aria-label={isFabOpen ? 'Cerrar menú flotante' : 'Abrir menú rápido'}
+            onClick={() => {
+              setIsFabOpen(false);
+              if (onGoHome) {
+                onGoHome();
+              } else {
+                onBackToResults();
+              }
+            }}
+            aria-label="Ir al inicio"
+            title="Ir al inicio"
             className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-2xl transition-all cursor-pointer ${
-              isFabOpen
-                ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:border-[#F1F1F1]'
-                : isLandscape
+              isFullscreenView
                 ? 'bg-[#212121]/60 hover:bg-[#212121]/90 text-white/85 border-white/15 backdrop-blur-md'
                 : 'bg-white/95 hover:bg-neutral-100 text-[#0F0F0F] border-black/15 dark:bg-[#212121]/90 dark:hover:bg-[#2F2F2F] dark:text-white dark:border-white/20 backdrop-blur-md'
             }`}
           >
-            {isFabOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            <Home className="h-5 w-5" />
           </button>
         </div>
-      </div>
+      )}
+
+      {/* 6. BOTÓN FLOTANTE INFERIOR DERECHO (OCULTO CUANDO ESTÁ EN MINI FLOTANTE) */}
+      {!isMinimized && (
+        <div className="fixed bottom-5 right-5 z-[45]">
+          {isFabOpen && (
+            <div
+              onClick={() => setIsFabOpen(false)}
+              className="fixed inset-0 bg-black/50 dark:bg-black/65 backdrop-blur-xs -z-10"
+            />
+          )}
+
+          <div className="relative flex items-center justify-center">
+            {/* Botón Atrás (Arriba del hamburguesa) */}
+            {isFabOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFabOpen(false);
+                  onBackToResults();
+                }}
+                aria-label="Volver atrás"
+                className="absolute bottom-16 right-0 flex items-center gap-2 group cursor-pointer animate-in fade-in slide-in-from-bottom-2 duration-150"
+              >
+                <span className="rounded-full bg-white border border-black/10 text-[#0F0F0F] dark:bg-[#212121] dark:border-white/15 px-2.5 py-1 text-[11px] font-semibold dark:text-white shadow-md whitespace-nowrap">
+                  Atrás
+                </span>
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white hover:bg-neutral-100 border border-black/15 text-[#0F0F0F] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] dark:border-white/20 dark:text-white shadow-xl">
+                  <ArrowLeft className="h-5 w-5" />
+                </span>
+              </button>
+            )}
+
+            {/* Botón Lupita / Buscador rápido en popup (A la izquierda del hamburguesa) */}
+            {isFabOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFabOpen(false);
+                  setIsQuickSearchOpen(true);
+                }}
+                aria-label="Abrir buscador rápido"
+                className="absolute right-16 bottom-0.5 flex flex-col items-center gap-1 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-150"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#CC0000] dark:hover:bg-[#B00000] border border-white/20 text-white shadow-xl">
+                  <Search className="h-5 w-5" />
+                </span>
+                <span className="rounded-full bg-white border border-black/10 text-[#0F0F0F] dark:bg-[#212121] dark:border-white/15 px-2 py-0.5 text-[10px] font-semibold dark:text-white shadow-md whitespace-nowrap">
+                  Buscar
+                </span>
+              </button>
+            )}
+
+            {/* Botón Hamburguesa Discreto Principal */}
+            <button
+              type="button"
+              onClick={() => setIsFabOpen((prev) => !prev)}
+              aria-label={isFabOpen ? 'Cerrar menú flotante' : 'Abrir menú rápido'}
+              className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-2xl transition-all cursor-pointer ${
+                isFabOpen
+                  ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:border-[#F1F1F1]'
+                  : isFullscreenView
+                  ? 'bg-[#212121]/60 hover:bg-[#212121]/90 text-white/85 border-white/15 backdrop-blur-md'
+                  : 'bg-white/95 hover:bg-neutral-100 text-[#0F0F0F] border-black/15 dark:bg-[#212121]/90 dark:hover:bg-[#2F2F2F] dark:text-white dark:border-white/20 backdrop-blur-md'
+              }`}
+            >
+              {isFabOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 7. POPUP DE BÚSQUEDA RÁPIDA EN EL CENTRO (al tocar la lupita) */}
       {isQuickSearchOpen && (

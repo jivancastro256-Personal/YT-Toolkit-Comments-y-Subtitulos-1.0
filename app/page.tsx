@@ -56,7 +56,9 @@ export default function HomePage() {
   const [isWatchMinimized, setIsWatchMinimized] = useState<boolean>(false);
   const [lastOpenedPlaylistId, setLastOpenedPlaylistId] = useState<string | null>(null);
   const [resetPlaylistsSignal, setResetPlaylistsSignal] = useState(0);
-  const { isReproductorMobileSkinActive } = useMobilePlayerSkin();
+  const { isYoutubeMobileSkinActive, isReproductorMobileSkinActive } = useMobilePlayerSkin();
+  const isMinimizableMobileSkinActive =
+    isReproductorMobileSkinActive || isYoutubeMobileSkinActive;
 
   const [savedVideos, setSavedVideos] = useState<YouTubeVideoMetadata[]>([]);
   const [savedAiDrafts, setSavedAiDrafts] = useState<GeneratedContentItem[]>([]);
@@ -113,7 +115,11 @@ export default function HomePage() {
   useEffect(() => {
     const handleSkinChanged = (event: Event) => {
       const custom = event as CustomEvent<{ skinId?: string }>;
-      if (custom.detail?.skinId && custom.detail.skinId !== 'skin_reproductor') {
+      if (
+        custom.detail?.skinId &&
+        custom.detail.skinId !== 'skin_reproductor' &&
+        custom.detail.skinId !== 'youtube_mobile'
+      ) {
         setIsWatchMinimized(false);
         setActiveWatchVideo(null);
         setActiveWatchPlaylist(null);
@@ -271,7 +277,7 @@ export default function HomePage() {
 
   // Manejador de navegación de pestañas en la barra lateral
   const handleSelectTab = (tab: TabType) => {
-    if (isReproductorMobileSkinActive && activeWatchVideo) {
+    if (isMinimizableMobileSkinActive && activeWatchVideo) {
       setIsWatchMinimized(true);
     } else {
       setActiveWatchVideo(null);
@@ -350,7 +356,7 @@ export default function HomePage() {
     if (!channelQuery.trim()) return;
     setIsChannelLoading(true);
     setChannelError(null);
-    if (isReproductorMobileSkinActive && activeWatchVideo) {
+    if (isMinimizableMobileSkinActive && activeWatchVideo) {
       setIsWatchMinimized(true);
     } else {
       setActiveWatchVideo(null);
@@ -474,7 +480,7 @@ export default function HomePage() {
   };
 
   const handleNavbarSearch = (searchTerm: string) => {
-    if (isReproductorMobileSkinActive && activeWatchVideo) {
+    if (isMinimizableMobileSkinActive && activeWatchVideo) {
       setIsWatchMinimized(true);
     } else {
       setActiveWatchVideo(null);
@@ -491,7 +497,7 @@ export default function HomePage() {
   };
 
   const isExpandedWatchMode = Boolean(
-    activeWatchVideo && !(isReproductorMobileSkinActive && isWatchMinimized)
+    activeWatchVideo && !(isMinimizableMobileSkinActive && isWatchMinimized)
   );
   const isMiniPlayerDocked = Boolean(
     activeWatchVideo && isReproductorMobileSkinActive && isWatchMinimized
@@ -543,7 +549,7 @@ export default function HomePage() {
               <YouTubeWatchViewer
                 video={activeWatchVideo}
                 playlistContext={activeWatchPlaylist}
-                isMinimized={isReproductorMobileSkinActive ? isWatchMinimized : false}
+                isMinimized={isMinimizableMobileSkinActive ? isWatchMinimized : false}
                 onMinimizedChange={setIsWatchMinimized}
                 onClosePlayer={() => {
                   setActiveWatchVideo(null);
@@ -551,7 +557,7 @@ export default function HomePage() {
                   setIsWatchMinimized(false);
                 }}
                 onBackToResults={() => {
-                  if (isReproductorMobileSkinActive) {
+                  if (isMinimizableMobileSkinActive) {
                     setIsWatchMinimized(true);
                   } else {
                     setActiveWatchVideo(null);
