@@ -165,15 +165,32 @@ async function handleAudioStream(req: NextRequest, isHead: boolean) {
     });
   }
 
-  const bodyBytes = await upstreamRes.arrayBuffer();
-  if (!headers.get('Content-Length')) {
-    headers.set('Content-Length', String(bodyBytes.byteLength));
+  const rawBytes = await upstreamRes.arrayBuffer();
+  let outBytes = rawBytes;
+  if (
+    upstreamRes.status === 200 &&
+    !upstreamContentRange &&
+    rawBytes.byteLength > MAX_CHUNK_BYTES
+  ) {
+    const endIdx = Math.min(rawBytes.byteLength, requestedEnd + 1);
+    outBytes = rawBytes.slice(startByte, endIdx);
+    headers.set(
+      'Content-Range',
+      `bytes ${startByte}-${Math.max(startByte, endIdx - 1)}/${rawBytes.byteLength}`
+    );
+    headers.set('Content-Length', String(outBytes.byteLength));
+  } else if (!headers.get('Content-Length')) {
+    headers.set('Content-Length', String(outBytes.byteLength));
   }
 
   const responseStatus =
-    upstreamRes.status === 206 || upstreamContentRange || parsedRange ? 206 : 200;
+    upstreamRes.status === 206 ||
+    Boolean(headers.get('Content-Range')) ||
+    Boolean(parsedRange)
+      ? 206
+      : 200;
 
-  return new NextResponse(bodyBytes, {
+  return new NextResponse(outBytes, {
     status: responseStatus,
     headers,
   });

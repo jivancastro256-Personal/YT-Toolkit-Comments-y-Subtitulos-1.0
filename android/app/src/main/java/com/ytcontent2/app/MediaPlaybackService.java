@@ -32,6 +32,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -120,7 +121,7 @@ public class MediaPlaybackService extends Service {
                 if (intent == null) return;
                 if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
                     PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-                    if (holder.handoffFromOverlay && holder.isSkin2() && holder.hasActiveVideo) {
+                    if (holder.handoffFromOverlay && holder.isFloatingOverlaySkin() && holder.hasActiveVideo) {
                         boolean canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
                             || Settings.canDrawOverlays(context);
                         if (canOverlay) {
@@ -203,7 +204,11 @@ public class MediaPlaybackService extends Service {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build();
 
+        DefaultMediaSourceFactory mediaSourceFactory =
+            new DefaultMediaSourceFactory(new ChunkedRangeHttpDataSource.Factory());
+
         player = new ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .build();

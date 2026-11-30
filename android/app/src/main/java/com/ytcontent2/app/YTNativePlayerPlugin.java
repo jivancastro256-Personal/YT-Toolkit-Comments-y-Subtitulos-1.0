@@ -203,13 +203,19 @@ public class YTNativePlayerPlugin extends Plugin {
         call.resolve(res);
     }
 
+    public void onAppPause() {
+        PlaybackStateHolder.getInstance().markBackgroundTransition();
+    }
+
     public void onAppUserLeaveHint() {
         appInBackground = true;
+        PlaybackStateHolder.getInstance().markBackgroundTransition();
         handleEnterBackground(true);
     }
 
     public void onAppStop() {
-        if (!appInBackground) {
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        if (!appInBackground || "none".equals(holder.activeMode)) {
             appInBackground = true;
             boolean screenInteractive = isScreenInteractive();
             handleEnterBackground(screenInteractive);
@@ -220,6 +226,7 @@ public class YTNativePlayerPlugin extends Plugin {
         appInBackground = false;
         Context ctx = getContext();
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        holder.clearBackgroundTransition();
         boolean hadNativeActive = !"none".equals(holder.activeMode);
         holder.handoffFromOverlay = false;
 
@@ -242,9 +249,12 @@ public class YTNativePlayerPlugin extends Plugin {
         return true;
     }
 
-    private void handleEnterBackground(boolean preferOverlayForSkin2) {
+    private void handleEnterBackground(boolean preferOverlayForSkin1) {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         if (!holder.hasActiveVideo || !holder.isPlaying) {
+            return;
+        }
+        if (!"none".equals(holder.activeMode)) {
             return;
         }
 
@@ -252,7 +262,7 @@ public class YTNativePlayerPlugin extends Plugin {
         boolean canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
             || Settings.canDrawOverlays(ctx);
 
-        if (preferOverlayForSkin2 && holder.isSkin2() && canOverlay && isScreenInteractive()) {
+        if (preferOverlayForSkin1 && holder.isFloatingOverlaySkin() && canOverlay && isScreenInteractive()) {
             MediaPlaybackService.stop(ctx);
             holder.activeMode = "overlay";
             FloatingVideoService.start(ctx);

@@ -1790,7 +1790,7 @@ export function SettingsDashboardView({
                   </h2>
                   <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                     {isAndroidApk
-                      ? 'Audio continuo con pantalla apagada y ventana flotante libre (60% inferior derecha en Skin #2).'
+                      ? 'Audio continuo con pantalla apagada y ventana flotante libre (60% inferior derecha en Skin #1 · Vista YouTube Móvil).'
                       : 'Disponible al abrir la aplicación instalada desde el APK Android YT Content 2.'}
                   </p>
                 </div>
@@ -1817,10 +1817,10 @@ export function SettingsDashboardView({
                 <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
-                      Mostrar sobre otras apps (Ventana flotante Skin #2)
+                      Mostrar sobre otras apps (Ventana flotante Skin #1)
                     </p>
                     <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
-                      Al pulsar Home viendo un video en Skin #2 se abre al 60% abajo a la derecha, movible y redimensionable.
+                      Al pulsar Home viendo un video en Skin #1 (Vista YouTube Móvil) se abre al 60% abajo a la derecha, movible y redimensionable.
                     </p>
                   </div>
                   {androidPerms?.overlayGranted ? (

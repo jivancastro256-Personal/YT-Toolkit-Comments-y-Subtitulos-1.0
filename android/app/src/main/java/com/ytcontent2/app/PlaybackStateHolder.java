@@ -21,6 +21,7 @@ public class PlaybackStateHolder {
     // "none" | "overlay" | "audio"
     public volatile String activeMode = "none";
     public volatile boolean handoffFromOverlay = false;
+    public volatile long transitionLockUntilMs = 0L;
 
     private volatile WeakReference<YTNativePlayerPlugin> pluginRef = new WeakReference<>(null);
 
@@ -45,8 +46,20 @@ public class PlaybackStateHolder {
         return pluginRef != null ? pluginRef.get() : null;
     }
 
-    public boolean isSkin2() {
-        return "skin_reproductor".equals(skinId);
+    /**
+     * Skin #1 ("Vista YouTube Móvil" -> id: "youtube_mobile") abre la ventana
+     * flotante libre al 60% en la esquina inferior derecha al pulsar Home.
+     */
+    public boolean isFloatingOverlaySkin() {
+        return "youtube_mobile".equals(skinId);
+    }
+
+    public void markBackgroundTransition() {
+        this.transitionLockUntilMs = System.currentTimeMillis() + 2500L;
+    }
+
+    public void clearBackgroundTransition() {
+        this.transitionLockUntilMs = 0L;
     }
 
     public synchronized boolean updateFromJs(
@@ -79,11 +92,14 @@ public class PlaybackStateHolder {
             this.durationSec = durationSec;
         }
 
-        // Solo sobrescribimos posición y estado de reproducción desde JS cuando el servicio
-        // nativo no está controlando activamente la reproducción, o cuando cambió de video.
+        boolean inTransition = System.currentTimeMillis() < this.transitionLockUntilMs;
+
         if ("none".equals(this.activeMode) || videoChanged) {
             this.currentTimeSec = Math.max(0.0, currentTimeSec);
-            this.isPlaying = isPlaying;
+            // Durante onPause/onUserLeaveHint evitamos que WebView sobrescriba isPlaying a false
+            if (!inTransition || isPlaying || videoChanged) {
+                this.isPlaying = isPlaying;
+            }
         }
         return videoChanged;
     }
@@ -102,6 +118,7 @@ public class PlaybackStateHolder {
         this.hasPrev = false;
         this.activeMode = "none";
         this.handoffFromOverlay = false;
+        this.transitionLockUntilMs = 0L;
     }
 
     public void notifySeekSync(String videoId, double currentTime, boolean isPlaying) {

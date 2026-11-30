@@ -257,6 +257,7 @@ public class FloatingVideoService extends Service {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         webView.setBackgroundColor(Color.BLACK);
@@ -341,7 +342,7 @@ public class FloatingVideoService extends Service {
             + "  p=new YT.Player('player',{"
             + "    videoId:" + safeId + ","
             + "    width:'100%',height:'100%',"
-            + "    playerVars:{autoplay:" + auto + ",start:" + start + ",playsinline:1,rel:0,modestbranding:1,enablejsapi:1},"
+            + "    playerVars:{autoplay:" + auto + ",start:" + start + ",playsinline:1,rel:0,modestbranding:1,enablejsapi:1,origin:'https://yt-toolkit-gamma.vercel.app'},"
             + "    events:{"
             + "      onReady:function(e){if(" + auto + "){try{e.target.playVideo();}catch(_){}}},"
             + "      onStateChange:function(e){"

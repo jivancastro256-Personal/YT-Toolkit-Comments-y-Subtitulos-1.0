@@ -22,6 +22,15 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onPause() {
+        YTNativePlayerPlugin plugin = PlaybackStateHolder.getInstance().getPlugin();
+        if (plugin != null) {
+            plugin.onAppPause();
+        }
+        super.onPause();
+    }
+
+    @Override
     public void onStop() {
         super.onStop();
         YTNativePlayerPlugin plugin = PlaybackStateHolder.getInstance().getPlugin();
