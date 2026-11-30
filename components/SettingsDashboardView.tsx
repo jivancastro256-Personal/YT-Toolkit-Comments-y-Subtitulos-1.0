@@ -47,6 +47,15 @@ import { SUPABASE_SCHEMA_SQL } from '@/lib/supabase-schema';
 import { PROVIDER_MODEL_PRESETS } from '@/components/script-intelligence/ModelExecutionSelector';
 import { PWAInstallButton } from '@/components/PWAInstallButton';
 import { TopicMenusManager } from '@/components/settings/TopicMenusManager';
+import {
+  isCapacitorAndroid,
+  getNativePermissionStatus,
+  requestNativeOverlayPermission,
+  requestNativeNotificationPermission,
+  openNativeBatterySettings,
+  openNativeFloatingWindow,
+  type NativePermissionStatus,
+} from '@/lib/native-android';
 
 export type SettingsSubTab =
   | 'topic-menus'
@@ -155,6 +164,29 @@ export function SettingsDashboardView({
 }: SettingsDashboardViewProps) {
   const repository = getContentRepository();
   const [subTab, setSubTab] = useState<SettingsSubTab>(initialSubTab);
+
+  // Estado de capacidades nativas en APK Android (YT Content 2)
+  const [isAndroidApk, setIsAndroidApk] = useState(false);
+  const [androidPerms, setAndroidPerms] = useState<NativePermissionStatus | null>(null);
+  const [androidApkMessage, setAndroidApkMessage] = useState<string | null>(null);
+
+  const refreshAndroidPermissions = useCallback(async () => {
+    if (!isCapacitorAndroid()) return;
+    const status = await getNativePermissionStatus();
+    setAndroidPerms(status);
+  }, []);
+
+  useEffect(() => {
+    const insideApk = isCapacitorAndroid();
+    setIsAndroidApk(insideApk);
+    if (!insideApk) return;
+    void refreshAndroidPermissions();
+    const onFocus = () => {
+      void refreshAndroidPermissions();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshAndroidPermissions]);
 
   // Estado de Proveedores de IA (servidor)
   const [serverConfig, setServerConfig] = useState<ScriptIntelligencePublicConfig | null>(null);
@@ -1743,6 +1775,148 @@ export function SettingsDashboardView({
                 <PWAInstallButton variant="settings" />
               </div>
             </div>
+          </section>
+
+          {/* APK Android (YT Content 2) */}
+          <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#181818] p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FF0000]/10 text-[#FF0000] shrink-0">
+                  <Smartphone className="h-5 w-5" />
+                </div>
+                <div className="space-y-0.5">
+                  <h2 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
+                    APK Android · YT Content 2
+                  </h2>
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
+                    {isAndroidApk
+                      ? 'Audio continuo con pantalla apagada y ventana flotante libre (60% inferior derecha en Skin #2).'
+                      : 'Disponible al abrir la aplicación instalada desde el APK Android YT Content 2.'}
+                  </p>
+                </div>
+              </div>
+
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold shrink-0 ${
+                  isAndroidApk
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-neutral-100 text-[#606060] dark:bg-white/10 dark:text-[#AAAAAA]'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isAndroidApk ? 'bg-emerald-500' : 'bg-neutral-400'
+                  }`}
+                />
+                {isAndroidApk ? 'Ejecutando en APK' : 'Modo Web / PWA'}
+              </span>
+            </div>
+
+            {isAndroidApk ? (
+              <div className="divide-y divide-neutral-100 dark:divide-white/10 pt-1">
+                <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
+                      Mostrar sobre otras apps (Ventana flotante Skin #2)
+                    </p>
+                    <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
+                      Al pulsar Home viendo un video en Skin #2 se abre al 60% abajo a la derecha, movible y redimensionable.
+                    </p>
+                  </div>
+                  {androidPerms?.overlayGranted ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Permitido
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void requestNativeOverlayPermission()}
+                      className="rounded-full bg-[#FF0000] hover:bg-[#D90000] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
+                    >
+                      Activar permiso
+                    </button>
+                  )}
+                </div>
+
+                <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
+                      Notificaciones multimedia y pantalla apagada
+                    </p>
+                    <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
+                      Mantiene vivo el reproductor en segundo plano con controles en pantalla bloqueada.
+                    </p>
+                  </div>
+                  {androidPerms?.notificationsGranted ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Permitido
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void requestNativeNotificationPermission().then(() =>
+                          refreshAndroidPermissions()
+                        );
+                      }}
+                      className="rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:hover:bg-[#D9D9D9] px-3.5 py-1.5 text-xs font-semibold text-white dark:text-[#0F0F0F] transition-colors cursor-pointer shrink-0"
+                    >
+                      Permitir notificaciones
+                    </button>
+                  )}
+                </div>
+
+                <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
+                      Optimización de batería y prueba rápida
+                    </p>
+                    <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
+                      Evita que Android cierre el audio tras varios minutos con pantalla apagada.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void openNativeBatterySettings()}
+                      className="rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-white/10 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-3.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
+                    >
+                      Ajustar batería
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void openNativeFloatingWindow().then((res) => {
+                          if (res.started) {
+                            setAndroidApkMessage('Ventana flotante iniciada.');
+                          } else if (res.reason === 'overlay_permission_required') {
+                            setAndroidApkMessage('Primero activa el permiso "Mostrar sobre otras apps".');
+                          } else {
+                            setAndroidApkMessage('Reproduce primero un video en el visor para probar la ventana flotante.');
+                          }
+                          setTimeout(() => setAndroidApkMessage(null), 4000);
+                        });
+                      }}
+                      className="rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:hover:bg-[#D9D9D9] px-3.5 py-1.5 text-xs font-semibold text-white dark:text-[#0F0F0F] transition-colors cursor-pointer"
+                    >
+                      Probar flotante
+                    </button>
+                  </div>
+                </div>
+
+                {androidApkMessage && (
+                  <p className="pt-2 text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1]">
+                    {androidApkMessage}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-neutral-200 dark:border-white/10 bg-[#F9F9F9] dark:bg-[#121212] p-3.5 text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
+                Cuando instales el APK <strong className="text-[#0F0F0F] dark:text-white">YT Content 2</strong> en tu celular (generado desde GitHub Actions), aquí podrás activar con un toque el permiso de ventana flotante libre, notificaciones en segundo plano y exclusión de ahorro de batería.
+              </div>
+            )}
           </section>
 
           {/* Barra lateral y comportamiento */}

@@ -76,6 +76,7 @@ import { MobileReproductorSkin } from '@/components/skins/MobileReproductorSkin'
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { formatDuration, parseDurationTextToSeconds } from '@/lib/youtube';
 import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
+import { useNativeAndroidPlaybackSync } from '@/lib/useNativeAndroidPlaybackSync';
 
 interface YouTubeWatchViewerProps {
   video: YouTubeSearchResultItem;
@@ -547,6 +548,47 @@ export function YouTubeWatchViewer({
         handlePlaylistPrev();
       } else {
         desktopYtPlayerRef.current?.seekTo?.(0, true);
+      }
+    },
+  });
+
+  useNativeAndroidPlaybackSync({
+    enabled: isDefaultPlayerEnabled,
+    videoId: currentVideo.id,
+    title: currentVideo.title,
+    channelTitle: currentVideo.channelTitle || 'Canal de YouTube',
+    thumbnailUrl: currentVideo.thumbnailUrl,
+    durationSec: parseDurationTextToSeconds(currentVideo.durationText) || 0,
+    isPlaying: isDefaultPlaying,
+    skinId: 'default',
+    hasNext: Boolean(
+      (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) ||
+        relatedVideos.length > 0
+    ),
+    hasPrev: Boolean(activePlaylistRef.current && activePlaylistRef.current.items.length > 1),
+    ytPlayerRef: desktopYtPlayerRef,
+    onSyncTimeFromNative: (_sec, playing) => {
+      setIsDefaultPlaying(playing);
+    },
+    onNextTrack: () => {
+      if (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) {
+        handlePlaylistNext();
+      } else if (relatedVideos[0]) {
+        setCurrentVideo(relatedVideos[0]);
+      }
+    },
+    onPrevTrack: () => {
+      if (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) {
+        handlePlaylistPrev();
+      } else {
+        desktopYtPlayerRef.current?.seekTo?.(0, true);
+      }
+    },
+    onClosePlayer: () => {
+      if (onClosePlayer) {
+        onClosePlayer();
+      } else {
+        onBackToResults();
       }
     },
   });

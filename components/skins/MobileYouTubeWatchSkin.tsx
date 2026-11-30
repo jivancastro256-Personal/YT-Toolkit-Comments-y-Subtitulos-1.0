@@ -45,6 +45,7 @@ import {
 import { LiveChatDownloader } from '@/components/LiveChatDownloader';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
+import { useNativeAndroidPlaybackSync } from '@/lib/useNativeAndroidPlaybackSync';
 import { parseDurationTextToSeconds } from '@/lib/youtube';
 
 const PIP_EDGE_MARGIN = 12;
@@ -701,6 +702,58 @@ export function MobileYouTubeWatchSkin({
         return;
       }
       ytPlayerRef.current?.seekTo?.(0, true);
+    },
+  });
+
+  useNativeAndroidPlaybackSync({
+    enabled: true,
+    videoId: video.id,
+    title,
+    channelTitle,
+    thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url,
+    durationSec: durationSec > 0 ? durationSec : durationSeconds,
+    isPlaying,
+    skinId: 'youtube_mobile',
+    hasNext: Boolean((playlist && playlist.items.length > 1) || relatedVideos.length > 0),
+    hasPrev: Boolean(playlist && playlist.items.length > 1),
+    ytPlayerRef,
+    onSyncTimeFromNative: (sec, playing) => {
+      if (typeof sec === 'number' && Number.isFinite(sec) && sec >= 0) {
+        setCurrentTimeSec(sec);
+      }
+      setIsPlaying(playing);
+    },
+    onNextTrack: () => {
+      if (playlist && playlist.items.length > 0 && onPlaylistNext) {
+        onPlaylistNext();
+        return;
+      }
+      const nextItem = relatedVideosRef.current[0];
+      if (nextItem) {
+        onSelectVideoRef.current(nextItem);
+      }
+    },
+    onPrevTrack: () => {
+      if (playlist && playlist.items.length > 0 && onPlaylistPrev) {
+        onPlaylistPrev();
+        return;
+      }
+      ytPlayerRef.current?.seekTo?.(0, true);
+    },
+    onClosePlayer: () => {
+      try {
+        ytPlayerRef.current?.pauseVideo?.();
+      } catch {
+        // ignore
+      }
+      if (onClosePlayer) {
+        onClosePlayer();
+      } else {
+        onBackToResults();
+      }
+    },
+    onMaximizePlayer: () => {
+      onMinimizedChange?.(false);
     },
   });
 

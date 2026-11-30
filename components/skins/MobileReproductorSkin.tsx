@@ -35,6 +35,7 @@ import {
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { parseDurationTextToSeconds } from '@/lib/youtube';
 import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
+import { useNativeAndroidPlaybackSync } from '@/lib/useNativeAndroidPlaybackSync';
 
 const MAX_MIX_QUEUE_ITEMS = 25;
 
@@ -584,6 +585,38 @@ export function MobileReproductorSkin({
     isPlaying,
     onNextTrack: handleNextTrack,
     onPrevTrack: handlePrevTrack,
+  });
+
+  useNativeAndroidPlaybackSync({
+    enabled: true,
+    videoId: video.id,
+    title,
+    channelTitle,
+    thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url,
+    durationSec: effectiveDurationSec,
+    isPlaying,
+    skinId: 'skin_reproductor',
+    hasNext: displayQueue.length > 1 || relatedVideos.length > 0,
+    hasPrev: displayQueue.length > 1,
+    ytPlayerRef,
+    onSyncTimeFromNative: (sec, playing) => {
+      if (typeof sec === 'number' && Number.isFinite(sec) && sec >= 0) {
+        setCurrentTimeSec(sec);
+      }
+      setIsPlaying(playing);
+    },
+    onNextTrack: handleNextTrack,
+    onPrevTrack: handlePrevTrack,
+    onClosePlayer: () => {
+      if (onClosePlayer) {
+        onClosePlayer();
+      } else {
+        onBackToResults();
+      }
+    },
+    onMaximizePlayer: () => {
+      setMinimizedState(false);
+    },
   });
 
   // Cambiar de video sin desmontar el reproductor

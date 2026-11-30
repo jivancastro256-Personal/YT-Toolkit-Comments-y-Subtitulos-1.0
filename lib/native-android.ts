@@ -1,0 +1,208 @@
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+
+export interface NativePlaybackSyncPayload {
+  hasActiveVideo: boolean;
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  thumbnailUrl: string;
+  audioStreamUrl: string;
+  currentTime: number;
+  duration: number;
+  isPlaying: boolean;
+  skinId: string;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
+export interface NativePermissionStatus {
+  overlayGranted: boolean;
+  notificationsGranted: boolean;
+  androidSdk: number;
+}
+
+export interface NativePlaybackPosition {
+  active: boolean;
+  videoId: string;
+  currentTime: number;
+  isPlaying: boolean;
+  mode: 'none' | 'overlay' | 'audio';
+}
+
+export interface NativeSeekSyncEvent {
+  videoId: string;
+  currentTime: number;
+  isPlaying: boolean;
+}
+
+export interface NativeTransportActionEvent {
+  action: 'play' | 'pause' | 'next' | 'prev' | 'close' | 'maximize';
+  videoId?: string;
+  currentTime?: number;
+}
+
+export interface YTNativePlayerPluginInterface {
+  syncPlayerState(payload: NativePlaybackSyncPayload): Promise<void>;
+  clearPlayerState(): Promise<void>;
+  getPermissionStatus(): Promise<NativePermissionStatus>;
+  requestOverlayPermission(): Promise<void>;
+  requestNotificationPermission(): Promise<{ granted: boolean }>;
+  openBatteryOptimizationSettings(): Promise<void>;
+  openFloatingWindowNow(): Promise<{ started: boolean; reason?: string }>;
+  closeFloatingWindow(): Promise<void>;
+  getNativePlaybackPosition(): Promise<NativePlaybackPosition>;
+  addListener(
+    eventName: 'nativeSeekSync',
+    listenerFunc: (event: NativeSeekSyncEvent) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'nativeTransportAction',
+    listenerFunc: (event: NativeTransportActionEvent) => void
+  ): Promise<PluginListenerHandle>;
+}
+
+const YTNativePlayer = registerPlugin<YTNativePlayerPluginInterface>('YTNativePlayer');
+
+export function isCapacitorAndroid(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  } catch {
+    return false;
+  }
+}
+
+export function buildAudioStreamUrl(videoId: string): string {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://yt-toolkit-gamma.vercel.app';
+  return `${origin}/api/youtube/audio-stream?videoId=${encodeURIComponent(videoId)}`;
+}
+
+export async function syncNativePlayerState(
+  payload: NativePlaybackSyncPayload
+): Promise<void> {
+  if (!isCapacitorAndroid()) return;
+  try {
+    await YTNativePlayer.syncPlayerState(payload);
+  } catch {
+    // Silencioso en entornos sin el plugin nativo compilado
+  }
+}
+
+export async function clearNativePlayerState(): Promise<void> {
+  if (!isCapacitorAndroid()) return;
+  try {
+    await YTNativePlayer.clearPlayerState();
+  } catch {
+    // ignore
+  }
+}
+
+export async function getNativePermissionStatus(): Promise<NativePermissionStatus> {
+  if (!isCapacitorAndroid()) {
+    return {
+      overlayGranted: false,
+      notificationsGranted: false,
+      androidSdk: 0,
+    };
+  }
+  try {
+    return await YTNativePlayer.getPermissionStatus();
+  } catch {
+    return {
+      overlayGranted: false,
+      notificationsGranted: false,
+      androidSdk: 0,
+    };
+  }
+}
+
+export async function requestNativeOverlayPermission(): Promise<void> {
+  if (!isCapacitorAndroid()) return;
+  try {
+    await YTNativePlayer.requestOverlayPermission();
+  } catch {
+    // ignore
+  }
+}
+
+export async function requestNativeNotificationPermission(): Promise<boolean> {
+  if (!isCapacitorAndroid()) return false;
+  try {
+    const res = await YTNativePlayer.requestNotificationPermission();
+    return Boolean(res?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function openNativeBatterySettings(): Promise<void> {
+  if (!isCapacitorAndroid()) return;
+  try {
+    await YTNativePlayer.openBatteryOptimizationSettings();
+  } catch {
+    // ignore
+  }
+}
+
+export async function openNativeFloatingWindow(): Promise<{
+  started: boolean;
+  reason?: string;
+}> {
+  if (!isCapacitorAndroid()) {
+    return { started: false, reason: 'not_android_apk' };
+  }
+  try {
+    return await YTNativePlayer.openFloatingWindowNow();
+  } catch {
+    return { started: false, reason: 'plugin_unavailable' };
+  }
+}
+
+export async function closeNativeFloatingWindow(): Promise<void> {
+  if (!isCapacitorAndroid()) return;
+  try {
+    await YTNativePlayer.closeFloatingWindow();
+  } catch {
+    // ignore
+  }
+}
+
+export async function getNativePlaybackPosition(): Promise<NativePlaybackPosition | null> {
+  if (!isCapacitorAndroid()) return null;
+  try {
+    return await YTNativePlayer.getNativePlaybackPosition();
+  } catch {
+    return null;
+  }
+}
+
+export async function subscribeNativeSeekSync(
+  handler: (ev: NativeSeekSyncEvent) => void
+): Promise<() => void> {
+  if (!isCapacitorAndroid()) return () => {};
+  try {
+    const handle = await YTNativePlayer.addListener('nativeSeekSync', handler);
+    return () => {
+      void handle.remove();
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+export async function subscribeNativeTransportAction(
+  handler: (ev: NativeTransportActionEvent) => void
+): Promise<() => void> {
+  if (!isCapacitorAndroid()) return () => {};
+  try {
+    const handle = await YTNativePlayer.addListener('nativeTransportAction', handler);
+    return () => {
+      void handle.remove();
+    };
+  } catch {
+    return () => {};
+  }
+}
