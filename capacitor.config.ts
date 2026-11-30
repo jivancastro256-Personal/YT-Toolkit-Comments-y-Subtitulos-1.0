@@ -23,6 +23,11 @@ const config: CapacitorConfig = {
     backgroundColor: '#0F0F0F',
     webContentsDebuggingEnabled: false,
   },
+  plugins: {
+    SystemBars: {
+      insetsHandling: 'disable',
+    },
+  },
 };
 
 export default config;

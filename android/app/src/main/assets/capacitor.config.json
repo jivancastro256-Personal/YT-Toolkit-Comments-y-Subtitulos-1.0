@@ -20,5 +20,10 @@
 		"allowMixedContent": false,
 		"backgroundColor": "#0F0F0F",
 		"webContentsDebuggingEnabled": false
+	},
+	"plugins": {
+		"SystemBars": {
+			"insetsHandling": "disable"
+		}
 	}
 }

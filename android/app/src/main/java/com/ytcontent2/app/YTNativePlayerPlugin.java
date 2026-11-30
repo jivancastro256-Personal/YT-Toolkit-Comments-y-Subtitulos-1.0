@@ -203,6 +203,15 @@ public class YTNativePlayerPlugin extends Plugin {
         call.resolve(res);
     }
 
+    @PluginMethod
+    public void setSystemBarsTheme(PluginCall call) {
+        boolean isDark = Boolean.TRUE.equals(call.getBoolean("isDark", false));
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).applySystemBarsTheme(isDark);
+        }
+        call.resolve();
+    }
+
     public void onAppPause() {
         PlaybackStateHolder.getInstance().markBackgroundTransition();
     }

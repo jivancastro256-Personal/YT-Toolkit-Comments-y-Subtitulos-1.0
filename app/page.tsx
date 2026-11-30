@@ -20,6 +20,7 @@ import { getContentRepository } from '@/lib/repository';
 import { recordAppError } from '@/lib/error-logger';
 import { readApiJson } from '@/lib/safe-fetch-json';
 import { useMobilePlayerSkin, MOBILE_SKIN_CHANGED_EVENT } from '@/lib/useMobilePlayerSkin';
+import { setNativeSystemBarsTheme } from '@/lib/native-android';
 import {
   YouTubeVideoMetadata,
   VideoTranscript,
@@ -98,13 +99,15 @@ export default function HomePage() {
       const isMobile = mql.matches;
       setIsMobileViewport(isMobile);
       const resolved = isMobile ? mobileTheme : desktopTheme;
-      if (resolved === 'dark') {
+      const isDark = resolved === 'dark';
+      if (isDark) {
         document.documentElement.classList.add('dark');
         document.documentElement.style.colorScheme = 'dark';
       } else {
         document.documentElement.classList.remove('dark');
         document.documentElement.style.colorScheme = 'light';
       }
+      void setNativeSystemBarsTheme(isDark);
     };
     syncViewportAndTheme();
     mql.addEventListener('change', syncViewportAndTheme);
