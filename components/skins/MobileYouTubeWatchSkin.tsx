@@ -391,7 +391,48 @@ export function MobileYouTubeWatchSkin({
     anchorRatioY: 0.5,
   });
   const lastPipTouchAtRef = useRef(0);
+  const pendingMouseMaximizeRef = useRef(false);
   const prevMinimizedRef = useRef(isMinimized);
+
+  // Escudo temporal en fase de captura para bloquear cualquier clic sintético/fantasma tras tocar o cerrar el mini reproductor
+  const installGhostClickShield = (clientX?: number, clientY?: number) => {
+    if (typeof window === 'undefined') return;
+    const hasCoords = typeof clientX === 'number' && typeof clientY === 'number';
+    const expiresAt = Date.now() + 450;
+    const eventTypes = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup'] as const;
+
+    const cleanup = () => {
+      for (const type of eventTypes) {
+        window.removeEventListener(type, handleCapture, true);
+      }
+    };
+
+    const handleCapture = (ev: Event) => {
+      if (Date.now() > expiresAt) {
+        cleanup();
+        return;
+      }
+      const pointerEv = ev as MouseEvent;
+      if (
+        hasCoords &&
+        typeof pointerEv.clientX === 'number' &&
+        typeof pointerEv.clientY === 'number' &&
+        Math.hypot(pointerEv.clientX - clientX!, pointerEv.clientY - clientY!) > 48
+      ) {
+        return;
+      }
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (typeof ev.stopImmediatePropagation === 'function') {
+        ev.stopImmediatePropagation();
+      }
+    };
+
+    for (const type of eventTypes) {
+      window.addEventListener(type, handleCapture, { capture: true, passive: false });
+    }
+    window.setTimeout(cleanup, 460);
+  };
 
   // Reset UI states cleanly during render when changing video
   const [prevVideoId, setPrevVideoId] = useState(video.id);
@@ -780,7 +821,10 @@ export function MobileYouTubeWatchSkin({
     setExpandedDragY(clampedDy);
   };
 
-  const handleExpandedSwipeEnd = (isTouch: boolean) => {
+  const handleExpandedSwipeEnd = (
+    isTouch: boolean,
+    e?: React.TouchEvent<HTMLDivElement> | React.MouseEvent<HTMLDivElement>
+  ) => {
     const st = expandedSwipeRef.current;
     if (!st.active) {
       setIsExpandedSwiping(false);
@@ -796,6 +840,12 @@ export function MobileYouTubeWatchSkin({
       const shouldMinimize = st.lastDy >= 60 || (velocity >= 0.4 && st.lastDy >= 28);
       setExpandedDragY(0);
       if (shouldMinimize) {
+        if (isTouch && e && 'changedTouches' in e) {
+          e.preventDefault();
+          e.stopPropagation();
+          const t = e.changedTouches[0];
+          installGhostClickShield(t?.clientX, t?.clientY);
+        }
         setShowVideoHud(false);
         setMinimizedState(true);
       }
@@ -806,6 +856,12 @@ export function MobileYouTubeWatchSkin({
     if (!st.wasSwipe) {
       if (isTouch) {
         lastExpandedTouchAtRef.current = Date.now();
+        if (e && 'changedTouches' in e) {
+          e.preventDefault();
+          e.stopPropagation();
+          const t = e.changedTouches[0];
+          installGhostClickShield(t?.clientX, t?.clientY);
+        }
       }
       if (!showVideoHud) {
         revealVideoHud();
@@ -818,6 +874,7 @@ export function MobileYouTubeWatchSkin({
 
   // Gestos en reproductor flotante minimizado: 1 dedo mueve, 2 dedos escala (60% -> ancho pantalla), 1 tap maximiza
   const handlePipTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     lastPipTouchAtRef.current = Date.now();
     if (typeof window === 'undefined') return;
     const currentRect =
@@ -861,6 +918,7 @@ export function MobileYouTubeWatchSkin({
   };
 
   const handlePipTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     lastPipTouchAtRef.current = Date.now();
     if (typeof window === 'undefined') return;
     const vw = window.innerWidth;
@@ -924,6 +982,8 @@ export function MobileYouTubeWatchSkin({
   };
 
   const handlePipTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
     lastPipTouchAtRef.current = Date.now();
     if (typeof window === 'undefined') return;
     const st = pipGestureRef.current;
@@ -942,6 +1002,8 @@ export function MobileYouTubeWatchSkin({
     }
 
     if (e.touches.length === 0) {
+      const changed = e.changedTouches[0];
+      installGhostClickShield(changed?.clientX, changed?.clientY);
       const shouldMaximize = st.mode === 'drag' && !st.hasMoved && !st.wasMultiTouch;
       st.mode = 'none';
       setIsPipInteracting(false);
@@ -952,8 +1014,10 @@ export function MobileYouTubeWatchSkin({
   };
 
   const handlePipMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     if (Date.now() - lastPipTouchAtRef.current < 500) return;
     if (typeof window === 'undefined') return;
+    pendingMouseMaximizeRef.current = false;
     const currentRect =
       pipRectRef.current || getDefaultPipRect(window.innerWidth, window.innerHeight);
     pipGestureRef.current = {
@@ -971,6 +1035,7 @@ export function MobileYouTubeWatchSkin({
   };
 
   const handlePipMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     if (Date.now() - lastPipTouchAtRef.current < 500) return;
     if (typeof window === 'undefined') return;
     const st = pipGestureRef.current;
@@ -991,13 +1056,27 @@ export function MobileYouTubeWatchSkin({
     );
   };
 
-  const handlePipMouseUp = () => {
+  const handlePipMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     if (Date.now() - lastPipTouchAtRef.current < 500) return;
     const st = pipGestureRef.current;
     if (st.mode !== 'drag') return;
     const shouldMaximize = !st.hasMoved && !st.wasMultiTouch;
     st.mode = 'none';
     setIsPipInteracting(false);
+    // No maximizar en mouseup: diferir a onClick para que el evento click sea absorbido por esta misma capa
+    pendingMouseMaximizeRef.current = shouldMaximize;
+  };
+
+  const handlePipClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (Date.now() - lastPipTouchAtRef.current < 500) {
+      pendingMouseMaximizeRef.current = false;
+      return;
+    }
+    const shouldMaximize = pendingMouseMaximizeRef.current;
+    pendingMouseMaximizeRef.current = false;
     if (shouldMaximize) {
       setMinimizedState(false);
     }
@@ -1102,6 +1181,20 @@ export function MobileYouTubeWatchSkin({
       {/* 1. CONTENEDOR ÚNICO CONTINUO DEL VIDEO (NUNCA SE DESMONTA AL MINIMIZAR, MOVER O REDIMENSIONAR) */}
       <div
         style={isMinimized && !isFullscreenView ? floatingPipStyle : expandedSwipeStyle}
+        onClick={
+          isMinimized && !isFullscreenView
+            ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            : undefined
+        }
+        onMouseDown={isMinimized && !isFullscreenView ? (e) => e.stopPropagation() : undefined}
+        onMouseUp={isMinimized && !isFullscreenView ? (e) => e.stopPropagation() : undefined}
+        onPointerDown={isMinimized && !isFullscreenView ? (e) => e.stopPropagation() : undefined}
+        onPointerUp={isMinimized && !isFullscreenView ? (e) => e.stopPropagation() : undefined}
+        onTouchStart={isMinimized && !isFullscreenView ? (e) => e.stopPropagation() : undefined}
+        onTouchEnd={isMinimized && !isFullscreenView ? (e) => e.stopPropagation() : undefined}
         className={
           isFullscreenView
             ? 'relative w-full h-full bg-black border-0 outline-none overflow-hidden pointer-events-auto'
@@ -1130,8 +1223,8 @@ export function MobileYouTubeWatchSkin({
                 handleExpandedSwipeMove(e.touches[0].clientX, e.touches[0].clientY);
               }
             }}
-            onTouchEnd={() => handleExpandedSwipeEnd(true)}
-            onTouchCancel={() => handleExpandedSwipeEnd(true)}
+            onTouchEnd={(e) => handleExpandedSwipeEnd(true, e)}
+            onTouchCancel={(e) => handleExpandedSwipeEnd(true, e)}
             onMouseDown={(e) => {
               if (Date.now() - lastExpandedTouchAtRef.current < 500) return;
               handleExpandedSwipeStart(e.clientX, e.clientY);
@@ -1141,9 +1234,9 @@ export function MobileYouTubeWatchSkin({
                 handleExpandedSwipeMove(e.clientX, e.clientY);
               }
             }}
-            onMouseUp={() => {
+            onMouseUp={(e) => {
               if (Date.now() - lastExpandedTouchAtRef.current < 500) return;
-              handleExpandedSwipeEnd(false);
+              handleExpandedSwipeEnd(false, e);
             }}
             className="absolute inset-0 z-20 touch-none select-none cursor-pointer"
           >
@@ -1272,32 +1365,47 @@ export function MobileYouTubeWatchSkin({
               onTouchMove={handlePipTouchMove}
               onTouchEnd={handlePipTouchEnd}
               onTouchCancel={handlePipTouchEnd}
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
               onMouseDown={handlePipMouseDown}
               onMouseMove={handlePipMouseMove}
               onMouseUp={handlePipMouseUp}
+              onClick={handlePipClick}
               onMouseLeave={() => {
                 if (pipGestureRef.current.mode === 'drag') {
                   pipGestureRef.current.mode = 'none';
+                  pendingMouseMaximizeRef.current = false;
                   setIsPipInteracting(false);
                 }
               }}
               aria-label="Reproductor flotante: toca para maximizar, arrastra para mover o pellizca con dos dedos para cambiar tamaño"
-              className="absolute inset-0 z-10 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="absolute inset-0 z-10 pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing"
             />
 
             {/* Botón Play / Pausa arriba a la izquierda */}
             <button
               type="button"
-              onTouchStart={(e) => e.stopPropagation()}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                lastPipTouchAtRef.current = Date.now();
+              }}
               onTouchMove={(e) => e.stopPropagation()}
               onTouchEnd={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
+                lastPipTouchAtRef.current = Date.now();
+                const t = e.changedTouches[0];
+                installGhostClickShield(t?.clientX, t?.clientY);
                 handleTogglePlayPause();
               }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
+              onMouseUp={(e) => e.stopPropagation()}
               onClick={(e) => {
+                e.preventDefault();
                 e.stopPropagation();
+                if (Date.now() - lastPipTouchAtRef.current < 500) return;
                 handleTogglePlayPause();
               }}
               aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
@@ -1314,16 +1422,27 @@ export function MobileYouTubeWatchSkin({
             {/* Botón X arriba a la derecha para cerrar por completo */}
             <button
               type="button"
-              onTouchStart={(e) => e.stopPropagation()}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                lastPipTouchAtRef.current = Date.now();
+              }}
               onTouchMove={(e) => e.stopPropagation()}
               onTouchEnd={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
+                lastPipTouchAtRef.current = Date.now();
+                const t = e.changedTouches[0];
+                installGhostClickShield(t?.clientX, t?.clientY);
                 handleCloseFloatingPlayer();
               }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
+              onMouseUp={(e) => e.stopPropagation()}
               onClick={(e) => {
+                e.preventDefault();
                 e.stopPropagation();
+                if (Date.now() - lastPipTouchAtRef.current < 500) return;
                 handleCloseFloatingPlayer();
               }}
               aria-label="Cerrar reproductor"
