@@ -34,11 +34,11 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Aceptar licencias Android SDK
-        run: yes | sdkmanager --licenses >/dev/null 2>&1 || true
+      - name: Preparar Android SDK (licencias y plataforma 36)
+        run: |
+          SDK_BIN="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK_BIN" --licenses >/dev/null 2>&1 || true
+          "$SDK_BIN" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Instalar dependencias Node
         run: npm install --no-audit --no-fund
