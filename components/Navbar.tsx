@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Menu,
-  Youtube,
   Search,
   X,
   Plus,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import { TabType } from './Sidebar';
 import { PWAInstallButton } from './PWAInstallButton';
+import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
   activeTab?: TabType;
@@ -93,16 +93,9 @@ export function Navbar({
               onClick={onGoHome}
               title="Ir a Inicio · YouTube Content Kit"
               aria-label="Ir a Inicio"
-              className="group flex items-center gap-2 rounded-xl px-1.5 py-1 hover:bg-[#F2F2F2]/70 dark:hover:bg-[#272727]/80 active:scale-[0.98] transition-all cursor-pointer"
+              className="group flex items-center min-w-0 rounded-xl px-1.5 py-1 hover:bg-[#F2F2F2]/70 dark:hover:bg-[#272727]/80 active:scale-[0.98] transition-all cursor-pointer"
             >
-              <div className="flex h-7 w-9 items-center justify-center rounded-lg bg-[#FF0000] text-white shadow-2xs transition-transform group-hover:scale-[1.04]">
-                <Youtube className="h-4.5 w-4.5 fill-current" />
-              </div>
-              <div className="flex items-baseline gap-1">
-                <span className="text-[15px] sm:text-[17px] font-bold tracking-tight text-[#0F0F0F] dark:text-white font-heading leading-none">
-                  YouTube Content Kit
-                </span>
-              </div>
+              <BrandLogo variant="navbar" />
             </button>
           </div>
         )}

@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import {
   Home,
-  Youtube,
   Search,
   Sparkles,
   History,
@@ -25,6 +24,7 @@ import {
 import { YouTubeVideoMetadata } from '@/lib/types';
 import { formatDuration } from '@/lib/youtube';
 import { PWAInstallButton } from './PWAInstallButton';
+import { BrandLogo } from './BrandLogo';
 
 export type TabType =
   | 'home'
@@ -143,16 +143,7 @@ export function Sidebar({
       {/* Header únicamente en el drawer móvil para cerrar */}
       {showMobileHeader && (
         <div className="border-b border-black/[0.06] dark:border-white/10 px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="flex h-7 w-9 items-center justify-center rounded-lg bg-[#FF0000] text-white shadow-2xs shrink-0">
-              <Youtube className="h-4.5 w-4.5 fill-current" />
-            </div>
-            <div className="min-w-0">
-              <span className="text-sm font-bold tracking-tight text-[#0F0F0F] dark:text-white font-heading block truncate">
-                YouTube Content Kit
-              </span>
-            </div>
-          </div>
+          <BrandLogo variant="drawer" />
 
           {onCloseMobile && (
             <button
