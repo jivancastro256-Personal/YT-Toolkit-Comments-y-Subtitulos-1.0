@@ -46,8 +46,15 @@ import { readApiJson } from '@/lib/safe-fetch-json';
 import { SUPABASE_SCHEMA_SQL } from '@/lib/supabase-schema';
 import { PROVIDER_MODEL_PRESETS } from '@/components/script-intelligence/ModelExecutionSelector';
 import { PWAInstallButton } from '@/components/PWAInstallButton';
+import { TopicMenusManager } from '@/components/settings/TopicMenusManager';
 
-export type SettingsSubTab = 'providers' | 'backup' | 'preferences' | 'errors' | 'migration';
+export type SettingsSubTab =
+  | 'topic-menus'
+  | 'providers'
+  | 'backup'
+  | 'preferences'
+  | 'errors'
+  | 'migration';
 
 interface SettingsDashboardViewProps {
   apiKey: string;
@@ -144,7 +151,7 @@ export function SettingsDashboardView({
   onClearAllData,
   onDataRestored,
   onNavigateHome,
-  initialSubTab = 'providers',
+  initialSubTab = 'topic-menus',
 }: SettingsDashboardViewProps) {
   const repository = getContentRepository();
   const [subTab, setSubTab] = useState<SettingsSubTab>(initialSubTab);
@@ -754,6 +761,7 @@ export function SettingsDashboardView({
   });
 
   const tabs: Array<{ id: SettingsSubTab; label: string; badge?: number }> = [
+    { id: 'topic-menus', label: 'Menú de Temas' },
     { id: 'providers', label: 'Proveedores de IA' },
     { id: 'backup', label: 'Respaldo' },
     { id: 'preferences', label: 'Preferencias' },
@@ -821,6 +829,13 @@ export function SettingsDashboardView({
           );
         })}
       </div>
+
+      {/* ===================================================================== */}
+      {/* TAB 0: MENÚ DE TEMAS (Barra de inicio estilo WordPress)               */}
+      {/* ===================================================================== */}
+      {subTab === 'topic-menus' && (
+        <TopicMenusManager onOpenMigrationTab={() => setSubTab('migration')} />
+      )}
 
       {/* ===================================================================== */}
       {/* TAB 1: PROVEEDORES DE IA Y CLAVES                                     */}
@@ -1944,10 +1959,10 @@ export function SettingsDashboardView({
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-2 dark:border-emerald-900/40 dark:bg-emerald-950/20">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 font-heading">
               <Shield className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Esquema SQL completo de Supabase (16 tablas + Relaciones FK)</span>
+              <span>Esquema SQL completo de Supabase (17 tablas + Relaciones FK)</span>
             </div>
             <p className="text-xs text-emerald-900/80 dark:text-[#F1F1F1] leading-relaxed">
-              Incluye todas las tablas migradas desde IndexedDB y localStorage: <code className="font-mono font-semibold">videos</code>, <code className="font-mono font-semibold">watch_history</code>, <code className="font-mono font-semibold">transcripts</code>, <code className="font-mono font-semibold">comments</code>, <code className="font-mono font-semibold">generated_content</code>, <code className="font-mono font-semibold">operations</code>, <code className="font-mono font-semibold">favorite_channels</code>, <code className="font-mono font-semibold">playlists</code>, <code className="font-mono font-semibold">prompt_library</code>, <code className="font-mono font-semibold">prompt_outputs</code>, <code className="font-mono font-semibold">script_structures</code>, <code className="font-mono font-semibold">script_workspace_docs</code>, <code className="font-mono font-semibold">error_logs</code>, <code className="font-mono font-semibold">app_settings</code>, <code className="font-mono font-semibold">pau_video_states</code> y <code className="font-mono font-semibold">mobile_player_skins</code>.
+              Incluye todas las tablas migradas desde IndexedDB y localStorage: <code className="font-mono font-semibold">videos</code>, <code className="font-mono font-semibold">watch_history</code>, <code className="font-mono font-semibold">transcripts</code>, <code className="font-mono font-semibold">comments</code>, <code className="font-mono font-semibold">generated_content</code>, <code className="font-mono font-semibold">operations</code>, <code className="font-mono font-semibold">favorite_channels</code>, <code className="font-mono font-semibold">playlists</code>, <code className="font-mono font-semibold">prompt_library</code>, <code className="font-mono font-semibold">prompt_outputs</code>, <code className="font-mono font-semibold">script_structures</code>, <code className="font-mono font-semibold">script_workspace_docs</code>, <code className="font-mono font-semibold">error_logs</code>, <code className="font-mono font-semibold">app_settings</code>, <code className="font-mono font-semibold">pau_video_states</code>, <code className="font-mono font-semibold">mobile_player_skins</code> y <code className="font-mono font-semibold">home_topic_menus</code>.
             </p>
           </div>
 

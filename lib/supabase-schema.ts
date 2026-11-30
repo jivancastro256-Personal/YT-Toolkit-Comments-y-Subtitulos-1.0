@@ -257,6 +257,21 @@ CREATE TABLE IF NOT EXISTS public.mobile_player_skins (
 
 CREATE INDEX IF NOT EXISTS idx_mobile_player_skins_sort ON public.mobile_player_skins(sort_order ASC);
 
+-- 17. TABLA: home_topic_menus (Menús de Temas configurables estilo WordPress para la barra de Inicio)
+CREATE TABLE IF NOT EXISTS public.home_topic_menus (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT FALSE,
+    auto_fill_to_min BOOLEAN NOT NULL DEFAULT TRUE,
+    min_items INTEGER NOT NULL DEFAULT 8,
+    default_freshness TEXT NOT NULL DEFAULT 'recent_relevant',
+    items JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_home_topic_menus_updated ON public.home_topic_menus(updated_at DESC);
+
 -- ==============================================================
 -- DESACTIVAR RLS TEMPORALMENTE PARA PRUEBAS INMEDIATAS
 -- ==============================================================
@@ -276,6 +291,7 @@ ALTER TABLE public.app_settings DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pau_video_states DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.watch_history DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mobile_player_skins DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.home_topic_menus DISABLE ROW LEVEL SECURITY;
 
 INSERT INTO public.mobile_player_skins (id, name, description, badge_label, is_active, is_enabled, sort_order, config)
 VALUES
@@ -309,5 +325,63 @@ VALUES
     3,
     '{"edgeToEdge": true, "hideMobileNavbar": false, "showAiTools": false, "collapsedComments": false, "showRelatedVideos": true, "autoplayDefault": true, "landscapeFullscreen": true}'::jsonb
   )
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.home_topic_menus (id, name, is_active, auto_fill_to_min, min_items, default_freshness, items)
+VALUES (
+  'menu-principal',
+  'Menú Principal',
+  TRUE,
+  TRUE,
+  8,
+  'recent_relevant',
+  '[
+    {"id": "topic-ia", "label": "Inteligencia Artificial", "query": "inteligencia artificial herramientas agentes novedades"},
+    {"id": "topic-marketing", "label": "Marketing Digital", "query": "marketing digital estrategias crecimiento negocios"},
+    {"id": "topic-musica", "label": "Música", "query": "musica instrumental concentracion lofi"},
+    {"id": "topic-programacion", "label": "Programación", "query": "programacion desarrollo web software moderno"},
+    {"id": "topic-productividad", "label": "Productividad", "query": "productividad sistemas enfoque habitos"}
+  ]'::jsonb
+)
+ON CONFLICT (id) DO NOTHING;
+`;
+
+export const HOME_TOPIC_MENUS_TABLE_SQL = `-- ==============================================================
+-- NUEVA TABLA: Menu de Temas (home_topic_menus) para Barra de Inicio
+-- ==============================================================
+
+CREATE TABLE IF NOT EXISTS public.home_topic_menus (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT FALSE,
+    auto_fill_to_min BOOLEAN NOT NULL DEFAULT TRUE,
+    min_items INTEGER NOT NULL DEFAULT 8,
+    default_freshness TEXT NOT NULL DEFAULT 'recent_relevant',
+    items JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_home_topic_menus_updated
+    ON public.home_topic_menus(updated_at DESC);
+
+ALTER TABLE public.home_topic_menus DISABLE ROW LEVEL SECURITY;
+
+INSERT INTO public.home_topic_menus (id, name, is_active, auto_fill_to_min, min_items, default_freshness, items)
+VALUES (
+  'menu-principal',
+  'Menú Principal',
+  TRUE,
+  TRUE,
+  8,
+  'recent_relevant',
+  '[
+    {"id": "topic-ia", "label": "Inteligencia Artificial", "query": "inteligencia artificial herramientas agentes novedades"},
+    {"id": "topic-marketing", "label": "Marketing Digital", "query": "marketing digital estrategias crecimiento negocios"},
+    {"id": "topic-musica", "label": "Música", "query": "musica instrumental concentracion lofi"},
+    {"id": "topic-programacion", "label": "Programación", "query": "programacion desarrollo web software moderno"},
+    {"id": "topic-productividad", "label": "Productividad", "query": "productividad sistemas enfoque habitos"}
+  ]'::jsonb
+)
 ON CONFLICT (id) DO NOTHING;
 `;

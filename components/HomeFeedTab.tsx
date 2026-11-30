@@ -14,7 +14,23 @@ import {
   RefreshCw,
   AlertCircle,
 } from 'lucide-react';
-import { YouTubeSearchResultItem, YouTubeVideoMetadata } from '@/lib/types';
+import {
+  HomeTopicFreshness,
+  HomeTopicMenu,
+  UserPlaylist,
+  YouTubeSearchResultItem,
+  YouTubeVideoMetadata,
+} from '@/lib/types';
+import { getContentRepository } from '@/lib/repository';
+import {
+  DEFAULT_HOME_TOPIC_MENUS,
+  HOME_TOPIC_MENUS_CHANGED_EVENT,
+  ResolvedHomeTopicChip,
+  areTopicsEquivalent,
+  normalizeTopicText,
+  resolveHomeTopicChips,
+  resolveSearchParamsForFreshness,
+} from '@/lib/home-topic-menus';
 
 interface HomeFeedTabProps {
   savedVideos: YouTubeVideoMetadata[];
@@ -30,52 +46,6 @@ interface HomeFeedItem extends YouTubeSearchResultItem {
   isFavorite?: boolean;
 }
 
-const CURATED_TOPIC_RULES: { label: string; keywords: string[]; searchQuery: string }[] = [
-  {
-    label: 'Inteligencia Artificial',
-    keywords: ['ia', 'ai', 'inteligencia artificial', 'gpt', 'gemini', 'claude', 'llm', 'chatgpt', 'automatizacion', 'agentes'],
-    searchQuery: 'inteligencia artificial herramientas 2025',
-  },
-  {
-    label: 'Mercadeo Digital',
-    keywords: ['marketing', 'mercadeo', 'ventas', 'embudo', 'funnel', 'ads', 'negocio', 'emprendimiento', 'youtube', 'contenido', 'creador'],
-    searchQuery: 'marketing digital estrategias negocios',
-  },
-  {
-    label: 'Música',
-    keywords: ['musica', 'música', 'lofi', 'beats', 'mix', 'cancion', 'jazz', 'instrumental', 'concierto', 'music'],
-    searchQuery: 'musica instrumental para trabajar lofi',
-  },
-  {
-    label: 'Podcasts',
-    keywords: ['podcast', 'entrevista', 'charla', 'episodio', 'conversacion'],
-    searchQuery: 'podcast negocios tecnologia español',
-  },
-  {
-    label: 'Programación',
-    keywords: ['codigo', 'código', 'programacion', 'programación', 'react', 'nextjs', 'python', 'javascript', 'software', 'dev'],
-    searchQuery: 'programacion desarrollo web moderno',
-  },
-  {
-    label: 'Productividad',
-    keywords: ['productividad', 'habitos', 'hábitos', 'tiempo', 'enfoque', 'notion', 'sistema'],
-    searchQuery: 'productividad sistemas enfoque',
-  },
-];
-
-const INITIAL_FEED_TOPICS = [
-  'inteligencia artificial contenido creadores',
-  'marketing digital youtube estrategia',
-  'musica lofi concentracion',
-];
-
-function normalizeText(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
-
 function formatCompactViews(raw?: string): string {
   if (!raw) return '';
   const trimmed = raw.trim();
@@ -87,48 +57,6 @@ function formatCompactViews(raw?: string): string {
     return `${n.toLocaleString('es-ES')} vistas`;
   }
   return trimmed;
-}
-
-function extractCategoriesFromVideo(
-  title: string,
-  description: string,
-  tags?: string[],
-  badges?: string[],
-  isFavoriteOrSaved?: boolean
-): string[] {
-  const cats = new Set<string>();
-  if (isFavoriteOrSaved) {
-    cats.add('Aportes');
-  }
-
-  const haystack = normalizeText(
-    [title, description, ...(tags || []), ...(badges || [])].join(' ')
-  );
-
-  for (const rule of CURATED_TOPIC_RULES) {
-    if (rule.keywords.some((kw) => haystack.includes(normalizeText(kw)))) {
-      cats.add(rule.label);
-    }
-  }
-
-  // Extract clean tags from video tags if present
-  if (Array.isArray(tags)) {
-    for (const rawTag of tags) {
-      const clean = rawTag.trim();
-      if (
-        clean.length >= 3 &&
-        clean.length <= 24 &&
-        !clean.includes('#') &&
-        !/^\d+$/.test(clean)
-      ) {
-        const capitalized = clean.charAt(0).toUpperCase() + clean.slice(1);
-        cats.add(capitalized);
-        if (cats.size >= 6) break;
-      }
-    }
-  }
-
-  return Array.from(cats);
 }
 
 function mapSavedToFeedItem(v: YouTubeVideoMetadata): HomeFeedItem {
@@ -152,33 +80,17 @@ function mapSavedToFeedItem(v: YouTubeVideoMetadata): HomeFeedItem {
     durationText: v.duration || '',
     viewCountText: formatCompactViews(v.viewCount),
     badges: v.tags?.slice(0, 4) || [],
-    categories: extractCategoriesFromVideo(
-      v.title,
-      v.description || '',
-      v.tags,
-      undefined,
-      true
-    ),
+    categories: Array.isArray(v.tags) ? v.tags.slice(0, 5) : [],
     isSavedOrFavorite: true,
     isFavorite: Boolean(v.isFavorite),
   };
 }
 
-function mapSearchToFeedItem(v: YouTubeSearchResultItem, fallbackCategory?: string): HomeFeedItem {
-  const cats = extractCategoriesFromVideo(
-    v.title,
-    v.description || '',
-    undefined,
-    v.badges,
-    false
-  );
-  if (fallbackCategory && !cats.includes(fallbackCategory)) {
-    cats.unshift(fallbackCategory);
-  }
+function mapSearchToFeedItem(v: YouTubeSearchResultItem, topicLabel?: string): HomeFeedItem {
   return {
     ...v,
     viewCountText: formatCompactViews(v.viewCountText),
-    categories: cats,
+    categories: topicLabel ? [topicLabel] : [],
     isSavedOrFavorite: false,
   };
 }
@@ -199,8 +111,15 @@ export function HomeFeedTab({
   onDownloadAudioVideo,
   onOpenChannel,
 }: HomeFeedTabProps) {
+  const repository = getContentRepository();
+
+  const [activeMenu, setActiveMenu] = useState<HomeTopicMenu>(DEFAULT_HOME_TOPIC_MENUS[0]);
+  const [playlists, setPlaylists] = useState<UserPlaylist[]>([]);
+  const [isMenuLoaded, setIsMenuLoaded] = useState<boolean>(false);
+
   const [selectedCategory, setSelectedCategory] = useState<string>('Todo');
   const [discoverVideos, setDiscoverVideos] = useState<HomeFeedItem[]>([]);
+  const [chipVideosMap, setChipVideosMap] = useState<Record<string, HomeFeedItem[]>>({});
   const [isLoadingFeed, setIsLoadingFeed] = useState<boolean>(true);
   const [isRefreshingCategory, setIsRefreshingCategory] = useState<boolean>(false);
   const [feedError, setFeedError] = useState<string | null>(null);
@@ -212,63 +131,215 @@ export function HomeFeedTab({
   const chipsScrollRef = useRef<HTMLDivElement | null>(null);
   const fetchedQueriesRef = useRef<Set<string>>(new Set());
 
+  // Cargar menú de temas activo y playlists del usuario (y escuchar cambios desde Ajustes)
+  const loadMenuAndPlaylists = useCallback(async () => {
+    try {
+      const [menu, userPlaylists] = await Promise.all([
+        repository.getActiveHomeTopicMenu(),
+        repository.getAllPlaylists(),
+      ]);
+      setActiveMenu(menu);
+      setPlaylists(userPlaylists);
+    } catch {
+      // Mantiene menú por defecto si falla la lectura inicial
+    } finally {
+      setIsMenuLoaded(true);
+    }
+  }, [repository]);
+
+  useEffect(() => {
+    void loadMenuAndPlaylists();
+  }, [loadMenuAndPlaylists]);
+
+  useEffect(() => {
+    const handleMenusUpdated = () => {
+      fetchedQueriesRef.current.clear();
+      setChipVideosMap({});
+      setDiscoverVideos([]);
+      setSelectedCategory('Todo');
+      void loadMenuAndPlaylists().then(() => {
+        setReloadNonce((n) => n + 1);
+      });
+    };
+
+    window.addEventListener(HOME_TOPIC_MENUS_CHANGED_EVENT, handleMenusUpdated);
+    return () => {
+      window.removeEventListener(HOME_TOPIC_MENUS_CHANGED_EVENT, handleMenusUpdated);
+    };
+  }, [loadMenuAndPlaylists]);
+
+  // Resolver chips del menú activo (fijos + autocompletados sin duplicados/sinónimos)
+  const resolvedTopicChips: ResolvedHomeTopicChip[] = useMemo(() => {
+    return resolveHomeTopicChips({
+      menu: activeMenu,
+      savedVideos,
+      playlists,
+    });
+  }, [activeMenu, savedVideos, playlists]);
+
+  const categoryChips = useMemo(() => {
+    const list: Array<{
+      key: string;
+      label: string;
+      chip?: ResolvedHomeTopicChip;
+    }> = [{ key: 'Todo', label: 'Todo' }];
+
+    for (const chip of resolvedTopicChips) {
+      list.push({
+        key: chip.label,
+        label: chip.label,
+        chip,
+      });
+    }
+
+    return list;
+  }, [resolvedTopicChips]);
+
   const handleChipsScroll = () => {
     const el = chipsScrollRef.current;
     if (!el) return;
     setCanScrollLeft(el.scrollLeft > 8);
   };
 
-  const fetchFeedByQuery = useCallback(
-    async (query: string, fallbackCategory?: string): Promise<HomeFeedItem[]> => {
-      const q = new URLSearchParams({
-        q: query,
-        type: 'video',
-        sortBy: 'relevance',
-      });
-      if (apiKey) q.set('apiKey', apiKey);
+  // Búsqueda con criterio real de actualidad / relevancia y fallback si hay pocos resultados recientes
+  const fetchFeedByTopic = useCallback(
+    async (
+      query: string,
+      topicLabel: string,
+      freshness?: HomeTopicFreshness
+    ): Promise<HomeFeedItem[]> => {
+      const preset = resolveSearchParamsForFreshness(freshness);
 
-      const res = await fetch(`/api/youtube/search?${q.toString()}`);
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'No se pudieron cargar los videos recomendados');
+      const runSearch = async (
+        uploadDate: string,
+        sortBy: string
+      ): Promise<HomeFeedItem[]> => {
+        const q = new URLSearchParams({
+          q: query,
+          type: 'video',
+          sortBy,
+          uploadDate,
+        });
+        if (apiKey) q.set('apiKey', apiKey);
+
+        const res = await fetch(`/api/youtube/search?${q.toString()}`);
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || 'No se pudieron cargar los videos recomendados');
+        }
+        const data = await res.json();
+        const rawResults: YouTubeSearchResultItem[] = Array.isArray(data.results)
+          ? data.results
+          : [];
+        return rawResults
+          .filter((item) => item.itemType !== 'channel' && item.itemType !== 'playlist')
+          .map((item) => mapSearchToFeedItem(item, topicLabel));
+      };
+
+      const primary = await runSearch(preset.uploadDate, preset.sortBy);
+      if (primary.length >= 6 || !preset.fallbackUploadDate) {
+        return primary;
       }
-      const data = await res.json();
-      const rawResults: YouTubeSearchResultItem[] = Array.isArray(data.results) ? data.results : [];
-      return rawResults
-        .filter((item) => item.itemType !== 'channel' && item.itemType !== 'playlist')
-        .map((item) => mapSearchToFeedItem(item, fallbackCategory));
+
+      try {
+        const fallback = await runSearch(preset.fallbackUploadDate, 'relevance');
+        const seen = new Set(primary.map((v) => v.id));
+        const extra = fallback.filter((v) => !seen.has(v.id));
+        return [...primary, ...extra];
+      } catch {
+        return primary;
+      }
     },
     [apiKey]
   );
 
-  // Cargar feed inicial real desde YouTube combinando con videos guardados
+  // Cargar feed inicial de "Todo" usando los 4 primeros temas del menú activo
+  const initialSeeds = useMemo(() => {
+    const top = resolvedTopicChips.slice(0, 4);
+    if (top.length > 0) return top;
+    return [
+      {
+        id: 'fallback-ia',
+        label: 'Inteligencia Artificial',
+        query: 'inteligencia artificial herramientas novedades',
+        freshness: activeMenu.defaultFreshness,
+        source: 'auto' as const,
+      },
+      {
+        id: 'fallback-mkt',
+        label: 'Marketing Digital',
+        query: 'marketing digital estrategias actuales',
+        freshness: activeMenu.defaultFreshness,
+        source: 'auto' as const,
+      },
+      {
+        id: 'fallback-music',
+        label: 'Música',
+        query: 'musica instrumental lofi concentracion',
+        freshness: activeMenu.defaultFreshness,
+        source: 'auto' as const,
+      },
+      {
+        id: 'fallback-prog',
+        label: 'Programación',
+        query: 'programacion desarrollo web software moderno',
+        freshness: activeMenu.defaultFreshness,
+        source: 'auto' as const,
+      },
+    ];
+  }, [resolvedTopicChips, activeMenu.defaultFreshness]);
+
+  const initialSeedSignature = useMemo(
+    () =>
+      `${activeMenu.id}::${activeMenu.defaultFreshness}::${initialSeeds
+        .map((s) => `${s.label}:${s.query}:${s.freshness}`)
+        .join('|')}`,
+    [activeMenu.id, activeMenu.defaultFreshness, initialSeeds]
+  );
+
   useEffect(() => {
+    if (!isMenuLoaded) return;
     let isMounted = true;
 
     const loadInitialFeed = async () => {
       setIsLoadingFeed(true);
       setFeedError(null);
+      fetchedQueriesRef.current.clear();
+
       try {
-        const queryBatches = await Promise.allSettled([
-          fetchFeedByQuery(INITIAL_FEED_TOPICS[0], 'Inteligencia Artificial'),
-          fetchFeedByQuery(INITIAL_FEED_TOPICS[1], 'Mercadeo Digital'),
-          fetchFeedByQuery(INITIAL_FEED_TOPICS[2], 'Música'),
-        ]);
+        const queryBatches = await Promise.allSettled(
+          initialSeeds.map((seed) =>
+            fetchFeedByTopic(seed.query, seed.label, seed.freshness).then((items) => ({
+              label: seed.label,
+              items,
+            }))
+          )
+        );
 
         if (!isMounted) return;
 
         const merged: HomeFeedItem[] = [];
         const seen = new Set<string>();
-
-        // Intercalar resultados para variedad visual en las 4 columnas
-        const lists = queryBatches
-          .filter((r): r is PromiseFulfilledResult<HomeFeedItem[]> => r.status === 'fulfilled')
+        const fulfilled = queryBatches
+          .filter(
+            (r): r is PromiseFulfilledResult<{ label: string; items: HomeFeedItem[] }> =>
+              r.status === 'fulfilled'
+          )
           .map((r) => r.value);
 
-        const maxLen = Math.max(0, ...lists.map((l) => l.length));
+        const nextChipMap: Record<string, HomeFeedItem[]> = {};
+        for (const batch of fulfilled) {
+          const key = normalizeTopicText(batch.label);
+          nextChipMap[key] = batch.items;
+          if (batch.items.length > 0) {
+            fetchedQueriesRef.current.add(key);
+          }
+        }
+
+        const maxLen = Math.max(0, ...fulfilled.map((b) => b.items.length));
         for (let i = 0; i < maxLen; i++) {
-          for (const list of lists) {
-            const item = list[i];
+          for (const batch of fulfilled) {
+            const item = batch.items[i];
             if (item && !seen.has(item.id)) {
               seen.add(item.id);
               merged.push(item);
@@ -280,6 +351,7 @@ export function HomeFeedTab({
           setFeedError('No se pudo cargar el feed de descubrimiento en este momento.');
         } else {
           setDiscoverVideos(merged);
+          setChipVideosMap((prev) => ({ ...prev, ...nextChipMap }));
         }
       } catch (err: unknown) {
         if (!isMounted) return;
@@ -294,94 +366,104 @@ export function HomeFeedTab({
     return () => {
       isMounted = false;
     };
-  }, [fetchFeedByQuery, reloadNonce, savedVideos.length]);
+  }, [isMenuLoaded, initialSeedSignature, reloadNonce, fetchFeedByTopic, savedVideos.length, initialSeeds]);
 
-  // Combinar videos guardados/favoritos + videos de descubrimiento sin duplicados
-  const allCombinedVideos = useMemo(() => {
+  // Mapear videos guardados / favoritos para Aportes y mezcla en Todo
+  const savedFeedItems = useMemo(() => {
     const map = new Map<string, HomeFeedItem>();
-
     for (const sv of savedVideos) {
-      if (!sv.videoId) continue;
+      if (!sv.videoId || map.has(sv.videoId)) continue;
       map.set(sv.videoId, mapSavedToFeedItem(sv));
     }
+    return Array.from(map.values());
+  }, [savedVideos]);
 
+  // Combinación para la vista "Todo": primero lo actual descubierto del menú activo, luego guardados únicos
+  const allCombinedForTodo = useMemo(() => {
+    const map = new Map<string, HomeFeedItem>();
     for (const dv of discoverVideos) {
       if (!dv.id) continue;
-      const existing = map.get(dv.id);
+      map.set(dv.id, dv);
+    }
+    for (const sv of savedFeedItems) {
+      if (!sv.id) continue;
+      const existing = map.get(sv.id);
       if (existing) {
-        const mergedCats = Array.from(new Set([...existing.categories, ...dv.categories]));
-        map.set(dv.id, { ...existing, categories: mergedCats });
+        map.set(sv.id, {
+          ...existing,
+          isSavedOrFavorite: true,
+          isFavorite: sv.isFavorite,
+          categories: Array.from(new Set([...existing.categories, ...sv.categories])),
+        });
       } else {
-        map.set(dv.id, dv);
+        map.set(sv.id, sv);
       }
     }
-
     return Array.from(map.values());
-  }, [savedVideos, discoverVideos]);
+  }, [discoverVideos, savedFeedItems]);
 
-  // Construir píldoras de categorías dinámicamente a partir de los videos cargados
-  const categoryChips = useMemo(() => {
-    const counts = new Map<string, number>();
-
-    for (const v of allCombinedVideos) {
-      for (const cat of v.categories) {
-        counts.set(cat, (counts.get(cat) || 0) + 1);
-      }
-    }
-
-    const orderedBase = [
-      'Aportes',
-      'Inteligencia Artificial',
-      'Música',
-      'Mercadeo Digital',
-      'Podcasts',
-      'Programación',
-      'Productividad',
-    ];
-
-    const dynamicList: string[] = ['Todo'];
-
-    for (const base of orderedBase) {
-      if ((counts.get(base) || 0) > 0) {
-        dynamicList.push(base);
-      }
-    }
-
-    // Agregar etiquetas adicionales reales detectadas en los videos
-    const extras = Array.from(counts.entries())
-      .filter(([label]) => !dynamicList.includes(label))
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
-      .map(([label]) => label);
-
-    return [...dynamicList, ...extras];
-  }, [allCombinedVideos]);
-
-  // Videos filtrados según el chip activo
+  // Videos filtrados según la etiqueta seleccionada
   const filteredVideos = useMemo(() => {
-    if (selectedCategory === 'Todo') return allCombinedVideos;
-    if (selectedCategory === 'Aportes') {
-      return allCombinedVideos.filter((v) => v.isSavedOrFavorite || v.categories.includes('Aportes'));
+    if (selectedCategory === 'Todo') return allCombinedForTodo;
+
+    const normSelected = normalizeTopicText(selectedCategory);
+    const chipItems = chipVideosMap[normSelected] || [];
+
+    // Complementar con guardados cuyo título/tags coincidan con el tema seleccionado (sin duplicar ID)
+    const savedMatching = savedFeedItems.filter((sv) => {
+      const text = `${sv.title} ${(sv.badges || []).join(' ')}`;
+      return (
+        sv.categories.some((c) => areTopicsEquivalent(c, selectedCategory)) ||
+        normalizeTopicText(text).includes(normSelected)
+      );
+    });
+
+    const seen = new Set<string>();
+    const combined: HomeFeedItem[] = [];
+    for (const item of chipItems) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        combined.push(item);
+      }
     }
-    return allCombinedVideos.filter((v) => v.categories.includes(selectedCategory));
-  }, [allCombinedVideos, selectedCategory]);
+    for (const item of savedMatching) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        combined.push(item);
+      }
+    }
+    return combined;
+  }, [selectedCategory, allCombinedForTodo, savedFeedItems, chipVideosMap]);
 
-  // Si se selecciona una categoría con pocos videos, buscar más reales de esa categoría
-  const handleSelectCategory = async (category: string) => {
+  // Al presionar cualquier chip temático, consultar resultados actuales/relevantes en YouTube
+  const handleSelectCategory = async (category: string, forceRefresh = false) => {
     setSelectedCategory(category);
-    if (category === 'Todo' || category === 'Aportes') return;
+    if (category === 'Todo') {
+      if (forceRefresh) setReloadNonce((n) => n + 1);
+      return;
+    }
 
-    const existingMatches = allCombinedVideos.filter((v) => v.categories.includes(category));
-    const cacheKey = normalizeText(category);
-    if (existingMatches.length >= 8 || fetchedQueriesRef.current.has(cacheKey)) return;
+    const cacheKey = normalizeTopicText(category);
+    const cachedList = chipVideosMap[cacheKey];
+    if (!forceRefresh && fetchedQueriesRef.current.has(cacheKey) && cachedList && cachedList.length >= 6) {
+      return;
+    }
+
+    const chipConfig = resolvedTopicChips.find(
+      (c) => normalizeTopicText(c.label) === cacheKey
+    );
+    const queryStr = chipConfig?.query || category;
+    const freshness = chipConfig?.freshness || activeMenu.defaultFreshness;
 
     fetchedQueriesRef.current.add(cacheKey);
-    const rule = CURATED_TOPIC_RULES.find((r) => r.label === category);
-    const queryStr = rule ? rule.searchQuery : category;
-
     setIsRefreshingCategory(true);
+
     try {
-      const moreItems = await fetchFeedByQuery(queryStr, category);
+      const moreItems = await fetchFeedByTopic(queryStr, category, freshness);
+      setChipVideosMap((prev) => ({
+        ...prev,
+        [cacheKey]: moreItems,
+      }));
       if (moreItems.length > 0) {
         setDiscoverVideos((prev) => {
           const seen = new Set(prev.map((p) => p.id));
@@ -390,7 +472,7 @@ export function HomeFeedTab({
         });
       }
     } catch {
-      // Silencioso si ya hay elementos
+      fetchedQueriesRef.current.delete(cacheKey);
     } finally {
       setIsRefreshingCategory(false);
     }
@@ -417,7 +499,7 @@ export function HomeFeedTab({
 
   return (
     <div className="w-full space-y-4" onClick={() => openMenuId && setOpenMenuId(null)}>
-      {/* 1. Barra de Píldoras / Chips de Categorías Dinámicas (continua sobre #FFFFFF / #0F0F0F) */}
+      {/* 1. Barra de Etiquetas / Chips del Menú de Temas Activo */}
       <div className="sticky top-14 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-white/95 backdrop-blur-sm dark:bg-[#0F0F0F]/95">
         <div className="relative flex items-center">
           {canScrollLeft && (
@@ -436,28 +518,44 @@ export function HomeFeedTab({
           <div
             ref={chipsScrollRef}
             onScroll={handleChipsScroll}
-            className="flex items-center gap-3 overflow-x-auto no-scrollbar py-0.5 pr-10 flex-1"
+            className="flex items-center gap-3 overflow-x-auto no-scrollbar py-0.5 pr-20 flex-1"
           >
-            {categoryChips.map((chip) => {
-              const isSelected = selectedCategory === chip;
+            {categoryChips.map((item) => {
+              const isSelected = selectedCategory === item.key;
+              const tooltip = item.chip
+                ? item.chip.source === 'auto'
+                  ? `${item.chip.reason || 'Recomendado'} · Búsqueda: ${item.chip.query}`
+                  : `Fijo en "${activeMenu.name}" · Búsqueda: ${item.chip.query}`
+                : undefined;
+
               return (
                 <button
-                  key={chip}
+                  key={item.key}
                   type="button"
-                  onClick={() => void handleSelectCategory(chip)}
+                  title={tooltip}
+                  onClick={() => void handleSelectCategory(item.key)}
                   className={`shrink-0 rounded-lg px-3 py-1.5 text-[14px] font-medium leading-5 transition-colors cursor-pointer whitespace-nowrap ${
                     isSelected
                       ? 'bg-[#0F0F0F] text-white dark:bg-[#F1F1F1] dark:text-[#0F0F0F]'
                       : 'bg-[#F2F2F2] text-[#0F0F0F] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
                   }`}
                 >
-                  {chip}
+                  {item.label}
                 </button>
               );
             })}
           </div>
 
-          <div className="hidden sm:flex items-center absolute right-0 top-0 bottom-0 z-10 pl-6 bg-gradient-to-l from-white via-white/90 to-transparent dark:from-[#0F0F0F] dark:via-[#0F0F0F]/90">
+          <div className="hidden sm:flex items-center gap-1 absolute right-0 top-0 bottom-0 z-10 pl-6 bg-gradient-to-l from-white via-white/95 to-transparent dark:from-[#0F0F0F] dark:via-[#0F0F0F]/95">
+            <button
+              type="button"
+              onClick={() => void handleSelectCategory(selectedCategory, true)}
+              title={`Actualizar videos de "${selectedCategory}"`}
+              aria-label="Actualizar videos del tema activo"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white hover:bg-[#F2F2F2] text-[#606060] hover:text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1] dark:hover:bg-[#272727] transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isRefreshingCategory || isLoadingFeed ? 'animate-spin' : ''}`} />
+            </button>
             <button
               type="button"
               onClick={() => scrollChips('right')}
@@ -470,16 +568,16 @@ export function HomeFeedTab({
         </div>
       </div>
 
-      {/* Indicador sutil al ampliar una categoría */}
+      {/* Indicador sutil al cargar/actualizar una categoría */}
       {isRefreshingCategory && (
         <div className="flex items-center gap-2 text-xs text-[#606060] dark:text-[#AAAAAA]">
           <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#0F0F0F] dark:text-[#F1F1F1]" />
-          <span>Cargando más videos de {selectedCategory}...</span>
+          <span>Buscando lo más relevante y actual sobre {selectedCategory}...</span>
         </div>
       )}
 
       {/* 2. Estado de Carga (Skeleton 4 columnas) */}
-      {isLoadingFeed && allCombinedVideos.length === 0 ? (
+      {(isLoadingFeed || isRefreshingCategory) && filteredVideos.length === 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-8">
           {Array.from({ length: 12 }).map((_, idx) => (
             <div key={idx} className="space-y-3 animate-pulse">
@@ -511,15 +609,25 @@ export function HomeFeedTab({
       ) : filteredVideos.length === 0 ? (
         <div className="rounded-2xl border border-black/[0.08] bg-[#F8F8F8] dark:border-white/10 dark:bg-[#181818] p-10 text-center space-y-3 max-w-lg mx-auto my-8">
           <p className="text-sm font-medium text-[#0F0F0F] dark:text-[#F1F1F1]">
-            No hay videos en la categoría &ldquo;{selectedCategory}&rdquo; todavía.
+            No se encontraron videos recientes para &ldquo;{selectedCategory}&rdquo;.
           </p>
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('Todo')}
-            className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:hover:bg-[#D9D9D9] text-white px-5 py-2 text-xs font-medium transition-colors cursor-pointer"
-          >
-            Ver todo el inicio
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSelectCategory(selectedCategory, true)}
+              className="inline-flex items-center gap-2 rounded-full border border-black/15 dark:border-white/15 px-4 py-2 text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Reintentar búsqueda</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('Todo')}
+              className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:hover:bg-[#D9D9D9] text-white px-5 py-2 text-xs font-medium transition-colors cursor-pointer"
+            >
+              Ver todo el inicio
+            </button>
+          </div>
         </div>
       ) : (
         /* 3. Cuadrícula principal de 4 videos por fila (Estilo YouTube Inicio) */

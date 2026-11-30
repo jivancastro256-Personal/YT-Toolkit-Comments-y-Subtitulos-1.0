@@ -20,7 +20,14 @@ import {
   PauCommentsLimit,
   PauAnalysisResult,
   MobilePlayerSkinRecord,
+  HomeTopicFreshness,
+  HomeTopicMenu,
+  HomeTopicMenuItem,
 } from './types';
+import {
+  DEFAULT_HOME_TOPIC_MENUS,
+  emitHomeTopicMenusChanged,
+} from './home-topic-menus';
 
 function isValidDurationLabel(val?: string | null): val is string {
   if (!val || typeof val !== 'string') return false;
@@ -359,6 +366,81 @@ function mapMobileSkinFromRow(row: Record<string, any>): MobilePlayerSkinRecord 
     createdAt: toMs(row.created_at ?? row.createdAt),
     updatedAt: toMs(row.updated_at ?? row.updatedAt),
   };
+}
+
+function normalizeFreshnessValue(raw: unknown): HomeTopicFreshness {
+  if (
+    raw === 'recent_relevant' ||
+    raw === 'week_popular' ||
+    raw === 'month_views' ||
+    raw === 'newest' ||
+    raw === 'relevance'
+  ) {
+    return raw;
+  }
+  return 'recent_relevant';
+}
+
+function mapHomeTopicMenuItem(raw: any, index: number): HomeTopicMenuItem {
+  const label = String(raw?.label ?? '').trim();
+  const query = String(raw?.query ?? label).trim() || label;
+  return {
+    id: String(raw?.id || `topic-${index}-${Date.now()}`),
+    label,
+    query,
+    freshness: raw?.freshness ? normalizeFreshnessValue(raw.freshness) : undefined,
+  };
+}
+
+function mapHomeTopicMenuFromRow(row: Record<string, any>): HomeTopicMenu {
+  const rawItems = Array.isArray(row.items) ? row.items : [];
+  return {
+    id: String(row.id ?? `menu-${Date.now()}`),
+    name: String(row.name ?? 'Menú de Temas'),
+    isActive: Boolean(row.is_active ?? row.isActive),
+    autoFillToMin:
+      row.auto_fill_to_min === undefined && row.autoFillToMin === undefined
+        ? true
+        : Boolean(row.auto_fill_to_min ?? row.autoFillToMin),
+    minItems: Math.max(1, Number(row.min_items ?? row.minItems ?? 8) || 8),
+    defaultFreshness: normalizeFreshnessValue(row.default_freshness ?? row.defaultFreshness),
+    items: rawItems
+      .map((it: any, idx: number) => mapHomeTopicMenuItem(it, idx))
+      .filter((it) => Boolean(it.label)),
+    createdAt: toMs(row.created_at ?? row.createdAt),
+    updatedAt: toMs(row.updated_at ?? row.updatedAt),
+  };
+}
+
+function mapHomeTopicMenuToRow(menu: HomeTopicMenu): Record<string, any> {
+  return {
+    id: menu.id,
+    name: menu.name,
+    is_active: Boolean(menu.isActive),
+    auto_fill_to_min: Boolean(menu.autoFillToMin),
+    min_items: Math.max(1, Number(menu.minItems) || 8),
+    default_freshness: normalizeFreshnessValue(menu.defaultFreshness),
+    items: (menu.items || []).map((it, idx) => ({
+      id: it.id || `topic-${idx}`,
+      label: it.label.trim(),
+      query: (it.query || it.label).trim(),
+      ...(it.freshness ? { freshness: it.freshness } : {}),
+    })),
+    created_at: toIso(menu.createdAt),
+    updated_at: toIso(menu.updatedAt),
+  };
+}
+
+function isMissingRelationError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const msg = (error.message || '').toLowerCase();
+  return (
+    error.code === '42P01' ||
+    error.code === 'PGRST205' ||
+    msg.includes('does not exist') ||
+    msg.includes('could not find the table') ||
+    msg.includes('relation')
+  );
 }
 
 const DEFAULT_FALLBACK_MOBILE_SKINS: MobilePlayerSkinRecord[] = [
@@ -1737,6 +1819,195 @@ export class SupabaseContentRepository implements IContentRepository {
     return this.getMobilePlayerSkins();
   }
 
+  // ------------------------- Menús de Temas (Inicio) -------------------------
+  private async readFallbackHomeTopicMenus(): Promise<HomeTopicMenu[]> {
+    const stored = await this.getSetting<unknown>('home_topic_menus_fallback');
+    if (Array.isArray(stored) && stored.length > 0) {
+      return stored.map((item: any) => mapHomeTopicMenuFromRow(item));
+    }
+    return DEFAULT_HOME_TOPIC_MENUS.map((m) => ({
+      ...m,
+      items: m.items.map((it) => ({ ...it })),
+    }));
+  }
+
+  private async writeFallbackHomeTopicMenus(menus: HomeTopicMenu[]): Promise<void> {
+    await this.setSetting('home_topic_menus_fallback', menus);
+  }
+
+  async getHomeTopicMenus(): Promise<HomeTopicMenu[]> {
+    const { data, error } = await this.supabase
+      .from('home_topic_menus')
+      .select('*')
+      .order('is_active', { ascending: false })
+      .order('updated_at', { ascending: false });
+
+    if (error) {
+      if (isMissingRelationError(error)) {
+        return this.readFallbackHomeTopicMenus();
+      }
+      console.warn('Error leyendo home_topic_menus en Supabase:', error.message);
+      return this.readFallbackHomeTopicMenus();
+    }
+
+    if (!data || data.length === 0) {
+      const fallbackMenus = await this.readFallbackHomeTopicMenus();
+      const seedRows = fallbackMenus.map((m) =>
+        mapHomeTopicMenuToRow({
+          ...m,
+          createdAt: m.createdAt || Date.now(),
+          updatedAt: m.updatedAt || Date.now(),
+        })
+      );
+      if (seedRows.length > 0) {
+        const { error: seedErr } = await this.supabase
+          .from('home_topic_menus')
+          .upsert(seedRows, { onConflict: 'id' });
+        if (seedErr) {
+          console.warn('No se pudo sembrar home_topic_menus:', seedErr.message);
+        }
+      }
+      return fallbackMenus;
+    }
+
+    const mapped = data.map(mapHomeTopicMenuFromRow);
+    // Garantizar que al menos un menú figure activo
+    if (!mapped.some((m) => m.isActive) && mapped.length > 0) {
+      mapped[0] = { ...mapped[0], isActive: true };
+    }
+    return mapped;
+  }
+
+  async getActiveHomeTopicMenu(): Promise<HomeTopicMenu> {
+    const menus = await this.getHomeTopicMenus();
+    return menus.find((m) => m.isActive) || menus[0] || DEFAULT_HOME_TOPIC_MENUS[0];
+  }
+
+  async saveHomeTopicMenu(menu: HomeTopicMenu): Promise<HomeTopicMenu[]> {
+    const now = Date.now();
+    const normalized: HomeTopicMenu = {
+      ...menu,
+      name: menu.name.trim() || 'Menú sin título',
+      minItems: Math.max(1, Math.min(20, Number(menu.minItems) || 8)),
+      defaultFreshness: normalizeFreshnessValue(menu.defaultFreshness),
+      items: (menu.items || [])
+        .map((it, idx) => mapHomeTopicMenuItem(it, idx))
+        .filter((it) => Boolean(it.label)),
+      createdAt: menu.createdAt || now,
+      updatedAt: now,
+    };
+
+    const currentMenus = await this.getHomeTopicMenus();
+    const exists = currentMenus.some((m) => m.id === normalized.id);
+    const updatedList = exists
+      ? currentMenus.map((m) =>
+          m.id === normalized.id
+            ? normalized
+            : normalized.isActive
+              ? { ...m, isActive: false }
+              : m
+        )
+      : [
+          ...currentMenus.map((m) => (normalized.isActive ? { ...m, isActive: false } : m)),
+          normalized,
+        ];
+
+    if (!updatedList.some((m) => m.isActive) && updatedList.length > 0) {
+      updatedList[0] = { ...updatedList[0], isActive: true };
+    }
+
+    await this.writeFallbackHomeTopicMenus(updatedList);
+
+    if (normalized.isActive) {
+      await this.supabase
+        .from('home_topic_menus')
+        .update({ is_active: false, updated_at: toIso(now) })
+        .neq('id', normalized.id);
+    }
+
+    const { error } = await this.supabase
+      .from('home_topic_menus')
+      .upsert(mapHomeTopicMenuToRow(normalized), { onConflict: 'id' });
+
+    if (error && !isMissingRelationError(error)) {
+      console.warn(`Error guardando menú de temas "${normalized.id}":`, error.message);
+    }
+
+    emitHomeTopicMenusChanged(updatedList.find((m) => m.isActive)?.id);
+    return this.getHomeTopicMenus();
+  }
+
+  async setActiveHomeTopicMenu(menuId: string): Promise<HomeTopicMenu[]> {
+    const now = Date.now();
+    const menus = await this.getHomeTopicMenus();
+    const updatedList = menus.map((m) => ({
+      ...m,
+      isActive: m.id === menuId,
+      updatedAt: m.id === menuId ? now : m.updatedAt,
+    }));
+
+    await this.writeFallbackHomeTopicMenus(updatedList);
+
+    const { error: resetErr } = await this.supabase
+      .from('home_topic_menus')
+      .update({ is_active: false })
+      .neq('id', menuId);
+
+    if (!resetErr) {
+      const { error: actErr } = await this.supabase
+        .from('home_topic_menus')
+        .update({ is_active: true, updated_at: toIso(now) })
+        .eq('id', menuId);
+
+      if (actErr && !isMissingRelationError(actErr)) {
+        console.warn(`Error activando menú "${menuId}":`, actErr.message);
+      }
+    } else if (!isMissingRelationError(resetErr)) {
+      console.warn(`Error desactivando otros menús de temas:`, resetErr.message);
+    }
+
+    emitHomeTopicMenusChanged(menuId);
+    return this.getHomeTopicMenus();
+  }
+
+  async deleteHomeTopicMenu(menuId: string): Promise<HomeTopicMenu[]> {
+    const menus = await this.getHomeTopicMenus();
+    const remaining = menus.filter((m) => m.id !== menuId);
+    const nextList =
+      remaining.length > 0
+        ? remaining
+        : DEFAULT_HOME_TOPIC_MENUS.map((m) => ({
+            ...m,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          }));
+
+    if (!nextList.some((m) => m.isActive) && nextList.length > 0) {
+      nextList[0] = { ...nextList[0], isActive: true, updatedAt: Date.now() };
+    }
+
+    await this.writeFallbackHomeTopicMenus(nextList);
+
+    const { error } = await this.supabase
+      .from('home_topic_menus')
+      .delete()
+      .eq('id', menuId);
+
+    if (!error) {
+      const activeMenu = nextList.find((m) => m.isActive);
+      if (activeMenu) {
+        await this.supabase
+          .from('home_topic_menus')
+          .upsert(mapHomeTopicMenuToRow(activeMenu), { onConflict: 'id' });
+      }
+    } else if (!isMissingRelationError(error)) {
+      console.warn(`Error eliminando menú de temas "${menuId}":`, error.message);
+    }
+
+    emitHomeTopicMenusChanged(nextList.find((m) => m.isActive)?.id);
+    return this.getHomeTopicMenus();
+  }
+
   // ------------------------- Respaldo Completo JSON -------------------------
   async exportFullBackupData(): Promise<Record<string, unknown[]>> {
     const [
@@ -1756,6 +2027,7 @@ export class SupabaseContentRepository implements IContentRepository {
       app_settings_res,
       pau_video_states_res,
       mobile_player_skins_res,
+      home_topic_menus,
     ] = await Promise.all([
       this.getAllVideos(),
       this.supabase
@@ -1777,6 +2049,7 @@ export class SupabaseContentRepository implements IContentRepository {
       this.supabase.from('app_settings').select('*'),
       this.supabase.from('pau_video_states').select('*'),
       this.supabase.from('mobile_player_skins').select('*').order('sort_order', { ascending: true }),
+      this.getHomeTopicMenus(),
     ]);
 
     return {
@@ -1796,6 +2069,7 @@ export class SupabaseContentRepository implements IContentRepository {
       app_settings: app_settings_res.data || [],
       pau_video_states: (pau_video_states_res.data || []).map(mapPauStateFromRow),
       mobile_player_skins: (mobile_player_skins_res.data || []).map(mapMobileSkinFromRow),
+      home_topic_menus,
     };
   }
 
@@ -1910,6 +2184,19 @@ export class SupabaseContentRepository implements IContentRepository {
         .from('mobile_player_skins')
         .upsert(rows, { onConflict: 'id' });
       counts.mobile_player_skins = rows.length;
+    }
+
+    if (Array.isArray(tables.home_topic_menus) && tables.home_topic_menus.length > 0) {
+      const menus = (tables.home_topic_menus as any[]).map(mapHomeTopicMenuFromRow);
+      await this.writeFallbackHomeTopicMenus(menus);
+      const rows = menus.map(mapHomeTopicMenuToRow);
+      const { error } = await this.supabase
+        .from('home_topic_menus')
+        .upsert(rows, { onConflict: 'id' });
+      if (error && !isMissingRelationError(error)) {
+        console.warn('Error restaurando home_topic_menus:', error.message);
+      }
+      counts.home_topic_menus = rows.length;
     }
 
     // 2. Tablas dependientes (con Foreign Keys)

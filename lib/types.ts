@@ -348,6 +348,13 @@ export interface IContentRepository {
   getMobilePlayerSkins(): Promise<MobilePlayerSkinRecord[]>;
   getActiveMobilePlayerSkin(): Promise<MobilePlayerSkinRecord | null>;
   setActiveMobilePlayerSkin(skinId: string): Promise<MobilePlayerSkinRecord[]>;
+
+  // Menús de Temas de la pantalla Inicio (home_topic_menus)
+  getHomeTopicMenus(): Promise<HomeTopicMenu[]>;
+  getActiveHomeTopicMenu(): Promise<HomeTopicMenu>;
+  saveHomeTopicMenu(menu: HomeTopicMenu): Promise<HomeTopicMenu[]>;
+  setActiveHomeTopicMenu(menuId: string): Promise<HomeTopicMenu[]>;
+  deleteHomeTopicMenu(menuId: string): Promise<HomeTopicMenu[]>;
 }
 
 export interface MobilePlayerSkinConfig {
@@ -369,6 +376,32 @@ export interface MobilePlayerSkinRecord {
   isEnabled: boolean;
   sortOrder: number;
   config: MobilePlayerSkinConfig;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type HomeTopicFreshness =
+  | 'recent_relevant'
+  | 'week_popular'
+  | 'month_views'
+  | 'newest'
+  | 'relevance';
+
+export interface HomeTopicMenuItem {
+  id: string;
+  label: string;
+  query: string;
+  freshness?: HomeTopicFreshness;
+}
+
+export interface HomeTopicMenu {
+  id: string;
+  name: string;
+  isActive: boolean;
+  autoFillToMin: boolean;
+  minItems: number;
+  defaultFreshness: HomeTopicFreshness;
+  items: HomeTopicMenuItem[];
   createdAt: number;
   updatedAt: number;
 }
