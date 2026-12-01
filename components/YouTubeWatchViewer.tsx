@@ -42,6 +42,7 @@ import {
   ArrowDown,
   GripVertical,
   MoreVertical,
+  RefreshCw,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -73,6 +74,9 @@ import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-a
 import { formatDuration, parseDurationTextToSeconds } from '@/lib/youtube';
 import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
 import { useNativeAndroidPlaybackSync } from '@/lib/useNativeAndroidPlaybackSync';
+import { DefaultMobileBottomFabs, DefaultMobilePipOverlay } from './DefaultMobileWatchControls';
+import { FloatingPipRect, clampPipRect, getDefaultPipRect } from '@/lib/floating-pip';
+import { setNativeAndroidFullscreen } from '@/lib/native-android';
 
 interface YouTubeWatchViewerProps {
   video: YouTubeSearchResultItem;
@@ -219,17 +223,37 @@ export function YouTubeWatchViewer({
     setIsPlaylistAutoplay(playlistContext?.autoplayNext ?? true);
   }
 
-  const { activeSkin, isLandscape, isYoutubeMobileSkinActive, isReproductorMobileSkinActive } =
-    useMobilePlayerSkin();
+  const {
+    activeSkin,
+    isMobileViewport,
+    isLandscape,
+    isYoutubeMobileSkinActive,
+    isReproductorMobileSkinActive,
+  } = useMobilePlayerSkin();
+  const isDefaultMobileView =
+    isMobileViewport && !isYoutubeMobileSkinActive && !isReproductorMobileSkinActive;
+  const isDefaultMobileMinimized = isDefaultMobileView && isMinimized;
+  const isDefaultMobileFullscreen = isDefaultMobileView && isLandscape && !isMinimized;
+  const isDefaultMobilePortraitExpanded =
+    isDefaultMobileView && !isMinimized && !isLandscape;
+
   const [relatedVideos, setRelatedVideos] = useState<YouTubeSearchResultItem[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState<boolean>(false);
   const [hasMoreRelated, setHasMoreRelated] = useState<boolean>(false);
   const [isLoadingMoreRelated, setIsLoadingMoreRelated] = useState<boolean>(false);
   const [autoplayNext, setAutoplayNext] = useState<boolean>(false);
   const currentVideoIdRef = useRef<string>(currentVideo.id);
+  const relatedVideosRef = useRef<YouTubeSearchResultItem[]>(relatedVideos);
+  const autoplayNextRef = useRef<boolean>(autoplayNext);
   useEffect(() => {
     currentVideoIdRef.current = currentVideo.id;
   }, [currentVideo.id]);
+  useEffect(() => {
+    relatedVideosRef.current = relatedVideos;
+  }, [relatedVideos]);
+  useEffect(() => {
+    autoplayNextRef.current = autoplayNext;
+  }, [autoplayNext]);
 
   // Índice efectivo del video actual dentro de la lista de reproducción
   const effectivePlaylistIndex = useMemo(() => {
@@ -369,6 +393,48 @@ export function YouTubeWatchViewer({
   const [desktopYtReady, setDesktopYtReady] = useState(false);
   const [isDefaultPlaying, setIsDefaultPlaying] = useState(true);
   const [relatedFilter, setRelatedFilter] = useState<'all' | 'channel'>('all');
+  const [isMobilePauExpanded, setIsMobilePauExpanded] = useState(false);
+  const [isMobileCommentsExpanded, setIsMobileCommentsExpanded] = useState(false);
+  const [prevMobileWatchVideoId, setPrevMobileWatchVideoId] = useState(currentVideo.id);
+  if (currentVideo.id !== prevMobileWatchVideoId) {
+    setPrevMobileWatchVideoId(currentVideo.id);
+    setIsMobilePauExpanded(false);
+    setIsMobileCommentsExpanded(false);
+  }
+
+  const [defaultPipRect, setDefaultPipRect] = useState<FloatingPipRect | null>(null);
+  const prevDefaultMinimizedRef = useRef(isDefaultMobileMinimized);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isDefaultMobileMinimized && (!prevDefaultMinimizedRef.current || !defaultPipRect)) {
+      setDefaultPipRect(getDefaultPipRect(window.innerWidth, window.innerHeight));
+    }
+    prevDefaultMinimizedRef.current = isDefaultMobileMinimized;
+  }, [isDefaultMobileMinimized, defaultPipRect]);
+
+  useEffect(() => {
+    if (!isDefaultMobileMinimized || typeof window === 'undefined') return;
+    const handleResize = () => {
+      setDefaultPipRect((prev) => {
+        if (!prev) return getDefaultPipRect(window.innerWidth, window.innerHeight);
+        return clampPipRect(prev.x, prev.y, prev.width, window.innerWidth, window.innerHeight);
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [isDefaultMobileMinimized]);
+
+  useEffect(() => {
+    if (!isDefaultMobileView) return;
+    void setNativeAndroidFullscreen(isDefaultMobileFullscreen);
+    return () => {
+      if (isDefaultMobileFullscreen) {
+        void setNativeAndroidFullscreen(false);
+      }
+    };
+  }, [isDefaultMobileView, isDefaultMobileFullscreen]);
+
   const handlePlaylistEndedNextRef = useRef(handlePlaylistEndedNext);
   handlePlaylistEndedNextRef.current = handlePlaylistEndedNext;
 
@@ -434,7 +500,12 @@ export function YouTubeWatchViewer({
               setIsDefaultPlaying(false);
             }
             if (event.data === 0) {
-              handlePlaylistEndedNextRef.current();
+              if (!handlePlaylistEndedNextRef.current() && autoplayNextRef.current) {
+                const nextRel = relatedVideosRef.current[0];
+                if (nextRel) {
+                  setCurrentVideo(nextRel);
+                }
+              }
             } else if (event.data === 1) {
               const dur = Math.round(event.target?.getDuration?.() || 0);
               const activeVid = currentVideoIdRef.current;
@@ -534,6 +605,9 @@ export function YouTubeWatchViewer({
         onBackToResults();
       }
     },
+    onMaximizePlayer: () => {
+      onMinimizedChange?.(false);
+    },
   });
 
   useEffect(() => {
@@ -595,10 +669,10 @@ export function YouTubeWatchViewer({
 
   // Scroll instantáneo al tope al cargar el visor del video (solo cuando no está minimizado en toda la app)
   useEffect(() => {
-    if ((isReproductorMobileSkinActive || isYoutubeMobileSkinActive) && isMinimized) return;
+    if (isMobileViewport && isMinimized) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.documentElement.scrollTo({ top: 0, behavior: 'instant' });
-  }, [currentVideo.id, isReproductorMobileSkinActive, isYoutubeMobileSkinActive, isMinimized]);
+  }, [currentVideo.id, isMobileViewport, isMinimized]);
 
   // Metadatos profundos (trae la descripción original íntegra y tags completos de YouTube)
   const [fullMetadata, setFullMetadata] = useState<YouTubeVideoMetadata | null>(null);
@@ -1750,133 +1824,333 @@ export function YouTubeWatchViewer({
         )
       : relatedVideos;
 
+  const displayedCommentCount =
+    officialCommentTotal > 0 ? officialCommentTotal : comments.length;
+  const topPreviewComment = sortedComments[0];
+
+  const activePipRect =
+    defaultPipRect ||
+    (typeof window !== 'undefined'
+      ? getDefaultPipRect(window.innerWidth, window.innerHeight)
+      : { x: 140, y: 500, width: 234 });
+  const activePipHeight = Math.round((activePipRect.width * 9) / 16);
+  const floatingPipStyle: React.CSSProperties | undefined = isDefaultMobileMinimized
+    ? {
+        position: 'fixed',
+        left: activePipRect.x,
+        top: activePipRect.y,
+        width: activePipRect.width,
+        height: activePipHeight,
+        transition: 'none',
+      }
+    : undefined;
+
   return (
-    <div className="space-y-3 w-full">
-      {/* 1. Barra superior discreta de retorno */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onBackToResults}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-3 py-1 text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>
-            {activePlaylist
-              ? 'Volver a la lista de reproducción'
-              : 'Volver'}
-          </span>
-        </button>
+    <div
+      className={
+        isDefaultMobileMinimized
+          ? 'fixed inset-0 z-40 pointer-events-none'
+          : isDefaultMobileFullscreen
+          ? 'fixed inset-0 z-50 h-[100dvh] w-screen bg-black overflow-hidden'
+          : isDefaultMobilePortraitExpanded
+          ? 'w-full bg-white dark:bg-[#0F0F0F]'
+          : 'space-y-3 w-full'
+      }
+    >
+      {/* 1. Barra superior discreta de retorno (oculta en vista móvil por defecto) */}
+      {!isDefaultMobileView && (
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onBackToResults}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-3 py-1 text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>
+              {activePlaylist
+                ? 'Volver a la lista de reproducción'
+                : 'Volver'}
+            </span>
+          </button>
 
-        <a
-          href={`https://www.youtube.com/watch?v=${currentVideo.id}`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-white transition-colors"
-        >
-          <span>Abrir en YouTube</span>
-          <ExternalLink className="h-3.5 w-3.5" />
-        </a>
-      </div>
+          <a
+            href={`https://www.youtube.com/watch?v=${currentVideo.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-white transition-colors"
+          >
+            <span>Abrir en YouTube</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      )}
 
-      {/* DISEÑO 2 COLUMNAS ESTILO IMAGEN 2 (YouTube Watch PC) */}
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
+      {/* DISEÑO 2 COLUMNAS (PC) / DISEÑO MÓVIL FIJO POR DEFECTO */}
+      <div
+        className={
+          isDefaultMobileMinimized
+            ? 'pointer-events-none'
+            : isDefaultMobileFullscreen
+            ? 'w-full h-full'
+            : 'flex flex-col lg:flex-row gap-6 items-start'
+        }
+      >
         {/* COLUMNA PRINCIPAL (IZQUIERDA): Reproductor + Título + Canal + Descripción + PAU + Comentarios */}
-        <div className="flex-1 min-w-0 w-full space-y-3">
-          {/* 2. REPRODUCTOR NATIVO DE YOUTUBE (limpio, sin máscaras ni botones superpuestos) */}
-          <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black">
+        <div
+          className={
+            isDefaultMobileMinimized
+              ? 'pointer-events-none'
+              : isDefaultMobileFullscreen
+              ? 'w-full h-full'
+              : isDefaultMobilePortraitExpanded
+              ? 'w-full min-w-0'
+              : 'flex-1 min-w-0 w-full space-y-3'
+          }
+        >
+          {/* 2. REPRODUCTOR NATIVO ÚNICO CONTINUO (cero máscara en modo expandido; PiP interactivo solo al minimizar) */}
+          <div
+            style={floatingPipStyle}
+            onClick={
+              isDefaultMobileMinimized
+                ? (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                : undefined
+            }
+            className={
+              isDefaultMobileFullscreen
+                ? 'fixed inset-0 z-50 h-[100dvh] w-screen bg-black border-0 outline-none overflow-hidden pointer-events-auto'
+                : isDefaultMobileMinimized
+                ? 'fixed z-40 rounded-xl overflow-hidden bg-black shadow-[0_10px_32px_rgba(0,0,0,0.45)] ring-1 ring-white/15 pointer-events-auto touch-none'
+                : isDefaultMobilePortraitExpanded
+                ? 'fixed top-14 left-0 right-0 z-30 aspect-video w-full rounded-none bg-black border-0 outline-none overflow-hidden'
+                : 'relative aspect-video w-full rounded-xl overflow-hidden bg-black'
+            }
+          >
             <div
               ref={desktopPlayerWrapperRef}
-              className="absolute inset-0 h-full w-full bg-black [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border-0"
+              className={`h-full w-full bg-black [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border-0 ${
+                isDefaultMobileMinimized ? '[&_iframe]:pointer-events-none' : ''
+              }`}
             />
+
+            {isDefaultMobileMinimized && (
+              <DefaultMobilePipOverlay
+                pipRect={defaultPipRect}
+                onPipRectChange={setDefaultPipRect}
+                isPlaying={isDefaultPlaying}
+                onTogglePlayPause={() => {
+                  const player = desktopYtPlayerRef.current;
+                  if (isDefaultPlaying) {
+                    player?.pauseVideo?.();
+                    setIsDefaultPlaying(false);
+                  } else {
+                    player?.playVideo?.();
+                    setIsDefaultPlaying(true);
+                  }
+                }}
+                onPrevTrack={() => {
+                  if (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) {
+                    handlePlaylistPrev();
+                  } else {
+                    desktopYtPlayerRef.current?.seekTo?.(0, true);
+                  }
+                }}
+                onNextTrack={() => {
+                  if (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) {
+                    handlePlaylistNext();
+                  } else if (relatedVideosRef.current[0]) {
+                    setCurrentVideo(relatedVideosRef.current[0]);
+                  }
+                }}
+                onMaximize={() => onMinimizedChange?.(false)}
+                onClose={() => {
+                  try {
+                    desktopYtPlayerRef.current?.pauseVideo?.();
+                  } catch {
+                    // ignore
+                  }
+                  if (onClosePlayer) {
+                    onClosePlayer();
+                  } else {
+                    onBackToResults();
+                  }
+                }}
+              />
+            )}
           </div>
 
-          {/* 3. TÍTULO Y DATOS DEL CANAL (Monocromático estilo Imagen 2, sin Me gusta / Compartir) */}
-          <div className="space-y-3">
-            <h1 className="text-[18px] sm:text-[20px] font-bold text-[#0F0F0F] dark:text-white font-heading leading-[28px]">
-              {fullMetadata?.title || currentVideo.title}
-            </h1>
+          {/* Espaciador exacto 16:9 cuando el reproductor está fijo arriba en móvil vertical */}
+          {isDefaultMobilePortraitExpanded && (
+            <div className="w-full aspect-video shrink-0" aria-hidden="true" />
+          )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* Fila única de usuario / canal */}
-              <div
-                onClick={() => {
-                  if (!onOpenChannel) return;
-                  const target =
-                    fullMetadata?.channelUrl ||
-                    fullMetadata?.channelId ||
-                    currentVideo.channelUrl ||
-                    currentVideo.channelId ||
-                    activeChannelName;
-                  onOpenChannel(target);
-                }}
-                className={`flex items-center gap-3 min-w-0 ${onOpenChannel ? 'cursor-pointer group' : ''}`}
-                title={onOpenChannel ? `Ver canal de ${activeChannelName}` : undefined}
+          {/* CONTENIDO DEBAJO DEL VIDEO (Oculto cuando está minimizado flotando o en horizontal fullscreen) */}
+          <div
+            className={
+              isDefaultMobileMinimized || isDefaultMobileFullscreen
+                ? 'hidden'
+                : isDefaultMobilePortraitExpanded
+                ? 'px-3.5 pt-3 space-y-3'
+                : 'space-y-3'
+            }
+          >
+            {/* 3. TÍTULO, CANAL Y ACCIONES */}
+            <div className="space-y-3">
+              <h1
+                className={
+                  isDefaultMobileView
+                    ? 'text-[18px] font-bold text-[#0F0F0F] dark:text-white font-heading leading-[1.3] tracking-tight'
+                    : 'text-[18px] sm:text-[20px] font-bold text-[#0F0F0F] dark:text-white font-heading leading-[28px]'
+                }
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1] font-bold text-sm shrink-0 group-hover:bg-[#D9D9D9] dark:group-hover:bg-[#3F3F3F] transition-colors">
-                  <User className="h-5 w-5 text-[#606060] dark:text-[#F1F1F1]" />
+                {fullMetadata?.title || currentVideo.title}
+              </h1>
+
+              <div
+                className={
+                  isDefaultMobileView
+                    ? 'flex flex-col gap-2.5'
+                    : 'flex flex-wrap items-center justify-between gap-3'
+                }
+              >
+                {/* Fila única de usuario / canal */}
+                <div
+                  onClick={() => {
+                    if (!onOpenChannel) return;
+                    const target =
+                      fullMetadata?.channelUrl ||
+                      fullMetadata?.channelId ||
+                      currentVideo.channelUrl ||
+                      currentVideo.channelId ||
+                      activeChannelName;
+                    onOpenChannel(target);
+                  }}
+                  className={`flex items-center gap-2.5 sm:gap-3 min-w-0 ${onOpenChannel ? 'cursor-pointer group' : ''}`}
+                  title={onOpenChannel ? `Ver canal de ${activeChannelName}` : undefined}
+                >
+                  <div
+                    className={`flex items-center justify-center rounded-full bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1] font-bold text-sm shrink-0 group-hover:bg-[#D9D9D9] dark:group-hover:bg-[#3F3F3F] transition-colors ${
+                      isDefaultMobileView ? 'h-9 w-9' : 'h-10 w-10'
+                    }`}
+                  >
+                    <User
+                      className={`${
+                        isDefaultMobileView ? 'h-4 w-4' : 'h-5 w-5'
+                      } text-[#606060] dark:text-[#F1F1F1]`}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <span
+                      className={`font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] block truncate leading-tight ${
+                        isDefaultMobileView ? 'text-sm' : 'text-[16px]'
+                      }`}
+                    >
+                      {activeChannelName}
+                    </span>
+                    <span className="text-[11px] sm:text-[12px] text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1 mt-0.5">
+                      {isDefaultMobileView && onOpenChannel ? (
+                        <span>Toca para ver videos del canal</span>
+                      ) : (
+                        <>
+                          <span>Canal de YouTube</span>
+                          {onOpenChannel && (
+                            <span className="text-[12px] text-[#606060] group-hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:group-hover:text-white font-medium">
+                              · Ver canal
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </span>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <span className="text-[16px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] block truncate leading-tight">
-                    {activeChannelName}
-                  </span>
-                  <span className="text-[12px] text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1 mt-0.5">
-                    <span>Canal de YouTube</span>
-                    {onOpenChannel && (
-                      <span className="text-[12px] text-[#606060] group-hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:group-hover:text-white font-medium">
-                        · Ver canal
-                      </span>
+
+                {/* Acciones propias del Toolkit: compactas al ancho en móvil, píldoras estándar en PC */}
+                <div
+                  className={
+                    isDefaultMobileView
+                      ? 'flex items-center gap-1.5 w-full'
+                      : 'flex flex-wrap items-center gap-2 shrink-0'
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={handleToggleFavorite}
+                    disabled={isSavingFavorite}
+                    className={`inline-flex items-center justify-center transition-all cursor-pointer rounded-full font-medium ${
+                      isDefaultMobileView
+                        ? 'flex-1 min-w-0 gap-1 px-2 py-2 text-[11px]'
+                        : 'gap-1.5 px-4 h-9 text-[14px]'
+                    } ${
+                      isFavorite
+                        ? 'bg-[#0F0F0F] text-white hover:bg-[#272727] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:hover:bg-[#D9D9D9]'
+                        : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
+                    }`}
+                    title={isFavorite ? 'Quitar de Favoritos' : 'Agregar a tus videos favoritos'}
+                  >
+                    <Star
+                      className={`shrink-0 ${isDefaultMobileView ? 'h-3.5 w-3.5' : 'h-4 w-4'} ${
+                        isFavorite
+                          ? 'fill-current text-amber-400 dark:text-amber-500'
+                          : 'text-[#0F0F0F] dark:text-[#F1F1F1]'
+                      }`}
+                    />
+                    <span className="truncate">{isFavorite ? 'En Favoritos' : 'Favorito'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenPlaylistModal}
+                    className={`inline-flex items-center justify-center rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] font-medium text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer ${
+                      isDefaultMobileView
+                        ? 'flex-[1.15] min-w-0 gap-1 px-1.5 py-2 text-[11px]'
+                        : 'gap-1.5 px-4 h-9 text-[14px]'
+                    }`}
+                    title="Añadir este video a una lista de reproducción continua"
+                  >
+                    <ListPlus
+                      className={`shrink-0 ${
+                        isDefaultMobileView ? 'h-3.5 w-3.5' : 'h-4 w-4'
+                      } text-[#0F0F0F] dark:text-[#F1F1F1]`}
+                    />
+                    <span className="truncate">Guardar en lista</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyVideoLink}
+                    title="Copiar enlace directo de este video"
+                    className={`inline-flex items-center justify-center rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] font-medium text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer ${
+                      isDefaultMobileView
+                        ? 'flex-1 min-w-0 gap-1 px-2 py-2 text-[11px]'
+                        : 'gap-1.5 px-4 h-9 text-[14px]'
+                    }`}
+                  >
+                    {copiedVideoLink ? (
+                      <>
+                        <Check
+                          className={`shrink-0 ${
+                            isDefaultMobileView ? 'h-3.5 w-3.5' : 'h-4 w-4'
+                          } text-emerald-600 dark:text-emerald-400 stroke-[2.5]`}
+                        />
+                        <span className="truncate text-emerald-600 dark:text-emerald-400">
+                          ¡Copiado!
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy
+                          className={`shrink-0 ${
+                            isDefaultMobileView ? 'h-3.5 w-3.5' : 'h-4 w-4'
+                          } text-[#0F0F0F] dark:text-[#F1F1F1]`}
+                        />
+                        <span className="truncate">Copiar enlace</span>
+                      </>
                     )}
-                  </span>
+                  </button>
                 </div>
               </div>
-
-              {/* Acciones propias del Toolkit en píldoras #F2F2F2 monocromáticas */}
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleToggleFavorite}
-                  disabled={isSavingFavorite}
-                  className={`inline-flex items-center gap-1.5 px-4 h-9 rounded-full text-[14px] font-medium transition-all cursor-pointer ${
-                    isFavorite
-                      ? 'bg-[#0F0F0F] text-white hover:bg-[#272727] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:hover:bg-[#D9D9D9]'
-                      : 'bg-[#F2F2F2] hover:bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1] dark:hover:bg-[#3F3F3F]'
-                  }`}
-                  title={isFavorite ? 'Quitar de Favoritos' : 'Agregar a tus videos favoritos'}
-                >
-                  <Star className={`h-4 w-4 ${isFavorite ? 'fill-current text-amber-400 dark:text-amber-500' : 'text-[#0F0F0F] dark:text-[#F1F1F1]'}`} />
-                  <span>{isFavorite ? 'En Favoritos' : 'Favorito'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleOpenPlaylistModal}
-                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] text-[14px] font-medium text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
-                  title="Añadir este video a una lista de reproducción continua"
-                >
-                  <ListPlus className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
-                  <span>Guardar en lista</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleCopyVideoLink}
-                  title="Copiar enlace directo de este video"
-                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:hover:bg-[#3F3F3F] text-[14px] font-medium text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
-                >
-                  {copiedVideoLink ? (
-                    <>
-                      <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
-                      <span className="text-emerald-600 dark:text-emerald-400">¡Copiado!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
-                      <span>Copiar enlace</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
 
             {/* Notificaciones interactivas de Favorito o Lista */}
             {favoriteToast && (
@@ -1980,26 +2254,62 @@ export function YouTubeWatchViewer({
             )}
           </div>
 
-          {/* 5. DETECTOR DE PROBLEMAS URGENTES PAU (IA) - Color sólido neutro sin degradado */}
-          <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] p-4 sm:p-5 dark:border-white/10 dark:bg-[#181818] flex flex-col gap-3.5">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F0F0F] dark:bg-[#CC0000] text-white shadow-2xs">
-                  <Sparkles className="h-4 w-4" />
-                </span>
-                <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
-                  Detector de Problemas Urgentes PAU (IA)
-                </h3>
-                <span className="rounded-full bg-[#E5E5E5] dark:bg-[#272727] px-2.5 py-0.5 text-[10px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
-                  {AVAILABLE_GEMINI_MODELS.find((m) => m.id === selectedGeminiModel)?.shortName || 'Gemini'}
-                </span>
+          {/* 5. DETECTOR DE PROBLEMAS URGENTES PAU (IA) - Colapsado por defecto en móvil */}
+          <div className="rounded-xl border border-black/[0.08] bg-[#F8F8F8] p-3.5 sm:p-5 dark:border-white/10 dark:bg-[#181818] flex flex-col gap-3.5">
+            {isDefaultMobileView ? (
+              <button
+                type="button"
+                onClick={() => setIsMobilePauExpanded((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0F0F0F] dark:bg-[#CC0000] text-white shadow-2xs">
+                    <Sparkles className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="text-xs sm:text-sm font-bold text-[#0F0F0F] dark:text-white font-heading truncate">
+                        Detector de Problemas Urgentes PAU (IA)
+                      </h3>
+                      <span className="rounded-full bg-[#E5E5E5] dark:bg-[#272727] px-2 py-0.5 text-[10px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] shrink-0">
+                        {AVAILABLE_GEMINI_MODELS.find((m) => m.id === selectedGeminiModel)?.shortName || 'Gemini'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                {isMobilePauExpanded ? (
+                  <ChevronUp className="h-4 w-4 text-[#606060] dark:text-[#AAAAAA] shrink-0" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-[#606060] dark:text-[#AAAAAA] shrink-0" />
+                )}
+              </button>
+            ) : (
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F0F0F] dark:bg-[#CC0000] text-white shadow-2xs">
+                    <Sparkles className="h-4 w-4" />
+                  </span>
+                  <h3 className="text-sm font-bold text-[#0F0F0F] dark:text-white font-heading">
+                    Detector de Problemas Urgentes PAU (IA)
+                  </h3>
+                  <span className="rounded-full bg-[#E5E5E5] dark:bg-[#272727] px-2.5 py-0.5 text-[10px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
+                    {AVAILABLE_GEMINI_MODELS.find((m) => m.id === selectedGeminiModel)?.shortName || 'Gemini'}
+                  </span>
+                </div>
+                <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
+                  Analiza los comentarios de este video para detectar el Avatar, problema urgente, emoción raíz, miedos, deseos, citas textuales y oportunidades PAU ($5 - $47 USD).
+                </p>
               </div>
-              <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
-                Analiza los comentarios de este video para detectar el Avatar, problema urgente, emoción raíz, miedos, deseos, citas textuales y oportunidades PAU ($5 - $47 USD).
-              </p>
-            </div>
+            )}
 
-            <div className="flex flex-wrap items-center gap-2">
+            {(!isDefaultMobileView || isMobilePauExpanded) && (
+              <>
+                {isDefaultMobileView && (
+                  <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
+                    Analiza los comentarios de este video para detectar el Avatar, problema urgente, emoción raíz, miedos, deseos, citas textuales y oportunidades PAU ($5 - $47 USD).
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 dark:border-white/10 dark:bg-[#121212]">
                 <Sparkles className="h-3.5 w-3.5 text-[#0F0F0F] dark:text-[#F1F1F1] shrink-0" />
                 <span className="text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA]">Prompt:</span>
@@ -2085,7 +2395,9 @@ export function YouTubeWatchViewer({
                   </>
                 )}
               </button>
-            </div>
+                </div>
+              </>
+            )}
           </div>
 
           {pauError && (
@@ -2111,8 +2423,84 @@ export function YouTubeWatchViewer({
             </div>
           )}
 
-          {/* 6. SECCIÓN DE COMENTARIOS Y AUDIENCIA (Fondo continuo #0F0F0F estilo YouTube) */}
-          <div className="bg-white pt-3 space-y-4 dark:bg-[#0F0F0F] dark:pt-3">
+          {/* 6. SECCIÓN DE COMENTARIOS Y AUDIENCIA (En móvil: cajetín colapsable con vista previa -> completo al tocar) */}
+          {isDefaultMobileView && !isMobileCommentsExpanded ? (
+            <button
+              type="button"
+              onClick={() => setIsMobileCommentsExpanded(true)}
+              className="w-full text-left rounded-xl bg-[#F2F2F2] hover:bg-[#EAEAEA] dark:bg-[#272727] dark:hover:bg-[#333333] p-3.5 space-y-2 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[#0F0F0F] dark:text-white">
+                    Comentarios
+                  </span>
+                  <span className="text-xs font-medium text-[#606060] dark:text-[#AAAAAA]">
+                    {isLoadingComments ? '...' : displayedCommentCount.toLocaleString('es-ES')}
+                  </span>
+                </div>
+                <ChevronDown className="h-4 w-4 text-[#606060] dark:text-[#AAAAAA]" />
+              </div>
+
+              {isLoadingComments ? (
+                <div className="flex items-center gap-2 text-xs text-[#606060] dark:text-[#AAAAAA]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Sincronizando comentarios...</span>
+                </div>
+              ) : topPreviewComment ? (
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-300 dark:bg-[#3F3F3F] text-[10px] font-bold text-[#0F0F0F] dark:text-white overflow-hidden">
+                    {topPreviewComment.authorProfileImageUrl ? (
+                      <img
+                        src={topPreviewComment.authorProfileImageUrl}
+                        alt={topPreviewComment.authorName}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      topPreviewComment.authorName.slice(0, 1).toUpperCase()
+                    )}
+                  </div>
+                  <p className="text-xs text-[#0F0F0F] dark:text-[#F1F1F1] line-clamp-2 leading-snug flex-1">
+                    {topPreviewComment.text}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
+                  {commentsDisabled
+                    ? 'Comentarios deshabilitados en este video · Toca para abrir chat Live'
+                    : 'Toca para ver los comentarios o el chat en vivo'}
+                </p>
+              )}
+            </button>
+          ) : (
+          <div
+            className={
+              isDefaultMobileView
+                ? 'rounded-xl bg-[#F8F8F8] dark:bg-[#181818] border border-black/10 dark:border-white/10 p-3.5 space-y-4'
+                : 'bg-white pt-3 space-y-4 dark:bg-[#0F0F0F] dark:pt-3'
+            }
+          >
+            {isDefaultMobileView && (
+              <div className="flex items-center justify-between pb-2.5 border-b border-black/[0.06] dark:border-white/10">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[#0F0F0F] dark:text-white">
+                    Comentarios
+                  </span>
+                  <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">
+                    ({displayedCommentCount.toLocaleString('es-ES')})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileCommentsExpanded(false)}
+                  className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-neutral-100 border border-black/10 dark:border-transparent dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-2.5 py-1 text-xs font-medium text-[#0F0F0F] dark:text-white cursor-pointer"
+                >
+                  <span>Minimizar</span>
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-black/[0.06] dark:border-white/10">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1 bg-[#F2F2F2] dark:bg-[#272727] p-1 rounded-full">
@@ -2453,10 +2841,20 @@ export function YouTubeWatchViewer({
               </>
             )}
           </div>
+          )}
+          </div>
         </div>
 
         {/* COLUMNA DERECHA: LISTA COMPLETA DE REPRODUCCIÓN (si aplica) + VIDEOS RELACIONADOS AL FINAL */}
-        <aside className="w-full lg:w-[380px] xl:w-[402px] shrink-0 space-y-4">
+        <aside
+          className={
+            isDefaultMobileMinimized || isDefaultMobileFullscreen
+              ? 'hidden'
+              : isDefaultMobilePortraitExpanded
+              ? 'w-full shrink-0 px-3.5 pt-2 pb-28 space-y-4'
+              : 'w-full lg:w-[380px] xl:w-[402px] shrink-0 space-y-4'
+          }
+        >
           {activePlaylist && activePlaylist.items.length > 0 && (
             <div className="rounded-xl border border-black/[0.08] bg-white p-3.5 space-y-3 dark:border-white/10 dark:bg-[#181818]">
               <div className="space-y-2.5 pb-3 border-b border-black/[0.06] dark:border-white/10">
@@ -2677,14 +3075,47 @@ export function YouTubeWatchViewer({
             </div>
           )}
 
-          {/* Videos relacionados (siempre al final, después de la lista de reproducción si existe) */}
+          {/* Videos relacionados (siempre al final, debajo de comentarios y playlist si existe) */}
           <div className="space-y-3">
-            {activePlaylist && activePlaylist.items.length > 0 && (
-              <div className="pt-1 border-t border-black/[0.06] dark:border-white/10">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-[#AAAAAA]">
-                  Videos relacionados
-                </h3>
+            {isDefaultMobileView ? (
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/[0.06] dark:border-white/10">
+                <span className="text-sm font-semibold text-[#0F0F0F] dark:text-white">
+                  Siguiente
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoplayNext}
+                  onClick={() => handleToggleAutoplayNext(!autoplayNext)}
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  <span className="text-xs text-[#606060] dark:text-[#AAAAAA]">
+                    Reproducir automáticamente
+                  </span>
+                  <span
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                      autoplayNext
+                        ? 'bg-[#0F0F0F] dark:bg-[#CC0000]'
+                        : 'bg-neutral-300 dark:bg-[#3F3F3F]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        autoplayNext ? 'translate-x-4.5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </span>
+                </button>
               </div>
+            ) : (
+              activePlaylist &&
+              activePlaylist.items.length > 0 && (
+                <div className="pt-1 border-t border-black/[0.06] dark:border-white/10">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#606060] dark:text-[#AAAAAA]">
+                    Videos relacionados
+                  </h3>
+                </div>
+              )
             )}
 
             {/* Chips de filtro de videos relacionados */}
@@ -2805,6 +3236,27 @@ export function YouTubeWatchViewer({
           </div>
         </aside>
       </div>
+
+      {/* Botones flotantes inferiores en vista móvil por defecto: Casita (Inicio + PiP) y Menú (Atrás / Buscar) */}
+      {isDefaultMobilePortraitExpanded && (
+        <DefaultMobileBottomFabs
+          onGoHome={() => {
+            if (onGoHome) {
+              onGoHome();
+            } else {
+              onBackToResults();
+            }
+          }}
+          onBackToResults={onBackToResults}
+          onNavigateToSearch={(searchTerm?: string) => {
+            if (onNavigateToSearch) {
+              onNavigateToSearch(searchTerm);
+            } else {
+              onBackToResults();
+            }
+          }}
+        />
+      )}
 
       {/* Modal para Añadir a Lista de Reproducción */}
       {playlistModalEl}
