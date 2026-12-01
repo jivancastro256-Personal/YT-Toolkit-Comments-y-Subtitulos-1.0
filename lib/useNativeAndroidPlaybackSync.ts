@@ -19,6 +19,7 @@ interface UseNativeAndroidPlaybackSyncParams {
   title: string;
   channelTitle: string;
   thumbnailUrl?: string;
+  audioTrackId?: string;
   durationSec?: number;
   isPlaying: boolean;
   skinId: 'skin_reproductor' | 'youtube_mobile' | 'default';
@@ -38,6 +39,7 @@ export function useNativeAndroidPlaybackSync({
   title,
   channelTitle,
   thumbnailUrl,
+  audioTrackId,
   durationSec = 0,
   isPlaying,
   skinId,
@@ -52,6 +54,7 @@ export function useNativeAndroidPlaybackSync({
 }: UseNativeAndroidPlaybackSyncParams) {
   const videoIdRef = useRef(videoId);
   videoIdRef.current = videoId;
+  const lastSyncedVideoIdRef = useRef<string>('');
 
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
@@ -74,6 +77,7 @@ export function useNativeAndroidPlaybackSync({
     title,
     channelTitle,
     thumbnailUrl: thumbnailUrl || '',
+    audioTrackId,
     durationSec,
     isPlaying,
     skinId,
@@ -86,6 +90,7 @@ export function useNativeAndroidPlaybackSync({
     title,
     channelTitle,
     thumbnailUrl: thumbnailUrl || '',
+    audioTrackId,
     durationSec,
     isPlaying,
     skinId,
@@ -99,13 +104,19 @@ export function useNativeAndroidPlaybackSync({
       return;
     }
 
-    const pushState = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+    const pushState = (forceWhenVideoChanged = false) => {
+      const isHidden =
+        typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      const p = latestPayloadRef.current;
+      const videoChanged = p.videoId !== lastSyncedVideoIdRef.current;
+
+      if (isHidden && !(forceWhenVideoChanged && videoChanged)) {
         return;
       }
-      const p = latestPayloadRef.current;
+
+      lastSyncedVideoIdRef.current = p.videoId;
       const player = ytPlayerRef.current;
-      const rawTime = player?.getCurrentTime?.();
+      const rawTime = !isHidden ? player?.getCurrentTime?.() : 0;
       const rawDuration = player?.getDuration?.();
       const currentTime =
         typeof rawTime === 'number' && Number.isFinite(rawTime) && rawTime >= 0
@@ -122,18 +133,18 @@ export function useNativeAndroidPlaybackSync({
         title: p.title,
         channelTitle: p.channelTitle,
         thumbnailUrl: p.thumbnailUrl,
-        audioStreamUrl: buildAudioStreamUrl(p.videoId),
+        audioStreamUrl: buildAudioStreamUrl(p.videoId, p.audioTrackId),
         currentTime,
         duration,
-        isPlaying: p.isPlaying,
+        isPlaying: isHidden && videoChanged ? true : p.isPlaying,
         skinId: p.skinId,
         hasNext: p.hasNext,
         hasPrev: p.hasPrev,
       });
     };
 
-    pushState();
-    const timer = setInterval(pushState, 1000);
+    pushState(true);
+    const timer = setInterval(() => pushState(false), 1000);
     return () => {
       clearInterval(timer);
     };
@@ -143,6 +154,7 @@ export function useNativeAndroidPlaybackSync({
     title,
     channelTitle,
     thumbnailUrl,
+    audioTrackId,
     durationSec,
     isPlaying,
     skinId,

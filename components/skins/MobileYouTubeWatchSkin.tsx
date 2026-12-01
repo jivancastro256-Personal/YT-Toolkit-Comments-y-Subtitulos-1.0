@@ -74,9 +74,9 @@ const DEFAULT_AUDIO_TRACK: AudioTrackOption = {
   isSpanish: false,
 };
 
-const PIP_EDGE_MARGIN = 12;
+const PIP_EDGE_MARGIN = 10;
 const PIP_BOTTOM_MARGIN = 16;
-const PIP_MIN_WIDTH_RATIO = 0.6;
+const PIP_MIN_WIDTH_RATIO = 0.55;
 
 interface FloatingPipRect {
   x: number;
@@ -492,6 +492,12 @@ export function MobileYouTubeWatchSkin({
   const lastPipTouchAtRef = useRef(0);
   const pendingMouseMaximizeRef = useRef(false);
   const prevMinimizedRef = useRef(isMinimized);
+  const [showPipControls, setShowPipControls] = useState(false);
+  const [pipControlsTick, setPipControlsTick] = useState(0);
+  const pipControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pipSingleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPipTapUpAtRef = useRef(0);
+  const lastCompactPipWidthRef = useRef<number | null>(null);
 
   // Escudo temporal en fase de captura para bloquear cualquier clic sintético/fantasma tras tocar o cerrar el mini reproductor
   const installGhostClickShield = (clientX?: number, clientY?: number) => {
@@ -565,7 +571,7 @@ export function MobileYouTubeWatchSkin({
     return () => clearTimeout(timer);
   }, [isQuickSearchOpen]);
 
-  // Inicializar posición abajo a la derecha (60% de ancho) cada vez que entra a modo minimizado
+  // Inicializar posición abajo a la derecha (55% de ancho mínimo) cada vez que entra a modo minimizado
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (isMinimized && (!prevMinimizedRef.current || !pipRectRef.current)) {
@@ -574,9 +580,30 @@ export function MobileYouTubeWatchSkin({
       setIsFabOpen(false);
       setExpandedDragY(0);
       setIsExpandedSwiping(false);
+      setShowPipControls(false);
+    } else if (!isMinimized) {
+      setShowPipControls(false);
     }
     prevMinimizedRef.current = isMinimized;
   }, [isMinimized]);
+
+  // Auto-ocultar controles del mini reproductor tras 2 segundos sin interacción
+  useEffect(() => {
+    if (pipControlsTimerRef.current) {
+      clearTimeout(pipControlsTimerRef.current);
+      pipControlsTimerRef.current = null;
+    }
+    if (!isMinimized || !showPipControls) return;
+    pipControlsTimerRef.current = setTimeout(() => {
+      setShowPipControls(false);
+    }, 2000);
+    return () => {
+      if (pipControlsTimerRef.current) {
+        clearTimeout(pipControlsTimerRef.current);
+        pipControlsTimerRef.current = null;
+      }
+    };
+  }, [isMinimized, showPipControls, pipControlsTick]);
 
   // Reajustar bordes del reproductor flotante si cambia el tamaño de pantalla
   useEffect(() => {
@@ -920,6 +947,7 @@ export function MobileYouTubeWatchSkin({
     title,
     channelTitle,
     thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url,
+    audioTrackId: isUsingDubbedAudioTrack ? activeAudioTrack.trackId : undefined,
     durationSec: durationSec > 0 ? durationSec : durationSeconds,
     isPlaying,
     skinId: 'youtube_mobile',
@@ -972,13 +1000,23 @@ export function MobileYouTubeWatchSkin({
     loadedVideoIdRef.current = video.id;
     ccEnabledRef.current = false;
     if (ytReady && ytPlayerRef.current?.loadVideoById) {
+      const isHidden =
+        typeof document !== 'undefined' && document.visibilityState === 'hidden';
       try {
         ytPlayerRef.current.unMute?.();
       } catch {
         // ignore
       }
       ytPlayerRef.current.loadVideoById(video.id);
-      setIsPlaying(true);
+      if (isHidden) {
+        try {
+          ytPlayerRef.current.pauseVideo?.();
+        } catch {
+          // ignore
+        }
+      } else {
+        setIsPlaying(true);
+      }
       setTimeout(() => {
         if (ccEnabledRef.current) return;
         try {
@@ -1378,6 +1416,12 @@ export function MobileYouTubeWatchSkin({
       if (tap.singleTapTimer) {
         clearTimeout(tap.singleTapTimer);
       }
+      if (pipControlsTimerRef.current) {
+        clearTimeout(pipControlsTimerRef.current);
+      }
+      if (pipSingleTapTimerRef.current) {
+        clearTimeout(pipSingleTapTimerRef.current);
+      }
     };
   }, []);
 
@@ -1596,7 +1640,61 @@ export function MobileYouTubeWatchSkin({
     }
   };
 
-  // Gestos en reproductor flotante minimizado: 1 dedo mueve, 2 dedos escala (60% -> ancho pantalla), 1 tap maximiza
+  const togglePipDoubleTapWidth = () => {
+    if (typeof window === 'undefined') return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const current = pipRectRef.current || getDefaultPipRect(vw, vh);
+    const minW = Math.round(Math.max(280, vw) * PIP_MIN_WIDTH_RATIO);
+    const maxW = Math.max(minW, Math.max(280, vw) - PIP_EDGE_MARGIN * 2);
+    const isAlreadyMax = current.width >= maxW - 8;
+
+    setShowPipControls(false);
+    if (!isAlreadyMax) {
+      lastCompactPipWidthRef.current = current.width;
+      setPipRect(clampPipRect(PIP_EDGE_MARGIN, current.y, maxW, vw, vh));
+    } else {
+      const targetW =
+        lastCompactPipWidthRef.current &&
+        lastCompactPipWidthRef.current >= minW &&
+        lastCompactPipWidthRef.current < maxW - 10
+          ? lastCompactPipWidthRef.current
+          : minW;
+      const targetX = Math.max(PIP_EDGE_MARGIN, vw - targetW - PIP_EDGE_MARGIN);
+      setPipRect(clampPipRect(targetX, current.y, targetW, vw, vh));
+    }
+  };
+
+  const handlePipCleanTap = () => {
+    const now = Date.now();
+    if (now - lastPipTapUpAtRef.current <= 235) {
+      lastPipTapUpAtRef.current = 0;
+      if (pipSingleTapTimerRef.current) {
+        clearTimeout(pipSingleTapTimerRef.current);
+        pipSingleTapTimerRef.current = null;
+      }
+      togglePipDoubleTapWidth();
+      return;
+    }
+
+    lastPipTapUpAtRef.current = now;
+    if (pipSingleTapTimerRef.current) {
+      clearTimeout(pipSingleTapTimerRef.current);
+      pipSingleTapTimerRef.current = null;
+    }
+    pipSingleTapTimerRef.current = setTimeout(() => {
+      pipSingleTapTimerRef.current = null;
+      setShowPipControls((prev) => {
+        const next = !prev;
+        if (next) {
+          setPipControlsTick((t) => t + 1);
+        }
+        return next;
+      });
+    }, 235);
+  };
+
+  // Gestos en reproductor flotante minimizado: 1 dedo mueve, 2 dedos escala (55% -> ancho pantalla), 1 tap muestra controles 2s, doble tap maximiza ancho
   const handlePipTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     e.stopPropagation();
     lastPipTouchAtRef.current = Date.now();
@@ -1611,6 +1709,12 @@ export function MobileYouTubeWatchSkin({
       const midX = (t1.clientX + t2.clientX) / 2;
       const midY = (t1.clientY + t2.clientY) / 2;
       const currH = Math.round((currentRect.width * 9) / 16);
+
+      if (pipSingleTapTimerRef.current) {
+        clearTimeout(pipSingleTapTimerRef.current);
+        pipSingleTapTimerRef.current = null;
+      }
+      setShowPipControls(false);
 
       pipGestureRef.current = {
         mode: 'pinch',
@@ -1669,14 +1773,15 @@ export function MobileYouTubeWatchSkin({
           Math.min(1, (midX - currentRect.x) / Math.max(1, currentRect.width))
         );
         st.anchorRatioY = Math.max(0, Math.min(1, (midY - currentRect.y) / Math.max(1, currH)));
+        setShowPipControls(false);
         setIsPipInteracting(true);
         return;
       }
 
       const scale = dist / Math.max(18, st.initialDistance);
       const targetWidth = st.startRect.width * scale;
-      const minW = Math.round(vw * 0.45);
-      const maxW = Math.max(minW, vw - PIP_EDGE_MARGIN * 2);
+      const minW = Math.round(Math.max(280, vw) * PIP_MIN_WIDTH_RATIO);
+      const maxW = Math.max(minW, Math.max(280, vw) - PIP_EDGE_MARGIN * 2);
       const clampedW = Math.max(minW, Math.min(maxW, targetWidth));
       const clampedH = (clampedW * 9) / 16;
 
@@ -1691,18 +1796,25 @@ export function MobileYouTubeWatchSkin({
       const t = e.touches[0];
       const dx = t.clientX - st.startTouchX;
       const dy = t.clientY - st.startTouchY;
-      if (Math.hypot(dx, dy) > 6) {
+      if (!st.hasMoved && Math.hypot(dx, dy) > 6) {
         st.hasMoved = true;
+        if (pipSingleTapTimerRef.current) {
+          clearTimeout(pipSingleTapTimerRef.current);
+          pipSingleTapTimerRef.current = null;
+        }
+        setShowPipControls(false);
       }
-      setPipRect(
-        clampPipRect(
-          st.startRect.x + dx,
-          st.startRect.y + dy,
-          st.startRect.width,
-          vw,
-          vh
-        )
-      );
+      if (st.hasMoved) {
+        setPipRect(
+          clampPipRect(
+            st.startRect.x + dx,
+            st.startRect.y + dy,
+            st.startRect.width,
+            vw,
+            vh
+          )
+        );
+      }
     }
   };
 
@@ -1729,11 +1841,11 @@ export function MobileYouTubeWatchSkin({
     if (e.touches.length === 0) {
       const changed = e.changedTouches[0];
       installGhostClickShield(changed?.clientX, changed?.clientY);
-      const shouldMaximize = st.mode === 'drag' && !st.hasMoved && !st.wasMultiTouch;
+      const isCleanTap = st.mode === 'drag' && !st.hasMoved && !st.wasMultiTouch;
       st.mode = 'none';
       setIsPipInteracting(false);
-      if (shouldMaximize) {
-        setMinimizedState(false);
+      if (isCleanTap) {
+        handlePipCleanTap();
       }
     }
   };
@@ -1767,18 +1879,21 @@ export function MobileYouTubeWatchSkin({
     if (st.mode !== 'drag') return;
     const dx = e.clientX - st.startTouchX;
     const dy = e.clientY - st.startTouchY;
-    if (Math.hypot(dx, dy) > 5) {
+    if (!st.hasMoved && Math.hypot(dx, dy) > 5) {
       st.hasMoved = true;
+      setShowPipControls(false);
     }
-    setPipRect(
-      clampPipRect(
-        st.startRect.x + dx,
-        st.startRect.y + dy,
-        st.startRect.width,
-        window.innerWidth,
-        window.innerHeight
-      )
-    );
+    if (st.hasMoved) {
+      setPipRect(
+        clampPipRect(
+          st.startRect.x + dx,
+          st.startRect.y + dy,
+          st.startRect.width,
+          window.innerWidth,
+          window.innerHeight
+        )
+      );
+    }
   };
 
   const handlePipMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -1786,11 +1901,10 @@ export function MobileYouTubeWatchSkin({
     if (Date.now() - lastPipTouchAtRef.current < 500) return;
     const st = pipGestureRef.current;
     if (st.mode !== 'drag') return;
-    const shouldMaximize = !st.hasMoved && !st.wasMultiTouch;
+    const isCleanTap = !st.hasMoved && !st.wasMultiTouch;
     st.mode = 'none';
     setIsPipInteracting(false);
-    // No maximizar en mouseup: diferir a onClick para que el evento click sea absorbido por esta misma capa
-    pendingMouseMaximizeRef.current = shouldMaximize;
+    pendingMouseMaximizeRef.current = isCleanTap;
   };
 
   const handlePipClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -1800,10 +1914,10 @@ export function MobileYouTubeWatchSkin({
       pendingMouseMaximizeRef.current = false;
       return;
     }
-    const shouldMaximize = pendingMouseMaximizeRef.current;
+    const isCleanTap = pendingMouseMaximizeRef.current;
     pendingMouseMaximizeRef.current = false;
-    if (shouldMaximize) {
-      setMinimizedState(false);
+    if (isCleanTap) {
+      handlePipCleanTap();
     }
   };
   const viewsText = formatViewsCompact(fullMetadata?.viewCount, video.viewCountText);
@@ -2254,7 +2368,7 @@ export function MobileYouTubeWatchSkin({
           </div>
         )}
 
-        {/* Capa interactiva del reproductor flotante (PiP): 1 dedo mueve, 2 dedos escala, 1 tap maximiza */}
+        {/* Capa interactiva del reproductor flotante (PiP): limpio por defecto; 1 toque muestra controles 2s; doble toque ancho máximo */}
         {!isFullscreenView && isMinimized && (
           <>
             <div
@@ -2275,79 +2389,204 @@ export function MobileYouTubeWatchSkin({
                   setIsPipInteracting(false);
                 }
               }}
-              aria-label="Reproductor flotante: toca para maximizar, arrastra para mover o pellizca con dos dedos para cambiar tamaño"
+              aria-label="Reproductor flotante: toca para controles, doble toque para ancho completo, arrastra para mover o pellizca para cambiar tamaño"
               className="absolute inset-0 z-10 pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing"
             />
 
-            {/* Botón Play / Pausa discreto arriba a la izquierda */}
-            <button
-              type="button"
-              onTouchStart={(e) => {
-                e.stopPropagation();
-                lastPipTouchAtRef.current = Date.now();
-              }}
-              onTouchMove={(e) => e.stopPropagation()}
-              onTouchEnd={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                lastPipTouchAtRef.current = Date.now();
-                const t = e.changedTouches[0];
-                installGhostClickShield(t?.clientX, t?.clientY);
-                handleTogglePlayPause();
-              }}
-              onPointerDown={(e) => e.stopPropagation()}
-              onPointerUp={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
-              onMouseUp={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (Date.now() - lastPipTouchAtRef.current < 500) return;
-                handleTogglePlayPause();
-              }}
-              aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
-              title={isPlaying ? 'Pausar' : 'Reproducir'}
-              className="absolute top-1.5 left-1.5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 active:scale-95 text-white backdrop-blur-xs shadow-md transition-transform cursor-pointer"
+            {/* Controles temporales (auto-ocultado en 2s): arriba derecha Maximizar + X; abajo Anterior, Play/Pausa, Siguiente */}
+            <div
+              className={`absolute inset-0 z-20 flex flex-col justify-between p-1.5 pointer-events-none transition-opacity duration-200 bg-black/40 ${
+                showPipControls ? 'opacity-100' : 'opacity-0'
+              }`}
             >
-              {isPlaying ? (
-                <Pause className="h-4 w-4 fill-current" />
-              ) : (
-                <Play className="h-4 w-4 fill-current ml-0.5" />
-              )}
-            </button>
+              {/* Fila superior derecha: Maximizar y Cerrar */}
+              <div className="flex items-center justify-end gap-1">
+                <button
+                  type="button"
+                  onTouchStart={(e) => {
+                    e.stopPropagation();
+                    lastPipTouchAtRef.current = Date.now();
+                  }}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    lastPipTouchAtRef.current = Date.now();
+                    const t = e.changedTouches[0];
+                    installGhostClickShield(t?.clientX, t?.clientY);
+                    setShowPipControls(false);
+                    setMinimizedState(false);
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onMouseUp={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (Date.now() - lastPipTouchAtRef.current < 500) return;
+                    setShowPipControls(false);
+                    setMinimizedState(false);
+                  }}
+                  aria-label="Maximizar reproductor"
+                  title="Maximizar"
+                  className={`${
+                    showPipControls ? 'pointer-events-auto' : 'pointer-events-none'
+                  } flex h-8 w-8 items-center justify-center rounded-full text-white hover:bg-white/15 active:scale-90 transition-transform cursor-pointer`}
+                >
+                  <Maximize2 className="h-[18px] w-[18px] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]" />
+                </button>
 
-            {/* Botón X discreto arriba a la derecha para cerrar por completo */}
-            <button
-              type="button"
-              onTouchStart={(e) => {
-                e.stopPropagation();
-                lastPipTouchAtRef.current = Date.now();
-              }}
-              onTouchMove={(e) => e.stopPropagation()}
-              onTouchEnd={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                lastPipTouchAtRef.current = Date.now();
-                const t = e.changedTouches[0];
-                installGhostClickShield(t?.clientX, t?.clientY);
-                handleCloseFloatingPlayer();
-              }}
-              onPointerDown={(e) => e.stopPropagation()}
-              onPointerUp={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
-              onMouseUp={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (Date.now() - lastPipTouchAtRef.current < 500) return;
-                handleCloseFloatingPlayer();
-              }}
-              aria-label="Cerrar reproductor"
-              title="Cerrar reproductor"
-              className="absolute top-1.5 right-1.5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 active:scale-95 text-white backdrop-blur-xs shadow-md transition-transform cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
+                <button
+                  type="button"
+                  onTouchStart={(e) => {
+                    e.stopPropagation();
+                    lastPipTouchAtRef.current = Date.now();
+                  }}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    lastPipTouchAtRef.current = Date.now();
+                    const t = e.changedTouches[0];
+                    installGhostClickShield(t?.clientX, t?.clientY);
+                    handleCloseFloatingPlayer();
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onMouseUp={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (Date.now() - lastPipTouchAtRef.current < 500) return;
+                    handleCloseFloatingPlayer();
+                  }}
+                  aria-label="Cerrar reproductor"
+                  title="Cerrar"
+                  className={`${
+                    showPipControls ? 'pointer-events-auto' : 'pointer-events-none'
+                  } flex h-8 w-8 items-center justify-center rounded-full text-white hover:bg-white/15 active:scale-90 transition-transform cursor-pointer`}
+                >
+                  <X className="h-5 w-5 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]" />
+                </button>
+              </div>
+
+              {/* Fila inferior centrada: Anterior, Play/Pausa, Siguiente */}
+              <div className="flex items-center justify-center gap-4 pb-0.5">
+                <button
+                  type="button"
+                  onTouchStart={(e) => {
+                    e.stopPropagation();
+                    lastPipTouchAtRef.current = Date.now();
+                  }}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    lastPipTouchAtRef.current = Date.now();
+                    const t = e.changedTouches[0];
+                    installGhostClickShield(t?.clientX, t?.clientY);
+                    setPipControlsTick((tick) => tick + 1);
+                    handlePrevTrackInPlayer();
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onMouseUp={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (Date.now() - lastPipTouchAtRef.current < 500) return;
+                    setPipControlsTick((tick) => tick + 1);
+                    handlePrevTrackInPlayer();
+                  }}
+                  aria-label="Video anterior o reiniciar"
+                  title="Anterior"
+                  className={`${
+                    showPipControls ? 'pointer-events-auto' : 'pointer-events-none'
+                  } flex h-8 w-9 items-center justify-center rounded-full text-white hover:bg-white/15 active:scale-90 transition-transform cursor-pointer`}
+                >
+                  <SkipBack className="h-4 w-4 fill-current drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]" />
+                </button>
+
+                <button
+                  type="button"
+                  onTouchStart={(e) => {
+                    e.stopPropagation();
+                    lastPipTouchAtRef.current = Date.now();
+                  }}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    lastPipTouchAtRef.current = Date.now();
+                    const t = e.changedTouches[0];
+                    installGhostClickShield(t?.clientX, t?.clientY);
+                    setPipControlsTick((tick) => tick + 1);
+                    handleTogglePlayPause();
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onMouseUp={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (Date.now() - lastPipTouchAtRef.current < 500) return;
+                    setPipControlsTick((tick) => tick + 1);
+                    handleTogglePlayPause();
+                  }}
+                  aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
+                  title={isPlaying ? 'Pausar' : 'Reproducir'}
+                  className={`${
+                    showPipControls ? 'pointer-events-auto' : 'pointer-events-none'
+                  } flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/15 active:scale-90 transition-transform cursor-pointer`}
+                >
+                  {isPlaying ? (
+                    <Pause className="h-5 w-5 fill-current drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]" />
+                  ) : (
+                    <Play className="h-5 w-5 fill-current ml-0.5 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onTouchStart={(e) => {
+                    e.stopPropagation();
+                    lastPipTouchAtRef.current = Date.now();
+                  }}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    lastPipTouchAtRef.current = Date.now();
+                    const t = e.changedTouches[0];
+                    installGhostClickShield(t?.clientX, t?.clientY);
+                    setPipControlsTick((tick) => tick + 1);
+                    handleNextTrackInPlayer();
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onMouseUp={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (Date.now() - lastPipTouchAtRef.current < 500) return;
+                    setPipControlsTick((tick) => tick + 1);
+                    handleNextTrackInPlayer();
+                  }}
+                  aria-label="Siguiente video"
+                  title="Siguiente"
+                  className={`${
+                    showPipControls ? 'pointer-events-auto' : 'pointer-events-none'
+                  } flex h-8 w-9 items-center justify-center rounded-full text-white hover:bg-white/15 active:scale-90 transition-transform cursor-pointer`}
+                >
+                  <SkipForward className="h-4 w-4 fill-current drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]" />
+                </button>
+              </div>
+            </div>
           </>
         )}
       </div>

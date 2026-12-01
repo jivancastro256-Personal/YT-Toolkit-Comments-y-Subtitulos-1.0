@@ -1790,7 +1790,7 @@ export function SettingsDashboardView({
                   </h2>
                   <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                     {isAndroidApk
-                      ? 'Audio continuo con pantalla apagada y ventana flotante libre (60% inferior derecha en Skin #1 · Vista YouTube Móvil).'
+                      ? 'Audio continuo con pantalla apagada y ventana flotante limpia (55%–100% en Skin #1 · Vista YouTube Móvil).'
                       : 'Disponible al abrir la aplicación instalada desde el APK Android YT Content 2.'}
                   </p>
                 </div>
@@ -1820,7 +1820,7 @@ export function SettingsDashboardView({
                       Mostrar sobre otras apps (Ventana flotante Skin #1)
                     </p>
                     <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
-                      Al pulsar Home viendo un video en Skin #1 (Vista YouTube Móvil) se abre al 60% abajo a la derecha, movible y redimensionable.
+                      Al pulsar Home viendo un video en Skin #1 (Vista YouTube Móvil) se abre limpia sobre otras apps, movible y redimensionable (55%–100%).
                     </p>
                   </div>
                   {androidPerms?.overlayGranted ? (

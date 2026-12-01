@@ -11,8 +11,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -48,11 +53,24 @@ public class FloatingVideoService extends Service {
     public static final String ACTION_START = "com.ytcontent2.app.action.OVERLAY_START";
     public static final String ACTION_STOP = "com.ytcontent2.app.action.OVERLAY_STOP";
 
+    private static final long CONTROLS_AUTO_HIDE_MS = 2000L;
+    private static final long DOUBLE_TAP_WINDOW_MS = 235L;
+    private static final int SIDE_MARGIN_DP = 10;
+
     private WindowManager windowManager;
     private WindowManager.LayoutParams layoutParams;
     private FrameLayout rootContainer;
     private WebView webView;
     private View gestureOverlay;
+
+    // Capa de controles limpia activada con 1 toque (se oculta a los 2 segundos)
+    private FrameLayout controlsLayer;
+    private OverlayIconView maximizeIconView;
+    private OverlayIconView closeIconView;
+    private OverlayIconView prevIconView;
+    private OverlayIconView playPauseIconView;
+    private OverlayIconView nextIconView;
+    private boolean controlsVisible = false;
 
     // Zona inferior discreta para cerrar al arrastrar la ventana flotante
     private FrameLayout closeDropZoneContainer;
@@ -66,10 +84,14 @@ public class FloatingVideoService extends Service {
     private Handler mainHandler;
     private int screenWidth;
     private int screenHeight;
+    private int lastCompactWidth = 0;
 
     private BroadcastReceiver screenOffReceiver;
     private boolean screenOffRegistered = false;
     private boolean viewAttached = false;
+
+    private final Runnable hideControlsRunnable = this::hideControls;
+    private final Runnable pendingSingleTapRunnable = this::toggleControlsVisibility;
 
     public static void start(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
@@ -101,11 +123,13 @@ public class FloatingVideoService extends Service {
                 if (intent == null) return;
                 if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+                    boolean wasPlaying = holder.isPlaying;
                     if (webView != null) {
                         webView.evaluateJavascript("if(window.__ytFloatPause){window.__ytFloatPause();}", null);
                     }
-                    if (holder.isPlaying && holder.hasActiveVideo && !holder.audioStreamUrl.isEmpty()) {
+                    if (wasPlaying && holder.hasActiveVideo && !holder.audioStreamUrl.isEmpty()) {
                         holder.handoffFromOverlay = true;
+                        holder.activeMode = "audio";
                         hideCloseDropZone();
                         removeOverlayView();
                         stopForegroundCompat();
@@ -148,18 +172,66 @@ public class FloatingVideoService extends Service {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    private void refreshScreenMetrics() {
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        screenWidth = Math.max(dp(240), metrics.widthPixels);
+        screenHeight = Math.max(dp(240), metrics.heightPixels);
+    }
+
+    private int getMaxOverlayWidth() {
+        return Math.max(dp(180), screenWidth - dp(SIDE_MARGIN_DP * 2));
+    }
+
+    private int getMinOverlayWidth() {
+        int maxW = getMaxOverlayWidth();
+        return Math.min(maxW, Math.max(dp(160), Math.round(screenWidth * 0.55f)));
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        refreshScreenMetrics();
+        if (!viewAttached || windowManager == null || rootContainer == null || layoutParams == null) {
+            return;
+        }
+        int minW = getMinOverlayWidth();
+        int maxW = getMaxOverlayWidth();
+        boolean wasExpanded = layoutParams.width >= (maxW - dp(8));
+
+        int clampedW = Math.max(minW, Math.min(maxW, layoutParams.width));
+        if (wasExpanded) {
+            clampedW = maxW;
+        }
+        int clampedH = Math.round(clampedW * 9f / 16f);
+
+        layoutParams.width = clampedW;
+        layoutParams.height = clampedH;
+
+        int maxX = Math.max(0, screenWidth - clampedW);
+        int maxY = Math.max(0, screenHeight - clampedH);
+        if (wasExpanded) {
+            layoutParams.x = Math.max(0, (screenWidth - clampedW) / 2);
+        } else {
+            layoutParams.x = Math.max(0, Math.min(maxX, layoutParams.x));
+        }
+        layoutParams.y = Math.max(0, Math.min(maxY, layoutParams.y));
+
+        try {
+            windowManager.updateViewLayout(rootContainer, layoutParams);
+        } catch (Exception ignored) {}
+    }
+
     @SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility"})
     private void createOverlayWindow() {
         if (windowManager == null) return;
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
 
-        DisplayMetrics metrics = getResources().getDisplayMetrics();
-        screenWidth = metrics.widthPixels;
-        screenHeight = metrics.heightPixels;
-
-        // Ventana limpia 16:9 al 60% del ancho de la pantalla en la esquina inferior derecha
-        int initialWidth = Math.max(dp(180), Math.round(screenWidth * 0.60f));
+        refreshScreenMetrics();
+        int minW = getMinOverlayWidth();
+        int maxW = getMaxOverlayWidth();
+        int initialWidth = Math.max(minW, Math.min(maxW, Math.round(screenWidth * 0.58f)));
         int initialHeight = Math.round(initialWidth * 9f / 16f);
+        lastCompactWidth = initialWidth;
 
         int overlayType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -174,10 +246,10 @@ public class FloatingVideoService extends Service {
             PixelFormat.TRANSLUCENT
         );
         layoutParams.gravity = Gravity.TOP | Gravity.START;
-        layoutParams.x = Math.max(dp(8), screenWidth - initialWidth - dp(10));
+        layoutParams.x = Math.max(dp(SIDE_MARGIN_DP), screenWidth - initialWidth - dp(SIDE_MARGIN_DP));
         layoutParams.y = Math.max(dp(40), screenHeight - initialHeight - dp(86));
 
-        // Contenedor 100% limpio sin barra superior ni barra inferior
+        // Contenedor 100% limpio por defecto con bordes redondeados y proporción 16:9
         rootContainer = new FrameLayout(this);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.BLACK);
@@ -207,7 +279,8 @@ public class FloatingVideoService extends Service {
             )
         );
 
-        // Capa transparente sobre todo el video: 1 toque maximiza, 1 dedo mueve, 2 dedos estira/achica
+        // Capa transparente de gestos sobre todo el video:
+        // 1 toque muestra controles (2s), doble toque maximiza al ancho, 1 dedo mueve, 2 dedos escala
         gestureOverlay = new View(this);
         gestureOverlay.setBackgroundColor(Color.TRANSPARENT);
         gestureOverlay.setClickable(true);
@@ -220,10 +293,217 @@ public class FloatingVideoService extends Service {
             )
         );
 
+        buildControlsOverlay(holder.isPlaying);
+        rootContainer.addView(
+            controlsLayer,
+            new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        );
+
         windowManager.addView(rootContainer, layoutParams);
         viewAttached = true;
 
         loadVideoHtml(holder.videoId, holder.currentTimeSec, holder.isPlaying);
+    }
+
+    private void buildControlsOverlay(boolean initialPlaying) {
+        controlsLayer = new FrameLayout(this);
+        controlsLayer.setBackgroundColor(Color.parseColor("#66000000"));
+        controlsLayer.setVisibility(View.GONE);
+        controlsLayer.setAlpha(0f);
+        controlsLayer.setClickable(false);
+        controlsLayer.setFocusable(false);
+        controlsVisible = false;
+
+        // Fila superior derecha: únicamente Maximizar (⤢) y Cerrar (✕)
+        LinearLayout topRightBar = new LinearLayout(this);
+        topRightBar.setOrientation(LinearLayout.HORIZONTAL);
+        topRightBar.setGravity(Gravity.CENTER_VERTICAL);
+
+        maximizeIconView = new OverlayIconView(this, OverlayIconView.IconType.MAXIMIZE);
+        maximizeIconView.setOnClickListener(v -> {
+            hideControls();
+            maximizeIntoApp();
+        });
+
+        closeIconView = new OverlayIconView(this, OverlayIconView.IconType.CLOSE);
+        closeIconView.setOnClickListener(v -> closeOverlayAndSync());
+
+        int topBtnW = dp(34);
+        int topBtnH = dp(34);
+        LinearLayout.LayoutParams maxLp = new LinearLayout.LayoutParams(topBtnW, topBtnH);
+        maxLp.rightMargin = dp(2);
+        topRightBar.addView(maximizeIconView, maxLp);
+        topRightBar.addView(closeIconView, new LinearLayout.LayoutParams(topBtnW, topBtnH));
+
+        FrameLayout.LayoutParams topRightLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP | Gravity.END
+        );
+        topRightLp.topMargin = dp(4);
+        topRightLp.rightMargin = dp(4);
+        controlsLayer.addView(topRightBar, topRightLp);
+
+        // Fila inferior centrada: Anterior (⏮), Play/Pausa (⏸ / ▶), Siguiente (⏭)
+        LinearLayout bottomBar = new LinearLayout(this);
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomBar.setGravity(Gravity.CENTER);
+
+        prevIconView = new OverlayIconView(this, OverlayIconView.IconType.PREV);
+        prevIconView.setOnClickListener(v -> {
+            resetAutoHideControls();
+            handleOverlayPrev();
+        });
+
+        playPauseIconView = new OverlayIconView(
+            this,
+            initialPlaying ? OverlayIconView.IconType.PAUSE : OverlayIconView.IconType.PLAY
+        );
+        playPauseIconView.setOnClickListener(v -> {
+            resetAutoHideControls();
+            handleOverlayTogglePlayPause();
+        });
+
+        nextIconView = new OverlayIconView(this, OverlayIconView.IconType.NEXT);
+        nextIconView.setOnClickListener(v -> {
+            resetAutoHideControls();
+            handleOverlayNext();
+        });
+
+        int transportBtnW = dp(44);
+        int transportBtnH = dp(36);
+        LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(transportBtnW, transportBtnH);
+        prevLp.rightMargin = dp(10);
+        LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(dp(48), transportBtnH);
+        playLp.rightMargin = dp(10);
+
+        bottomBar.addView(prevIconView, prevLp);
+        bottomBar.addView(playPauseIconView, playLp);
+        bottomBar.addView(nextIconView, new LinearLayout.LayoutParams(transportBtnW, transportBtnH));
+
+        FrameLayout.LayoutParams bottomLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+        );
+        bottomLp.bottomMargin = dp(4);
+        controlsLayer.addView(bottomBar, bottomLp);
+    }
+
+    private void syncPlayPauseIcon(boolean playing) {
+        if (playPauseIconView == null) return;
+        playPauseIconView.setIconType(
+            playing ? OverlayIconView.IconType.PAUSE : OverlayIconView.IconType.PLAY
+        );
+    }
+
+    private void toggleControlsVisibility() {
+        if (controlsVisible) {
+            hideControls();
+        } else {
+            showControlsWithAutoHide();
+        }
+    }
+
+    private void showControlsWithAutoHide() {
+        if (controlsLayer == null) return;
+        syncPlayPauseIcon(PlaybackStateHolder.getInstance().isPlaying);
+        controlsVisible = true;
+        controlsLayer.animate().cancel();
+        controlsLayer.setVisibility(View.VISIBLE);
+        controlsLayer.animate().alpha(1f).setDuration(150L).start();
+        resetAutoHideControls();
+    }
+
+    private void resetAutoHideControls() {
+        if (mainHandler == null) return;
+        mainHandler.removeCallbacks(hideControlsRunnable);
+        mainHandler.postDelayed(hideControlsRunnable, CONTROLS_AUTO_HIDE_MS);
+    }
+
+    private void hideControls() {
+        if (mainHandler != null) {
+            mainHandler.removeCallbacks(hideControlsRunnable);
+        }
+        controlsVisible = false;
+        if (controlsLayer == null || controlsLayer.getVisibility() != View.VISIBLE) return;
+        controlsLayer.animate().cancel();
+        controlsLayer
+            .animate()
+            .alpha(0f)
+            .setDuration(160L)
+            .withEndAction(() -> {
+                if (!controlsVisible && controlsLayer != null) {
+                    controlsLayer.setVisibility(View.GONE);
+                }
+            })
+            .start();
+    }
+
+    private void handleOverlayTogglePlayPause() {
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        boolean nextPlaying = !holder.isPlaying;
+        holder.isPlaying = nextPlaying;
+        syncPlayPauseIcon(nextPlaying);
+        if (webView != null) {
+            webView.evaluateJavascript("if(window.__ytFloatToggle){window.__ytFloatToggle();}", null);
+        }
+    }
+
+    private void handleOverlayPrev() {
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        if (holder.hasPrev) {
+            holder.notifyTransportAction("prev", holder.videoId, holder.currentTimeSec);
+        } else if (webView != null) {
+            holder.currentTimeSec = 0;
+            webView.evaluateJavascript("if(window.__ytFloatSeekZero){window.__ytFloatSeekZero();}", null);
+        }
+    }
+
+    private void handleOverlayNext() {
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        if (holder.hasNext) {
+            holder.notifyTransportAction("next", holder.videoId, holder.currentTimeSec);
+        }
+    }
+
+    private void toggleDoubleTapWidth() {
+        if (layoutParams == null || windowManager == null || rootContainer == null) return;
+        hideControls();
+
+        int minW = getMinOverlayWidth();
+        int maxW = getMaxOverlayWidth();
+        boolean isAlreadyExpanded = layoutParams.width >= (maxW - dp(8));
+
+        int targetW;
+        int targetX;
+        if (!isAlreadyExpanded) {
+            lastCompactWidth = Math.max(minW, Math.min(maxW - dp(10), layoutParams.width));
+            targetW = maxW;
+            targetX = Math.max(0, (screenWidth - targetW) / 2);
+        } else {
+            int fallbackCompact = Math.max(minW, Math.min(maxW - dp(12), Math.round(screenWidth * 0.58f)));
+            targetW = (lastCompactWidth >= minW && lastCompactWidth < maxW - dp(12))
+                ? lastCompactWidth
+                : fallbackCompact;
+            targetX = Math.max(dp(SIDE_MARGIN_DP), screenWidth - targetW - dp(SIDE_MARGIN_DP));
+        }
+
+        int targetH = Math.round(targetW * 9f / 16f);
+        int maxX = Math.max(0, screenWidth - targetW);
+        int maxY = Math.max(0, screenHeight - targetH);
+
+        layoutParams.width = targetW;
+        layoutParams.height = targetH;
+        layoutParams.x = Math.max(0, Math.min(maxX, targetX));
+        layoutParams.y = Math.max(0, Math.min(maxY, layoutParams.y));
+
+        try {
+            windowManager.updateViewLayout(rootContainer, layoutParams);
+        } catch (Exception ignored) {}
     }
 
     private void showCloseDropZone() {
@@ -344,6 +624,7 @@ public class FloatingVideoService extends Service {
 
     private void reloadVideoInOverlay() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        syncPlayPauseIcon(holder.isPlaying);
         loadVideoHtml(holder.videoId, holder.currentTimeSec, holder.isPlaying);
     }
 
@@ -360,15 +641,17 @@ public class FloatingVideoService extends Service {
             + "<script src=\"https://www.youtube.com/iframe_api\"></script>"
             + "<script>"
             + "var p=null,isPlaying=" + (autoplay ? "true" : "false") + ";"
+            + "function clearCC(t){try{if(!t)return;if(t.setOption)t.setOption('captions','track',{});if(t.unloadModule){t.unloadModule('captions');t.unloadModule('cc');}}catch(_){}}"
             + "function onYouTubeIframeAPIReady(){"
             + "  p=new YT.Player('player',{"
             + "    videoId:" + safeId + ","
             + "    width:'100%',height:'100%',"
             + "    playerVars:{autoplay:" + auto + ",controls:0,cc_load_policy:0,fs:0,disablekb:1,iv_load_policy:3,start:" + start + ",playsinline:1,rel:0,modestbranding:1,enablejsapi:1,origin:'https://yt-toolkit-gamma.vercel.app'},"
             + "    events:{"
-            + "      onReady:function(e){if(" + auto + "){try{e.target.playVideo();}catch(_){}}},"
+            + "      onReady:function(e){clearCC(e.target);setTimeout(function(){clearCC(e.target);},350);if(" + auto + "){try{e.target.playVideo();}catch(_){}}},"
+            + "      onApiChange:function(e){clearCC(e.target);},"
             + "      onStateChange:function(e){"
-            + "        if(e.data===1||e.data===3){isPlaying=true;}"
+            + "        if(e.data===1||e.data===3){isPlaying=true;if(e.data===1)clearCC(e.target);}"
             + "        else if(e.data===2){isPlaying=false;}"
             + "        else if(e.data===0){isPlaying=false;if(window.AndroidOverlay){AndroidOverlay.onEnded();}}"
             + "        if(window.AndroidOverlay && p && p.getCurrentTime){AndroidOverlay.onTimeUpdate(p.getCurrentTime()||0,isPlaying);}"
@@ -380,9 +663,10 @@ public class FloatingVideoService extends Service {
             + "  if(p && p.getCurrentTime && window.AndroidOverlay){"
             + "    try{AndroidOverlay.onTimeUpdate(p.getCurrentTime()||0,isPlaying);}catch(_){}"
             + "  }"
-            + "},250);"
+            + "},300);"
             + "window.__ytFloatToggle=function(){if(!p)return;if(isPlaying){p.pauseVideo();}else{p.playVideo();}};"
             + "window.__ytFloatPause=function(){if(p&&p.pauseVideo){try{p.pauseVideo();}catch(_){}}};"
+            + "window.__ytFloatSeekZero=function(){if(p&&p.seekTo){try{p.seekTo(0,true);if(p.playVideo)p.playVideo();}catch(_){}}};"
             + "</script></body></html>";
 
         webView.loadDataWithBaseURL(
@@ -401,13 +685,20 @@ public class FloatingVideoService extends Service {
             if (sec >= 0) {
                 holder.currentTimeSec = sec;
             }
+            boolean changed = holder.isPlaying != playing;
             holder.isPlaying = playing;
+            if (changed && mainHandler != null) {
+                mainHandler.post(() -> syncPlayPauseIcon(playing));
+            }
         }
 
         @JavascriptInterface
         public void onEnded() {
             PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
             holder.isPlaying = false;
+            if (mainHandler != null) {
+                mainHandler.post(() -> syncPlayPauseIcon(false));
+            }
             if (holder.hasNext) {
                 holder.notifyTransportAction("next", holder.videoId, holder.currentTimeSec);
             }
@@ -415,10 +706,11 @@ public class FloatingVideoService extends Service {
     }
 
     /**
-     * Gestos unificados idénticos a Skin #1 sobre toda la superficie del video:
-     * - 1 toque corto: maximiza inmediatamente a YT Content 2 sin cortar el video.
-     * - 1 dedo arrastrando: mueve la ventana libremente (y muestra zona inferior para cerrar).
-     * - 2 dedos pellizcando/separando: cambia el tamaño 16:9 suavemente en tiempo real.
+     * Gestos sobre toda la ventana flotante limpia:
+     * - 1 toque corto: muestra/oculta controles (Maximizar, Cerrar, Anterior, Play/Pausa, Siguiente) con auto-ocultado en 2s.
+     * - Doble toque: expande al 100% del ancho con márgenes (o restaura al tamaño compacto).
+     * - 1 dedo arrastrando: mueve la ventana 1:1 libremente (y muestra zona inferior para cerrar).
+     * - 2 dedos pellizcando/separando: escala 16:9 suavemente entre 55% y ancho completo con márgenes.
      */
     private class FloatingPipTouchListener implements View.OnTouchListener {
         private static final int MODE_NONE = 0;
@@ -428,6 +720,7 @@ public class FloatingVideoService extends Service {
         private int mode = MODE_NONE;
         private boolean hasMoved = false;
         private boolean wasMultiTouch = false;
+        private long lastTapUpMs = 0L;
 
         private int startWinX;
         private int startWinY;
@@ -460,6 +753,10 @@ public class FloatingVideoService extends Service {
             mode = MODE_PINCH;
             hasMoved = true;
             wasMultiTouch = true;
+            if (mainHandler != null) {
+                mainHandler.removeCallbacks(pendingSingleTapRunnable);
+            }
+            hideControls();
             hideCloseDropZone();
 
             startWinX = layoutParams.x;
@@ -512,12 +809,12 @@ public class FloatingVideoService extends Service {
                         float midY = (y1 + y2) / 2f;
 
                         float scale = dist / Math.max(18f, initialPinchDist);
-                        int minW = Math.max(dp(140), Math.round(screenWidth * 0.35f));
-                        int maxW = Math.round(screenWidth * 0.96f);
+                        int minW = getMinOverlayWidth();
+                        int maxW = getMaxOverlayWidth();
                         int newW = Math.max(minW, Math.min(maxW, Math.round(startWinW * scale)));
                         int newH = Math.round(newW * 9f / 16f);
 
-                        int targetX = (newW >= maxW - 2)
+                        int targetX = (newW >= maxW - dp(3))
                             ? Math.max(0, (screenWidth - newW) / 2)
                             : Math.round(midX - anchorRatioX * newW);
                         int targetY = Math.round(midY - anchorRatioY * newH);
@@ -537,6 +834,10 @@ public class FloatingVideoService extends Service {
                         float dy = event.getRawY() - startTouchY;
                         if (!hasMoved && Math.hypot(dx, dy) > dp(7)) {
                             hasMoved = true;
+                            if (mainHandler != null) {
+                                mainHandler.removeCallbacks(pendingSingleTapRunnable);
+                            }
+                            hideControls();
                             showCloseDropZone();
                         }
                         if (hasMoved) {
@@ -546,7 +847,6 @@ public class FloatingVideoService extends Service {
                             layoutParams.y = Math.max(0, Math.min(maxY, startWinY + Math.round(dy)));
                             windowManager.updateViewLayout(rootContainer, layoutParams);
 
-                            // Detectar si el usuario arrastró a la zona inferior central de cierre
                             float rawX = event.getRawX();
                             float rawY = event.getRawY();
                             float winCenterX = layoutParams.x + (layoutParams.width / 2f);
@@ -581,14 +881,23 @@ public class FloatingVideoService extends Service {
 
                 case MotionEvent.ACTION_UP: {
                     boolean shouldClose = mode == MODE_DRAG && hasMoved && isHoveringCloseZone;
-                    boolean shouldMaximize = mode == MODE_DRAG && !hasMoved && !wasMultiTouch;
+                    boolean isCleanTap = mode == MODE_DRAG && !hasMoved && !wasMultiTouch;
                     mode = MODE_NONE;
                     hideCloseDropZone();
 
                     if (shouldClose) {
                         closeOverlayAndSync();
-                    } else if (shouldMaximize) {
-                        maximizeIntoApp();
+                    } else if (isCleanTap && mainHandler != null) {
+                        long now = System.currentTimeMillis();
+                        if (now - lastTapUpMs <= DOUBLE_TAP_WINDOW_MS) {
+                            lastTapUpMs = 0L;
+                            mainHandler.removeCallbacks(pendingSingleTapRunnable);
+                            toggleDoubleTapWidth();
+                        } else {
+                            lastTapUpMs = now;
+                            mainHandler.removeCallbacks(pendingSingleTapRunnable);
+                            mainHandler.postDelayed(pendingSingleTapRunnable, DOUBLE_TAP_WINDOW_MS);
+                        }
                     }
                     return true;
                 }
@@ -603,11 +912,167 @@ public class FloatingVideoService extends Service {
         }
     }
 
+    /**
+     * Íconos vectoriales nativos dibujados en Canvas para una nitidez exacta (sin emojis).
+     */
+    private static class OverlayIconView extends View {
+        enum IconType {
+            MAXIMIZE,
+            CLOSE,
+            PREV,
+            PLAY,
+            PAUSE,
+            NEXT
+        }
+
+        private IconType iconType;
+        private final Paint strokePaint;
+        private final Paint fillPaint;
+        private final float density;
+
+        OverlayIconView(Context context, IconType iconType) {
+            super(context);
+            this.iconType = iconType;
+            this.density = context.getResources().getDisplayMetrics().density;
+            setClickable(true);
+            setFocusable(false);
+
+            strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            strokePaint.setColor(Color.WHITE);
+            strokePaint.setStyle(Paint.Style.STROKE);
+            strokePaint.setStrokeCap(Paint.Cap.ROUND);
+            strokePaint.setStrokeJoin(Paint.Join.ROUND);
+            strokePaint.setStrokeWidth(2.0f * density);
+            strokePaint.setShadowLayer(2.5f * density, 0f, 1f * density, Color.argb(190, 0, 0, 0));
+
+            fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            fillPaint.setColor(Color.WHITE);
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setShadowLayer(2.5f * density, 0f, 1f * density, Color.argb(190, 0, 0, 0));
+
+            setLayerType(LAYER_TYPE_SOFTWARE, null);
+        }
+
+        void setIconType(IconType type) {
+            if (this.iconType != type) {
+                this.iconType = type;
+                invalidate();
+            }
+        }
+
+        @Override
+        public void setPressed(boolean pressed) {
+            super.setPressed(pressed);
+            setAlpha(pressed ? 0.65f : 1f);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float cx = getWidth() / 2f;
+            float cy = getHeight() / 2f;
+
+            switch (iconType) {
+                case MAXIMIZE: {
+                    float r = 6.2f * density;
+                    float arm = 4.2f * density;
+                    // Diagonal line
+                    canvas.drawLine(cx - r, cy + r, cx + r, cy - r, strokePaint);
+                    // Top-right arrowhead
+                    Path tr = new Path();
+                    tr.moveTo(cx + r - arm, cy - r);
+                    tr.lineTo(cx + r, cy - r);
+                    tr.lineTo(cx + r, cy - r + arm);
+                    canvas.drawPath(tr, strokePaint);
+                    // Bottom-left arrowhead
+                    Path bl = new Path();
+                    bl.moveTo(cx - r, cy + r - arm);
+                    bl.lineTo(cx - r, cy + r);
+                    bl.lineTo(cx - r + arm, cy + r);
+                    canvas.drawPath(bl, strokePaint);
+                    break;
+                }
+                case CLOSE: {
+                    float r = 5.5f * density;
+                    canvas.drawLine(cx - r, cy - r, cx + r, cy + r, strokePaint);
+                    canvas.drawLine(cx + r, cy - r, cx - r, cy + r, strokePaint);
+                    break;
+                }
+                case PLAY: {
+                    float w = 6.5f * density;
+                    float h = 7.5f * density;
+                    Path tri = new Path();
+                    tri.moveTo(cx - w * 0.55f, cy - h);
+                    tri.lineTo(cx + w * 0.95f, cy);
+                    tri.lineTo(cx - w * 0.55f, cy + h);
+                    tri.close();
+                    canvas.drawPath(tri, fillPaint);
+                    break;
+                }
+                case PAUSE: {
+                    float barW = 3.2f * density;
+                    float barH = 13.5f * density;
+                    float gap = 3.8f * density;
+                    float rad = 1.1f * density;
+                    RectF left = new RectF(
+                        cx - gap / 2f - barW,
+                        cy - barH / 2f,
+                        cx - gap / 2f,
+                        cy + barH / 2f
+                    );
+                    RectF right = new RectF(
+                        cx + gap / 2f,
+                        cy - barH / 2f,
+                        cx + gap / 2f + barW,
+                        cy + barH / 2f
+                    );
+                    canvas.drawRoundRect(left, rad, rad, fillPaint);
+                    canvas.drawRoundRect(right, rad, rad, fillPaint);
+                    break;
+                }
+                case PREV: {
+                    float barW = 2.2f * density;
+                    float h = 6.0f * density;
+                    float leftX = cx - 6.2f * density;
+                    canvas.drawRoundRect(
+                        new RectF(leftX, cy - h, leftX + barW, cy + h),
+                        0.8f * density,
+                        0.8f * density,
+                        fillPaint
+                    );
+                    Path tri = new Path();
+                    tri.moveTo(leftX + barW + 1.0f * density, cy);
+                    tri.lineTo(cx + 6.4f * density, cy - h);
+                    tri.lineTo(cx + 6.4f * density, cy + h);
+                    tri.close();
+                    canvas.drawPath(tri, fillPaint);
+                    break;
+                }
+                case NEXT: {
+                    float barW = 2.2f * density;
+                    float h = 6.0f * density;
+                    float rightX = cx + 6.2f * density;
+                    canvas.drawRoundRect(
+                        new RectF(rightX - barW, cy - h, rightX, cy + h),
+                        0.8f * density,
+                        0.8f * density,
+                        fillPaint
+                    );
+                    Path tri = new Path();
+                    tri.moveTo(rightX - barW - 1.0f * density, cy);
+                    tri.lineTo(cx - 6.4f * density, cy - h);
+                    tri.lineTo(cx - 6.4f * density, cy + h);
+                    tri.close();
+                    canvas.drawPath(tri, fillPaint);
+                    break;
+                }
+            }
+        }
+    }
+
     private void maximizeIntoApp() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         holder.handoffFromOverlay = true;
-        // Pausamos el audio del overlay justo al abrir la app para evitar doble sonido;
-        // mantenemos activeMode="overlay" hasta que MainActivity.onResume() tome el relevo y sincronice el segundo exacto.
         if (webView != null) {
             webView.evaluateJavascript("if(window.__ytFloatPause){window.__ytFloatPause();}", null);
         }
@@ -620,7 +1085,6 @@ public class FloatingVideoService extends Service {
         );
         startActivity(openIntent);
 
-        // Respaldo por si MainActivity tardara o fuera recreada desde cero
         mainHandler.postDelayed(() -> {
             if ("overlay".equals(PlaybackStateHolder.getInstance().activeMode)) {
                 PlaybackStateHolder.getInstance().activeMode = "none";
@@ -647,6 +1111,10 @@ public class FloatingVideoService extends Service {
     }
 
     private void removeOverlayView() {
+        if (mainHandler != null) {
+            mainHandler.removeCallbacks(hideControlsRunnable);
+            mainHandler.removeCallbacks(pendingSingleTapRunnable);
+        }
         if (webView != null) {
             try {
                 webView.loadUrl("about:blank");
@@ -662,6 +1130,12 @@ public class FloatingVideoService extends Service {
         viewAttached = false;
         rootContainer = null;
         gestureOverlay = null;
+        controlsLayer = null;
+        maximizeIconView = null;
+        closeIconView = null;
+        prevIconView = null;
+        playPauseIconView = null;
+        nextIconView = null;
     }
 
     private void createNotificationChannel() {

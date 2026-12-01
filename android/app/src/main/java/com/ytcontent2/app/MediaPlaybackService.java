@@ -127,6 +127,7 @@ public class MediaPlaybackService extends Service {
                         if (canOverlay) {
                             syncCurrentPositionToHolder();
                             holder.handoffFromOverlay = false;
+                            holder.activeMode = "overlay";
                             stopForegroundCompat();
                             stopSelf();
                             FloatingVideoService.start(context);

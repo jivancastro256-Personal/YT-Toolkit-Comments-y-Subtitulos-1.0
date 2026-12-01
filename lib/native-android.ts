@@ -74,12 +74,16 @@ export function isCapacitorAndroid(): boolean {
   }
 }
 
-export function buildAudioStreamUrl(videoId: string): string {
+export function buildAudioStreamUrl(videoId: string, audioTrackId?: string): string {
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
       : 'https://yt-toolkit-gamma.vercel.app';
-  return `${origin}/api/youtube/audio-stream?videoId=${encodeURIComponent(videoId)}`;
+  const params = new URLSearchParams({ videoId });
+  if (audioTrackId && audioTrackId !== 'original') {
+    params.set('trackId', audioTrackId);
+  }
+  return `${origin}/api/youtube/audio-stream?${params.toString()}`;
 }
 
 export async function syncNativePlayerState(

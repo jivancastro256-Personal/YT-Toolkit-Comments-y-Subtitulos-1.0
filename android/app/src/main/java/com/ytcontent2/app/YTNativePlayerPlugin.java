@@ -32,11 +32,57 @@ import com.getcapacitor.annotation.PermissionCallback;
 public class YTNativePlayerPlugin extends Plugin {
 
     private boolean appInBackground = false;
+    private boolean userLeftApp = false;
+    private long screenOffAtMs = 0L;
+    private android.content.BroadcastReceiver screenOffReceiver;
+    private boolean screenOffRegistered = false;
 
     @Override
     public void load() {
         super.load();
         PlaybackStateHolder.getInstance().setPlugin(this);
+        registerScreenOffReceiver();
+    }
+
+    private void registerScreenOffReceiver() {
+        if (screenOffRegistered) return;
+        Context ctx = getContext();
+        if (ctx == null) return;
+        screenOffReceiver = new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    screenOffAtMs = System.currentTimeMillis();
+                    PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+                    if ("none".equals(holder.activeMode)
+                        && holder.hasActiveVideo
+                        && holder.isPlaying
+                        && !holder.audioStreamUrl.isEmpty()) {
+                        handleEnterBackground(false);
+                    }
+                }
+            }
+        };
+        android.content.IntentFilter filter = new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ctx.registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                ctx.registerReceiver(screenOffReceiver, filter);
+            }
+            screenOffRegistered = true;
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (screenOffRegistered && screenOffReceiver != null) {
+            try {
+                getContext().unregisterReceiver(screenOffReceiver);
+            } catch (Exception ignored) {}
+            screenOffRegistered = false;
+        }
+        super.handleOnDestroy();
     }
 
     @PluginMethod
@@ -227,6 +273,7 @@ public class YTNativePlayerPlugin extends Plugin {
 
     public void onAppUserLeaveHint() {
         appInBackground = true;
+        userLeftApp = true;
         PlaybackStateHolder.getInstance().markBackgroundTransition();
         handleEnterBackground(true);
     }
@@ -235,13 +282,15 @@ public class YTNativePlayerPlugin extends Plugin {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         if (!appInBackground || "none".equals(holder.activeMode)) {
             appInBackground = true;
-            boolean screenInteractive = isScreenInteractive();
-            handleEnterBackground(screenInteractive);
+            boolean recentlyTurnedScreenOff = (System.currentTimeMillis() - screenOffAtMs) < 2500L;
+            boolean preferOverlay = userLeftApp && !recentlyTurnedScreenOff && isScreenInteractive();
+            handleEnterBackground(preferOverlay);
         }
     }
 
     public void onAppResume() {
         appInBackground = false;
+        userLeftApp = false;
         Context ctx = getContext();
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         holder.clearBackgroundTransition();
