@@ -6,11 +6,22 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 
 import androidx.core.content.ContextCompat;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -20,6 +31,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@UnstableApi
 @CapacitorPlugin(
     name = "YTNativePlayer",
     permissions = {
@@ -36,6 +53,20 @@ public class YTNativePlayerPlugin extends Plugin {
     private long screenOffAtMs = 0L;
     private android.content.BroadcastReceiver screenOffReceiver;
     private boolean screenOffRegistered = false;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor();
+    private ExoPlayer dubPlayer;
+    private volatile String dubUserAgent = "";
+    private String dubVideoId = "";
+    private String dubTrackId = "";
+    private String lastRequestedDubVideoId = "";
+    private String lastRequestedDubTrackId = "";
+    private final AtomicInteger dubLoadGen = new AtomicInteger(0);
+    private boolean dubPrepared = false;
+    private double dubPendingSeekSec = 0.0;
+    private float dubPendingRate = 1.0f;
+    private boolean dubPendingPlaying = false;
 
     @Override
     public void load() {
@@ -56,8 +87,9 @@ public class YTNativePlayerPlugin extends Plugin {
                     PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
                     if ("none".equals(holder.activeMode)
                         && holder.hasActiveVideo
-                        && holder.isPlaying
-                        && !holder.audioStreamUrl.isEmpty()) {
+                        && (holder.isPlaying || dubPendingPlaying)
+                        && !holder.videoId.isEmpty()) {
+                        holder.isPlaying = true;
                         handleEnterBackground(false);
                     }
                 }
@@ -82,6 +114,8 @@ public class YTNativePlayerPlugin extends Plugin {
             } catch (Exception ignored) {}
             screenOffRegistered = false;
         }
+        releaseDubPlayer();
+        bgExecutor.shutdownNow();
         super.handleOnDestroy();
     }
 
@@ -99,9 +133,10 @@ public class YTNativePlayerPlugin extends Plugin {
         String skinId = call.getString("skinId", "default");
         boolean hasNext = Boolean.TRUE.equals(call.getBoolean("hasNext", false));
         boolean hasPrev = Boolean.TRUE.equals(call.getBoolean("hasPrev", false));
+        String audioTrackId = call.getString("audioTrackId", "");
 
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-        boolean videoChanged = holder.updateFromJs(
+        boolean stateChanged = holder.updateFromJs(
             hasActiveVideo,
             videoId,
             title,
@@ -113,12 +148,13 @@ public class YTNativePlayerPlugin extends Plugin {
             isPlaying,
             skinId,
             hasNext,
-            hasPrev
+            hasPrev,
+            audioTrackId
         );
 
-        if (videoChanged && "audio".equals(holder.activeMode)) {
+        if (stateChanged && "audio".equals(holder.activeMode)) {
             MediaPlaybackService.updateTrack(getContext());
-        } else if (videoChanged && "overlay".equals(holder.activeMode)) {
+        } else if (stateChanged && "overlay".equals(holder.activeMode)) {
             FloatingVideoService.start(getContext());
         }
 
@@ -128,9 +164,244 @@ public class YTNativePlayerPlugin extends Plugin {
     @PluginMethod
     public void clearPlayerState(PluginCall call) {
         PlaybackStateHolder.getInstance().clear();
+        stopDubPlayerInternal(true);
         FloatingVideoService.stop(getContext());
         MediaPlaybackService.stop(getContext());
         call.resolve();
+    }
+
+    @PluginMethod
+    public void resolveAudioTracks(PluginCall call) {
+        final String videoId = call.getString("videoId", "");
+        if (videoId == null || videoId.trim().isEmpty()) {
+            JSObject empty = new JSObject();
+            empty.put("tracks", new JSArray());
+            call.resolve(empty);
+            return;
+        }
+        bgExecutor.execute(() -> {
+            List<NativeYouTubeExtractor.TrackInfo> tracks =
+                NativeYouTubeExtractor.getAudioTracks(videoId.trim());
+            JSArray arr = new JSArray();
+            for (NativeYouTubeExtractor.TrackInfo t : tracks) {
+                JSObject item = new JSObject();
+                item.put("trackId", t.trackId);
+                item.put("languageCode", t.languageCode);
+                item.put("label", t.label);
+                item.put("isOriginal", t.isOriginal);
+                item.put("isSpanish", t.isSpanish);
+                arr.put(item);
+            }
+            JSObject res = new JSObject();
+            res.put("tracks", arr);
+            call.resolve(res);
+        });
+    }
+
+    @PluginMethod
+    public void startDubAudio(PluginCall call) {
+        final String videoId = call.getString("videoId", "");
+        final String trackId = call.getString("trackId", "");
+        Double ctObj = call.getDouble("currentTime", 0.0);
+        Double rateObj = call.getDouble("playbackRate", 1.0);
+        boolean isPlaying = Boolean.TRUE.equals(call.getBoolean("isPlaying", false));
+
+        if (videoId == null || videoId.trim().isEmpty()
+            || trackId == null || trackId.trim().isEmpty()
+            || "original".equalsIgnoreCase(trackId.trim())) {
+            stopDubPlayerInternal(true);
+            JSObject res = new JSObject();
+            res.put("started", false);
+            call.resolve(res);
+            return;
+        }
+
+        final String cleanVideoId = videoId.trim();
+        final String cleanTrackId = trackId.trim();
+        dubPendingSeekSec = ctObj != null ? Math.max(0.0, ctObj) : 0.0;
+        dubPendingRate = rateObj != null ? clampRate(rateObj.floatValue()) : 1.0f;
+        dubPendingPlaying = isPlaying;
+        lastRequestedDubVideoId = cleanVideoId;
+        lastRequestedDubTrackId = cleanTrackId;
+
+        loadAndStartDubOnBackground(cleanVideoId, cleanTrackId, call);
+    }
+
+    private void loadAndStartDubOnBackground(
+        final String videoId,
+        final String trackId,
+        final PluginCall call
+    ) {
+        final int gen = dubLoadGen.incrementAndGet();
+        bgExecutor.execute(() -> {
+            NativeYouTubeExtractor.ResolvedStream resolved =
+                NativeYouTubeExtractor.resolveStream(videoId, trackId, false);
+            if (resolved == null || resolved.url == null || resolved.url.isEmpty()) {
+                if (call != null) {
+                    JSObject res = new JSObject();
+                    res.put("started", false);
+                    call.resolve(res);
+                }
+                return;
+            }
+            mainHandler.post(() -> {
+                if (gen != dubLoadGen.get()
+                    || appInBackground
+                    || !"none".equals(PlaybackStateHolder.getInstance().activeMode)) {
+                    if (call != null) {
+                        JSObject res = new JSObject();
+                        res.put("started", false);
+                        call.resolve(res);
+                    }
+                    return;
+                }
+                ensureDubPlayer();
+                if (dubPlayer == null) {
+                    if (call != null) {
+                        JSObject res = new JSObject();
+                        res.put("started", false);
+                        call.resolve(res);
+                    }
+                    return;
+                }
+                dubUserAgent = resolved.userAgent != null ? resolved.userAgent : "";
+                dubVideoId = videoId;
+                dubTrackId = trackId;
+                dubPrepared = true;
+                dubPlayer.setMediaItem(MediaItem.fromUri(resolved.url));
+                long seekMs = Math.max(0L, Math.round(dubPendingSeekSec * 1000.0));
+                if (seekMs > 0) {
+                    dubPlayer.seekTo(seekMs);
+                }
+                dubPlayer.setPlaybackSpeed(dubPendingRate);
+                dubPlayer.prepare();
+                dubPlayer.setPlayWhenReady(dubPendingPlaying);
+
+                if (call != null) {
+                    JSObject res = new JSObject();
+                    res.put("started", true);
+                    call.resolve(res);
+                }
+            });
+        });
+    }
+
+    @PluginMethod
+    public void syncDubAudio(PluginCall call) {
+        final Double currentTime = call.hasOption("currentTime") ? call.getDouble("currentTime") : null;
+        final Boolean isPlaying = call.hasOption("isPlaying") ? call.getBoolean("isPlaying") : null;
+        final Double playbackRate = call.hasOption("playbackRate") ? call.getDouble("playbackRate") : null;
+        final boolean forceSeek = Boolean.TRUE.equals(call.getBoolean("forceSeek", false));
+
+        mainHandler.post(() -> {
+            if (currentTime != null && Double.isFinite(currentTime) && currentTime >= 0) {
+                dubPendingSeekSec = currentTime;
+            }
+            if (isPlaying != null) {
+                dubPendingPlaying = isPlaying;
+            }
+            if (playbackRate != null && Double.isFinite(playbackRate)) {
+                dubPendingRate = clampRate(playbackRate.floatValue());
+            }
+
+            if (dubPlayer == null || !dubPrepared) {
+                if (!appInBackground
+                    && "none".equals(PlaybackStateHolder.getInstance().activeMode)
+                    && !lastRequestedDubVideoId.isEmpty()
+                    && !lastRequestedDubTrackId.isEmpty()
+                    && lastRequestedDubVideoId.equals(PlaybackStateHolder.getInstance().videoId)) {
+                    loadAndStartDubOnBackground(lastRequestedDubVideoId, lastRequestedDubTrackId, null);
+                }
+                call.resolve();
+                return;
+            }
+
+            if (currentTime != null && Double.isFinite(currentTime) && currentTime >= 0) {
+                double playerSec = dubPlayer.getCurrentPosition() / 1000.0;
+                if (forceSeek || Math.abs(playerSec - currentTime) > 0.38) {
+                    dubPlayer.seekTo(Math.max(0L, Math.round(currentTime * 1000.0)));
+                }
+            }
+            if (playbackRate != null && Double.isFinite(playbackRate)) {
+                dubPlayer.setPlaybackSpeed(dubPendingRate);
+            }
+            if (isPlaying != null) {
+                dubPlayer.setPlayWhenReady(isPlaying);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void stopDubAudio(PluginCall call) {
+        stopDubPlayerInternal(true);
+        call.resolve();
+    }
+
+    private float clampRate(float r) {
+        return Math.max(0.25f, Math.min(4.0f, r));
+    }
+
+    private void ensureDubPlayer() {
+        if (dubPlayer != null) return;
+        Context ctx = getContext();
+        if (ctx == null) return;
+        AudioAttributes attrs = new AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build();
+        DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(
+            (DataSource.Factory) () -> {
+                DefaultHttpDataSource.Factory f = new DefaultHttpDataSource.Factory()
+                    .setAllowCrossProtocolRedirects(true)
+                    .setConnectTimeoutMs(15000)
+                    .setReadTimeoutMs(15000);
+                String ua = dubUserAgent;
+                if (ua != null && !ua.isEmpty()) {
+                    f.setUserAgent(ua);
+                }
+                return f.createDataSource();
+            }
+        );
+        // handleAudioFocus = false para no pausar el iframe muteado de YouTube
+        dubPlayer = new ExoPlayer.Builder(ctx)
+            .setMediaSourceFactory(msFactory)
+            .setAudioAttributes(attrs, false)
+            .build();
+    }
+
+    private void stopDubPlayerInternal(boolean clearRequested) {
+        dubLoadGen.incrementAndGet();
+        if (clearRequested) {
+            lastRequestedDubVideoId = "";
+            lastRequestedDubTrackId = "";
+            dubPendingPlaying = false;
+        }
+        mainHandler.post(() -> {
+            dubPrepared = false;
+            dubVideoId = "";
+            dubTrackId = "";
+            if (dubPlayer != null) {
+                try {
+                    dubPlayer.pause();
+                    dubPlayer.stop();
+                    dubPlayer.clearMediaItems();
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
+    private void releaseDubPlayer() {
+        dubLoadGen.incrementAndGet();
+        mainHandler.post(() -> {
+            dubPrepared = false;
+            if (dubPlayer != null) {
+                try {
+                    dubPlayer.release();
+                } catch (Exception ignored) {}
+                dubPlayer = null;
+            }
+        });
     }
 
     @PluginMethod
@@ -322,12 +593,20 @@ public class YTNativePlayerPlugin extends Plugin {
 
     private void handleEnterBackground(boolean preferOverlayForSkin1) {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-        if (!holder.hasActiveVideo || !holder.isPlaying) {
+        if (!holder.hasActiveVideo || holder.videoId.isEmpty() || !holder.isPlaying) {
             return;
         }
         if (!"none".equals(holder.activeMode)) {
             return;
         }
+
+        if (dubPlayer != null && dubPrepared) {
+            long posMs = dubPlayer.getCurrentPosition();
+            if (posMs > 0) {
+                holder.currentTimeSec = posMs / 1000.0;
+            }
+        }
+        stopDubPlayerInternal(false);
 
         Context ctx = getContext();
         boolean canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
@@ -337,7 +616,7 @@ public class YTNativePlayerPlugin extends Plugin {
             MediaPlaybackService.stop(ctx);
             holder.activeMode = "overlay";
             FloatingVideoService.start(ctx);
-        } else if (!holder.audioStreamUrl.isEmpty()) {
+        } else {
             FloatingVideoService.stop(ctx);
             holder.activeMode = "audio";
             MediaPlaybackService.start(ctx, false);

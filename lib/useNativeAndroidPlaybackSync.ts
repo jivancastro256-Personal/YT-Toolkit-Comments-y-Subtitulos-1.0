@@ -134,6 +134,7 @@ export function useNativeAndroidPlaybackSync({
         channelTitle: p.channelTitle,
         thumbnailUrl: p.thumbnailUrl,
         audioStreamUrl: buildAudioStreamUrl(p.videoId, p.audioTrackId),
+        audioTrackId: p.audioTrackId || '',
         currentTime,
         duration,
         isPlaying: isHidden && videoChanged ? true : p.isPlaying,

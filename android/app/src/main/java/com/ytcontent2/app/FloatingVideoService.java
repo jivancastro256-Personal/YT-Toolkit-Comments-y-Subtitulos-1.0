@@ -40,12 +40,27 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 import org.json.JSONObject;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@UnstableApi
 public class FloatingVideoService extends Service {
 
     public static final String CHANNEL_ID = "yt_content_2_overlay_channel";
@@ -90,6 +105,15 @@ public class FloatingVideoService extends Service {
     private boolean screenOffRegistered = false;
     private boolean viewAttached = false;
 
+    // Pista de audio doblada nativa cuando el video usa un idioma distinto al original
+    private ExoPlayer dubPlayer;
+    private ExecutorService dubExecutor;
+    private final AtomicInteger dubLoadGen = new AtomicInteger(0);
+    private volatile String dubUserAgent = "";
+    private boolean dubPrepared = false;
+    private String loadedDubVideoId = "";
+    private String loadedDubTrackId = "";
+
     private final Runnable hideControlsRunnable = this::hideControls;
     private final Runnable pendingSingleTapRunnable = this::toggleControlsVisibility;
 
@@ -124,10 +148,17 @@ public class FloatingVideoService extends Service {
                 if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
                     boolean wasPlaying = holder.isPlaying;
+                    if (dubPlayer != null && dubPrepared) {
+                        long posMs = dubPlayer.getCurrentPosition();
+                        if (posMs > 0) {
+                            holder.currentTimeSec = posMs / 1000.0;
+                        }
+                    }
+                    stopFloatingDubAudio();
                     if (webView != null) {
                         webView.evaluateJavascript("if(window.__ytFloatPause){window.__ytFloatPause();}", null);
                     }
-                    if (wasPlaying && holder.hasActiveVideo && !holder.audioStreamUrl.isEmpty()) {
+                    if (wasPlaying && holder.hasActiveVideo && !holder.videoId.isEmpty()) {
                         holder.handoffFromOverlay = true;
                         holder.activeMode = "audio";
                         hideCloseDropZone();
@@ -305,7 +336,8 @@ public class FloatingVideoService extends Service {
         windowManager.addView(rootContainer, layoutParams);
         viewAttached = true;
 
-        loadVideoHtml(holder.videoId, holder.currentTimeSec, holder.isPlaying);
+        loadVideoHtml(holder.videoId, holder.currentTimeSec, holder.isPlaying, isDubTrackSelected(holder));
+        syncFloatingDubAudioFromHolder();
     }
 
     private void buildControlsOverlay(boolean initialPlaying) {
@@ -448,6 +480,9 @@ public class FloatingVideoService extends Service {
         boolean nextPlaying = !holder.isPlaying;
         holder.isPlaying = nextPlaying;
         syncPlayPauseIcon(nextPlaying);
+        if (dubPlayer != null && dubPrepared) {
+            dubPlayer.setPlayWhenReady(nextPlaying);
+        }
         if (webView != null) {
             webView.evaluateJavascript("if(window.__ytFloatToggle){window.__ytFloatToggle();}", null);
         }
@@ -457,9 +492,14 @@ public class FloatingVideoService extends Service {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         if (holder.hasPrev) {
             holder.notifyTransportAction("prev", holder.videoId, holder.currentTimeSec);
-        } else if (webView != null) {
+        } else {
             holder.currentTimeSec = 0;
-            webView.evaluateJavascript("if(window.__ytFloatSeekZero){window.__ytFloatSeekZero();}", null);
+            if (dubPlayer != null && dubPrepared) {
+                dubPlayer.seekTo(0L);
+            }
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.__ytFloatSeekZero){window.__ytFloatSeekZero();}", null);
+            }
         }
     }
 
@@ -625,10 +665,105 @@ public class FloatingVideoService extends Service {
     private void reloadVideoInOverlay() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         syncPlayPauseIcon(holder.isPlaying);
-        loadVideoHtml(holder.videoId, holder.currentTimeSec, holder.isPlaying);
+        loadVideoHtml(holder.videoId, holder.currentTimeSec, holder.isPlaying, isDubTrackSelected(holder));
+        syncFloatingDubAudioFromHolder();
     }
 
-    private void loadVideoHtml(String videoId, double startSec, boolean autoplay) {
+    private boolean isDubTrackSelected(PlaybackStateHolder holder) {
+        return holder != null
+            && holder.audioTrackId != null
+            && !holder.audioTrackId.trim().isEmpty()
+            && !"original".equalsIgnoreCase(holder.audioTrackId.trim());
+    }
+
+    private void syncFloatingDubAudioFromHolder() {
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        if (!isDubTrackSelected(holder)) {
+            stopFloatingDubAudio();
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.__ytFloatSetMuted){window.__ytFloatSetMuted(false);}", null);
+            }
+            return;
+        }
+        final String videoId = holder.videoId;
+        final String trackId = holder.audioTrackId.trim();
+        final double startSec = Math.max(0.0, holder.currentTimeSec);
+        final boolean shouldPlay = holder.isPlaying;
+
+        if (dubPrepared && videoId.equals(loadedDubVideoId) && trackId.equals(loadedDubTrackId) && dubPlayer != null) {
+            dubPlayer.setPlayWhenReady(shouldPlay);
+            return;
+        }
+
+        if (dubExecutor == null) {
+            dubExecutor = Executors.newSingleThreadExecutor();
+        }
+        final int gen = dubLoadGen.incrementAndGet();
+        dubExecutor.execute(() -> {
+            NativeYouTubeExtractor.ResolvedStream resolved =
+                NativeYouTubeExtractor.resolveStream(videoId, trackId, false);
+            if (resolved == null || resolved.url == null || resolved.url.isEmpty() || mainHandler == null) {
+                return;
+            }
+            mainHandler.post(() -> {
+                if (gen != dubLoadGen.get() || !viewAttached) return;
+                PlaybackStateHolder h = PlaybackStateHolder.getInstance();
+                if (!"overlay".equals(h.activeMode)) return;
+                if (dubPlayer == null) {
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build();
+                    DefaultMediaSourceFactory msFactory = new DefaultMediaSourceFactory(
+                        (DataSource.Factory) () -> {
+                            DefaultHttpDataSource.Factory f = new DefaultHttpDataSource.Factory()
+                                .setAllowCrossProtocolRedirects(true)
+                                .setConnectTimeoutMs(15000)
+                                .setReadTimeoutMs(15000);
+                            if (dubUserAgent != null && !dubUserAgent.isEmpty()) {
+                                f.setUserAgent(dubUserAgent);
+                            }
+                            return f.createDataSource();
+                        }
+                    );
+                    dubPlayer = new ExoPlayer.Builder(FloatingVideoService.this)
+                        .setMediaSourceFactory(msFactory)
+                        .setAudioAttributes(attrs, false)
+                        .build();
+                }
+                dubUserAgent = resolved.userAgent != null ? resolved.userAgent : "";
+                loadedDubVideoId = videoId;
+                loadedDubTrackId = trackId;
+                dubPrepared = true;
+                dubPlayer.setMediaItem(MediaItem.fromUri(resolved.url));
+                long seekMs = Math.max(0L, Math.round(startSec * 1000.0));
+                if (seekMs > 0) {
+                    dubPlayer.seekTo(seekMs);
+                }
+                dubPlayer.prepare();
+                dubPlayer.setPlayWhenReady(PlaybackStateHolder.getInstance().isPlaying);
+                if (webView != null) {
+                    webView.evaluateJavascript("if(window.__ytFloatSetMuted){window.__ytFloatSetMuted(true);}", null);
+                }
+            });
+        });
+    }
+
+    private void stopFloatingDubAudio() {
+        dubLoadGen.incrementAndGet();
+        dubPrepared = false;
+        loadedDubVideoId = "";
+        loadedDubTrackId = "";
+        if (dubPlayer != null) {
+            try {
+                dubPlayer.pause();
+                dubPlayer.stop();
+                dubPlayer.clearMediaItems();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void loadVideoHtml(String videoId, double startSec, boolean autoplay, boolean muteIframe) {
         if (webView == null || videoId == null || videoId.isEmpty()) return;
         int start = Math.max(0, (int) Math.floor(startSec));
         int auto = autoplay ? 1 : 0;
@@ -640,18 +775,19 @@ public class FloatingVideoService extends Service {
             + "</head><body><div id=\"player\"></div>"
             + "<script src=\"https://www.youtube.com/iframe_api\"></script>"
             + "<script>"
-            + "var p=null,isPlaying=" + (autoplay ? "true" : "false") + ";"
+            + "var p=null,isPlaying=" + (autoplay ? "true" : "false") + ",shouldMute=" + (muteIframe ? "true" : "false") + ";"
             + "function clearCC(t){try{if(!t)return;if(t.setOption)t.setOption('captions','track',{});if(t.unloadModule){t.unloadModule('captions');t.unloadModule('cc');}}catch(_){}}"
+            + "function syncMute(t){try{if(!t)return;if(shouldMute&&t.mute)t.mute();else if(!shouldMute&&t.unMute)t.unMute();}catch(_){}}"
             + "function onYouTubeIframeAPIReady(){"
             + "  p=new YT.Player('player',{"
             + "    videoId:" + safeId + ","
             + "    width:'100%',height:'100%',"
             + "    playerVars:{autoplay:" + auto + ",controls:0,cc_load_policy:0,fs:0,disablekb:1,iv_load_policy:3,start:" + start + ",playsinline:1,rel:0,modestbranding:1,enablejsapi:1,origin:'https://yt-toolkit-gamma.vercel.app'},"
             + "    events:{"
-            + "      onReady:function(e){clearCC(e.target);setTimeout(function(){clearCC(e.target);},350);if(" + auto + "){try{e.target.playVideo();}catch(_){}}},"
+            + "      onReady:function(e){clearCC(e.target);syncMute(e.target);setTimeout(function(){clearCC(e.target);syncMute(e.target);},350);if(" + auto + "){try{e.target.playVideo();}catch(_){}}},"
             + "      onApiChange:function(e){clearCC(e.target);},"
             + "      onStateChange:function(e){"
-            + "        if(e.data===1||e.data===3){isPlaying=true;if(e.data===1)clearCC(e.target);}"
+            + "        if(e.data===1||e.data===3){isPlaying=true;syncMute(e.target);if(e.data===1)clearCC(e.target);}"
             + "        else if(e.data===2){isPlaying=false;}"
             + "        else if(e.data===0){isPlaying=false;if(window.AndroidOverlay){AndroidOverlay.onEnded();}}"
             + "        if(window.AndroidOverlay && p && p.getCurrentTime){AndroidOverlay.onTimeUpdate(p.getCurrentTime()||0,isPlaying);}"
@@ -667,6 +803,7 @@ public class FloatingVideoService extends Service {
             + "window.__ytFloatToggle=function(){if(!p)return;if(isPlaying){p.pauseVideo();}else{p.playVideo();}};"
             + "window.__ytFloatPause=function(){if(p&&p.pauseVideo){try{p.pauseVideo();}catch(_){}}};"
             + "window.__ytFloatSeekZero=function(){if(p&&p.seekTo){try{p.seekTo(0,true);if(p.playVideo)p.playVideo();}catch(_){}}};"
+            + "window.__ytFloatSetMuted=function(m){shouldMute=!!m;syncMute(p);};"
             + "</script></body></html>";
 
         webView.loadDataWithBaseURL(
@@ -687,8 +824,20 @@ public class FloatingVideoService extends Service {
             }
             boolean changed = holder.isPlaying != playing;
             holder.isPlaying = playing;
-            if (changed && mainHandler != null) {
-                mainHandler.post(() -> syncPlayPauseIcon(playing));
+            if (mainHandler != null) {
+                mainHandler.post(() -> {
+                    if (changed) {
+                        syncPlayPauseIcon(playing);
+                    }
+                    if (dubPlayer != null && dubPrepared) {
+                        if (dubPlayer.getPlayWhenReady() != playing) {
+                            dubPlayer.setPlayWhenReady(playing);
+                        }
+                        if (sec >= 0 && Math.abs((dubPlayer.getCurrentPosition() / 1000.0) - sec) > 0.55) {
+                            dubPlayer.seekTo(Math.round(sec * 1000.0));
+                        }
+                    }
+                });
             }
         }
 
@@ -697,7 +846,12 @@ public class FloatingVideoService extends Service {
             PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
             holder.isPlaying = false;
             if (mainHandler != null) {
-                mainHandler.post(() -> syncPlayPauseIcon(false));
+                mainHandler.post(() -> {
+                    syncPlayPauseIcon(false);
+                    if (dubPlayer != null && dubPrepared) {
+                        dubPlayer.setPlayWhenReady(false);
+                    }
+                });
             }
             if (holder.hasNext) {
                 holder.notifyTransportAction("next", holder.videoId, holder.currentTimeSec);
@@ -1111,6 +1265,13 @@ public class FloatingVideoService extends Service {
     }
 
     private void removeOverlayView() {
+        stopFloatingDubAudio();
+        if (dubPlayer != null) {
+            try {
+                dubPlayer.release();
+            } catch (Exception ignored) {}
+            dubPlayer = null;
+        }
         if (mainHandler != null) {
             mainHandler.removeCallbacks(hideControlsRunnable);
             mainHandler.removeCallbacks(pendingSingleTapRunnable);
@@ -1217,6 +1378,10 @@ public class FloatingVideoService extends Service {
         }
         hideCloseDropZone();
         removeOverlayView();
+        if (dubExecutor != null) {
+            dubExecutor.shutdownNow();
+            dubExecutor = null;
+        }
         if ("overlay".equals(PlaybackStateHolder.getInstance().activeMode)) {
             PlaybackStateHolder.getInstance().activeMode = "none";
         }

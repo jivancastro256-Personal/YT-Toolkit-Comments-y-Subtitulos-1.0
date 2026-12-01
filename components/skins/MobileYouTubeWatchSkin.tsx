@@ -55,7 +55,14 @@ import { LiveChatDownloader } from '@/components/LiveChatDownloader';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
 import { useNativeAndroidPlaybackSync } from '@/lib/useNativeAndroidPlaybackSync';
-import { setNativeAndroidFullscreen } from '@/lib/native-android';
+import {
+  isCapacitorAndroid,
+  resolveNativeAudioTracks,
+  setNativeAndroidFullscreen,
+  startNativeDubAudio,
+  stopNativeDubAudio,
+  syncNativeDubAudio,
+} from '@/lib/native-android';
 import { parseDurationTextToSeconds } from '@/lib/youtube';
 
 interface AudioTrackOption {
@@ -382,6 +389,7 @@ export function MobileYouTubeWatchSkin({
   const [selectedAudioTrackId, setSelectedAudioTrackId] = useState<string>('original');
   const [isLoadingAudioTracks, setIsLoadingAudioTracks] = useState(false);
   const audioOverlayRef = useRef<HTMLAudioElement | null>(null);
+  const lastNativeDubSyncAtRef = useRef(0);
   const [isScreenLocked, setIsScreenLocked] = useState(false);
   const [showUnlockPrompt, setShowUnlockPrompt] = useState(false);
   const unlockPromptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -866,9 +874,17 @@ export function MobileYouTubeWatchSkin({
                 try {
                   event.target?.seekTo?.(0, true);
                   event.target?.playVideo?.();
-                  if (audioOverlayRef.current && isUsingDubbedAudioTrackRef.current) {
-                    audioOverlayRef.current.currentTime = 0;
-                    void audioOverlayRef.current.play().catch(() => {});
+                  if (isUsingDubbedAudioTrackRef.current) {
+                    if (isCapacitorAndroid()) {
+                      void syncNativeDubAudio({
+                        currentTime: 0,
+                        isPlaying: true,
+                        forceSeek: true,
+                      });
+                    } else if (audioOverlayRef.current) {
+                      audioOverlayRef.current.currentTime = 0;
+                      void audioOverlayRef.current.play().catch(() => {});
+                    }
                   }
                   setCurrentTimeSec(0);
                   setIsPlaying(true);
@@ -947,7 +963,7 @@ export function MobileYouTubeWatchSkin({
     title,
     channelTitle,
     thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url,
-    audioTrackId: isUsingDubbedAudioTrack ? activeAudioTrack.trackId : undefined,
+    audioTrackId: isUsingDubbedAudioTrack ? activeAudioTrack.trackId : '',
     durationSec: durationSec > 0 ? durationSec : durationSeconds,
     isPlaying,
     skinId: 'youtube_mobile',
@@ -959,6 +975,19 @@ export function MobileYouTubeWatchSkin({
         setCurrentTimeSec(sec);
       }
       setIsPlaying(playing);
+      if (isUsingDubbedAudioTrackRef.current && isCapacitorAndroid()) {
+        try {
+          ytPlayerRef.current?.mute?.();
+        } catch {
+          // ignore
+        }
+        void syncNativeDubAudio({
+          currentTime: typeof sec === 'number' && Number.isFinite(sec) && sec >= 0 ? sec : undefined,
+          isPlaying: playing,
+          playbackRate: playbackRateRef.current,
+          forceSeek: true,
+        });
+      }
     },
     onNextTrack: () => {
       if (playlist && playlist.items.length > 0 && onPlaylistNext) {
@@ -1030,43 +1059,63 @@ export function MobileYouTubeWatchSkin({
     }
   }, [video.id, ytReady]);
 
-  // Consultar pistas de audio disponibles y priorizar Español automáticamente si el video está en otro idioma
+  // Consultar pistas de audio disponibles (nativo desde el teléfono en APK + fallback web) y priorizar Español automáticamente
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
+    setAudioTracks([DEFAULT_AUDIO_TRACK]);
+    setSelectedAudioTrackId('original');
     setIsLoadingAudioTracks(true);
 
-    fetch(`/api/youtube/audio-tracks?videoId=${encodeURIComponent(video.id)}`, {
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { tracks?: AudioTrackOption[] } | null) => {
-        if (!active || !data?.tracks || data.tracks.length === 0) return;
-        const tracks = data.tracks;
-        setAudioTracks(tracks);
+    const applyDetectedTracks = (tracks: AudioTrackOption[]) => {
+      if (!active || tracks.length === 0) return;
+      setAudioTracks(tracks);
 
-        const originalTrack = tracks.find((t) => t.isOriginal) || tracks[0];
-        const spanishTrack = tracks.find((t) => t.isSpanish);
+      const originalTrack = tracks.find((t) => t.isOriginal) || tracks[0];
+      const spanishTrack = tracks.find((t) => t.isSpanish);
 
-        if (
-          tracks.length > 1 &&
-          spanishTrack &&
-          !spanishTrack.isOriginal &&
-          !originalTrack?.isSpanish
-        ) {
-          setSelectedAudioTrackId(spanishTrack.trackId);
-        } else {
-          setSelectedAudioTrackId(originalTrack.trackId);
+      if (
+        tracks.length > 1 &&
+        spanishTrack &&
+        !spanishTrack.isOriginal &&
+        !originalTrack?.isSpanish
+      ) {
+        setSelectedAudioTrackId(spanishTrack.trackId);
+      } else {
+        setSelectedAudioTrackId(originalTrack.trackId);
+      }
+    };
+
+    void (async () => {
+      try {
+        if (isCapacitorAndroid()) {
+          const nativeTracks = await resolveNativeAudioTracks(video.id);
+          if (!active) return;
+          if (nativeTracks.length > 1) {
+            applyDetectedTracks(nativeTracks);
+            return;
+          }
+          if (nativeTracks.length === 1) {
+            applyDetectedTracks(nativeTracks);
+          }
         }
-      })
-      .catch(() => {
+
+        const res = await fetch(`/api/youtube/audio-tracks?videoId=${encodeURIComponent(video.id)}`, {
+          signal: controller.signal,
+        });
+        const data = res.ok
+          ? ((await res.json()) as { tracks?: AudioTrackOption[] } | null)
+          : null;
+        if (!active || !data?.tracks || data.tracks.length === 0) return;
+        applyDetectedTracks(data.tracks);
+      } catch {
         // fallback seguro: mantiene pista Original
-      })
-      .finally(() => {
+      } finally {
         if (active) {
           setIsLoadingAudioTracks(false);
         }
-      });
+      }
+    })();
 
     return () => {
       active = false;
@@ -1074,17 +1123,34 @@ export function MobileYouTubeWatchSkin({
     };
   }, [video.id]);
 
-  // Silenciar o reactivar el iframe según la pista seleccionada
+  // Silenciar o reactivar el iframe según la pista seleccionada y arrancar ExoPlayer nativo en APK
   useEffect(() => {
     const player = ytPlayerRef.current;
     const audio = audioOverlayRef.current;
+    const onApk = isCapacitorAndroid();
+
     if (isUsingDubbedAudioTrack) {
       try {
         player?.mute?.();
       } catch {
         // ignore
       }
+      if (onApk) {
+        const ytTime = player?.getCurrentTime?.();
+        const startSec =
+          typeof ytTime === 'number' && Number.isFinite(ytTime) && ytTime >= 0 ? ytTime : 0;
+        void startNativeDubAudio({
+          videoId: video.id,
+          trackId: activeAudioTrack.trackId,
+          currentTime: startSec,
+          playbackRate: playbackRateRef.current,
+          isPlaying: isPlayingRef.current,
+        });
+      }
     } else {
+      if (onApk) {
+        void stopNativeDubAudio();
+      }
       if (audio) {
         audio.pause();
       }
@@ -1099,20 +1165,31 @@ export function MobileYouTubeWatchSkin({
 
   // Sincronizar Play/Pausa y velocidad de reproducción del audio doblado paralelo
   useEffect(() => {
+    if (!isUsingDubbedAudioTrack) return;
+    const ytTime = ytPlayerRef.current?.getCurrentTime?.();
+    const safeYtTime =
+      typeof ytTime === 'number' && Number.isFinite(ytTime) && ytTime >= 0 ? ytTime : undefined;
+
+    if (isCapacitorAndroid()) {
+      void syncNativeDubAudio({
+        currentTime: safeYtTime,
+        isPlaying,
+        playbackRate,
+      });
+      return;
+    }
+
     const audio = audioOverlayRef.current;
-    if (!audio || !isUsingDubbedAudioTrack) return;
+    if (!audio) return;
 
     audio.playbackRate = playbackRate;
-    const ytTime = ytPlayerRef.current?.getCurrentTime?.();
     if (
-      typeof ytTime === 'number' &&
-      Number.isFinite(ytTime) &&
-      ytTime >= 0 &&
-      Math.abs(audio.currentTime - ytTime) > 0.45 &&
+      safeYtTime !== undefined &&
+      Math.abs(audio.currentTime - safeYtTime) > 0.45 &&
       audio.readyState >= 1
     ) {
       try {
-        audio.currentTime = ytTime;
+        audio.currentTime = safeYtTime;
       } catch {
         // ignore
       }
@@ -1153,7 +1230,7 @@ export function MobileYouTubeWatchSkin({
           // ignore
         }
       }
-      if (isUsingDubbedAudioTrackRef.current && audioOverlayRef.current) {
+      if (isUsingDubbedAudioTrackRef.current) {
         try {
           if (player.isMuted && !player.isMuted()) {
             player.mute?.();
@@ -1161,21 +1238,33 @@ export function MobileYouTubeWatchSkin({
         } catch {
           // ignore
         }
-        const audio = audioOverlayRef.current;
-        if (audio.playbackRate !== playbackRateRef.current) {
-          audio.playbackRate = playbackRateRef.current;
-        }
-        if (
-          typeof t === 'number' &&
-          Number.isFinite(t) &&
-          t >= 0 &&
-          audio.readyState >= 1 &&
-          Math.abs(audio.currentTime - t) > 0.5
-        ) {
-          try {
-            audio.currentTime = t;
-          } catch {
-            // ignore
+        if (isCapacitorAndroid()) {
+          const now = Date.now();
+          if (now - lastNativeDubSyncAtRef.current >= 900) {
+            lastNativeDubSyncAtRef.current = now;
+            void syncNativeDubAudio({
+              currentTime: typeof t === 'number' && Number.isFinite(t) && t >= 0 ? t : undefined,
+              isPlaying: state === 1 || state === 3,
+              playbackRate: playbackRateRef.current,
+            });
+          }
+        } else if (audioOverlayRef.current) {
+          const audio = audioOverlayRef.current;
+          if (audio.playbackRate !== playbackRateRef.current) {
+            audio.playbackRate = playbackRateRef.current;
+          }
+          if (
+            typeof t === 'number' &&
+            Number.isFinite(t) &&
+            t >= 0 &&
+            audio.readyState >= 1 &&
+            Math.abs(audio.currentTime - t) > 0.5
+          ) {
+            try {
+              audio.currentTime = t;
+            } catch {
+              // ignore
+            }
           }
         }
       }
@@ -1185,8 +1274,15 @@ export function MobileYouTubeWatchSkin({
   }, [ytReady, isScrubbing]);
 
   const syncDubbedAudioTime = (targetSec: number) => {
+    if (!isUsingDubbedAudioTrackRef.current) return;
+    if (isCapacitorAndroid()) {
+      if (Number.isFinite(targetSec) && targetSec >= 0) {
+        void syncNativeDubAudio({ currentTime: targetSec, forceSeek: true });
+      }
+      return;
+    }
     const audio = audioOverlayRef.current;
-    if (!audio || !isUsingDubbedAudioTrackRef.current) return;
+    if (!audio) return;
     try {
       if (Number.isFinite(targetSec) && targetSec >= 0) {
         audio.currentTime = targetSec;
@@ -1200,13 +1296,21 @@ export function MobileYouTubeWatchSkin({
     const player = ytPlayerRef.current;
     if (isPlaying) {
       player?.pauseVideo?.();
-      audioOverlayRef.current?.pause();
+      if (isUsingDubbedAudioTrackRef.current && isCapacitorAndroid()) {
+        void syncNativeDubAudio({ isPlaying: false });
+      } else {
+        audioOverlayRef.current?.pause();
+      }
       setIsPlaying(false);
       setShowVideoHud(true);
     } else {
       player?.playVideo?.();
-      if (isUsingDubbedAudioTrackRef.current && audioOverlayRef.current) {
-        void audioOverlayRef.current.play().catch(() => {});
+      if (isUsingDubbedAudioTrackRef.current) {
+        if (isCapacitorAndroid()) {
+          void syncNativeDubAudio({ isPlaying: true });
+        } else if (audioOverlayRef.current) {
+          void audioOverlayRef.current.play().catch(() => {});
+        }
       }
       setIsPlaying(true);
       setShowVideoHud(true);
@@ -3807,11 +3911,11 @@ export function MobileYouTubeWatchSkin({
         </div>
       )}
 
-      {/* Audio paralelo sincronizado para pistas de idioma doblado (ej. Español sobre video en Portugués) */}
+      {/* Audio paralelo sincronizado para pistas de idioma doblado en web (en APK Android se reproduce nativamente via ExoPlayer) */}
       <audio
         ref={audioOverlayRef}
         src={
-          isUsingDubbedAudioTrack
+          isUsingDubbedAudioTrack && !isCapacitorAndroid()
             ? `/api/youtube/audio-stream?videoId=${encodeURIComponent(
                 video.id
               )}&trackId=${encodeURIComponent(activeAudioTrack.trackId)}`

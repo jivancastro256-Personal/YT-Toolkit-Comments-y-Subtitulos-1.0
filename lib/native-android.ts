@@ -1,5 +1,13 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
+export interface NativeAudioTrackOption {
+  trackId: string;
+  languageCode: string;
+  label: string;
+  isOriginal: boolean;
+  isSpanish: boolean;
+}
+
 export interface NativePlaybackSyncPayload {
   hasActiveVideo: boolean;
   videoId: string;
@@ -7,6 +15,7 @@ export interface NativePlaybackSyncPayload {
   channelTitle: string;
   thumbnailUrl: string;
   audioStreamUrl: string;
+  audioTrackId?: string;
   currentTime: number;
   duration: number;
   isPlaying: boolean;
@@ -44,6 +53,21 @@ export interface NativeTransportActionEvent {
 export interface YTNativePlayerPluginInterface {
   syncPlayerState(payload: NativePlaybackSyncPayload): Promise<void>;
   clearPlayerState(): Promise<void>;
+  resolveAudioTracks(payload: { videoId: string }): Promise<{ tracks: NativeAudioTrackOption[] }>;
+  startDubAudio(payload: {
+    videoId: string;
+    trackId: string;
+    currentTime: number;
+    playbackRate: number;
+    isPlaying: boolean;
+  }): Promise<{ started: boolean }>;
+  syncDubAudio(payload: {
+    currentTime?: number;
+    isPlaying?: boolean;
+    playbackRate?: number;
+    forceSeek?: boolean;
+  }): Promise<void>;
+  stopDubAudio(): Promise<void>;
   getPermissionStatus(): Promise<NativePermissionStatus>;
   requestOverlayPermission(): Promise<void>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
@@ -101,6 +125,57 @@ export async function clearNativePlayerState(): Promise<void> {
   if (!isCapacitorAndroid()) return;
   try {
     await YTNativePlayer.clearPlayerState();
+  } catch {
+    // ignore
+  }
+}
+
+export async function resolveNativeAudioTracks(
+  videoId: string
+): Promise<NativeAudioTrackOption[]> {
+  if (!isCapacitorAndroid() || !videoId) return [];
+  try {
+    const res = await YTNativePlayer.resolveAudioTracks({ videoId });
+    return Array.isArray(res?.tracks) ? res.tracks : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function startNativeDubAudio(payload: {
+  videoId: string;
+  trackId: string;
+  currentTime: number;
+  playbackRate: number;
+  isPlaying: boolean;
+}): Promise<boolean> {
+  if (!isCapacitorAndroid()) return false;
+  try {
+    const res = await YTNativePlayer.startDubAudio(payload);
+    return Boolean(res?.started);
+  } catch {
+    return false;
+  }
+}
+
+export async function syncNativeDubAudio(payload: {
+  currentTime?: number;
+  isPlaying?: boolean;
+  playbackRate?: number;
+  forceSeek?: boolean;
+}): Promise<void> {
+  if (!isCapacitorAndroid()) return;
+  try {
+    await YTNativePlayer.syncDubAudio(payload);
+  } catch {
+    // ignore
+  }
+}
+
+export async function stopNativeDubAudio(): Promise<void> {
+  if (!isCapacitorAndroid()) return;
+  try {
+    await YTNativePlayer.stopDubAudio();
   } catch {
     // ignore
   }

@@ -15,6 +15,7 @@ public class PlaybackStateHolder {
     public volatile double durationSec = 0.0;
     public volatile boolean isPlaying = false;
     public volatile String skinId = "default";
+    public volatile String audioTrackId = "";
     public volatile boolean hasNext = false;
     public volatile boolean hasPrev = false;
 
@@ -74,10 +75,13 @@ public class PlaybackStateHolder {
         boolean isPlaying,
         String skinId,
         boolean hasNext,
-        boolean hasPrev
+        boolean hasPrev,
+        String audioTrackId
     ) {
         String safeVideoId = videoId != null ? videoId : "";
+        String safeTrackId = audioTrackId != null ? audioTrackId.trim() : "";
         boolean videoChanged = !safeVideoId.equals(this.videoId);
+        boolean trackChanged = !safeTrackId.equals(this.audioTrackId);
 
         this.hasActiveVideo = hasActiveVideo && !safeVideoId.isEmpty();
         this.videoId = safeVideoId;
@@ -86,6 +90,7 @@ public class PlaybackStateHolder {
         this.thumbnailUrl = thumbnailUrl != null ? thumbnailUrl : "";
         this.audioStreamUrl = audioStreamUrl != null ? audioStreamUrl : "";
         this.skinId = skinId != null && !skinId.isEmpty() ? skinId : "default";
+        this.audioTrackId = safeTrackId;
         this.hasNext = hasNext;
         this.hasPrev = hasPrev;
         if (durationSec > 0) {
@@ -101,7 +106,7 @@ public class PlaybackStateHolder {
                 this.isPlaying = isPlaying;
             }
         }
-        return videoChanged;
+        return videoChanged || trackChanged;
     }
 
     public synchronized void clear() {
@@ -114,6 +119,7 @@ public class PlaybackStateHolder {
         this.currentTimeSec = 0.0;
         this.durationSec = 0.0;
         this.isPlaying = false;
+        this.audioTrackId = "";
         this.hasNext = false;
         this.hasPrev = false;
         this.activeMode = "none";
