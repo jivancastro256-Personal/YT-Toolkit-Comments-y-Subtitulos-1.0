@@ -58,10 +58,10 @@ import {
 } from '@/lib/native-android';
 
 export type SettingsSubTab =
+  | 'preferences'
   | 'topic-menus'
   | 'providers'
   | 'backup'
-  | 'preferences'
   | 'errors'
   | 'migration';
 
@@ -80,6 +80,7 @@ interface SettingsDashboardViewProps {
   onDataRestored: () => Promise<void>;
   onNavigateHome: () => void;
   initialSubTab?: SettingsSubTab;
+  resetSignal?: number;
 }
 
 // Presets por proveedor para compatibilidad rápida
@@ -160,10 +161,15 @@ export function SettingsDashboardView({
   onClearAllData,
   onDataRestored,
   onNavigateHome,
-  initialSubTab = 'topic-menus',
+  initialSubTab = 'preferences',
+  resetSignal = 0,
 }: SettingsDashboardViewProps) {
   const repository = getContentRepository();
   const [subTab, setSubTab] = useState<SettingsSubTab>(initialSubTab);
+
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab, resetSignal]);
 
   // Estado de capacidades nativas en APK Android (YT Content 2)
   const [isAndroidApk, setIsAndroidApk] = useState(false);
@@ -793,10 +799,10 @@ export function SettingsDashboardView({
   });
 
   const tabs: Array<{ id: SettingsSubTab; label: string; badge?: number }> = [
-    { id: 'topic-menus', label: 'Menú de Temas' },
+    { id: 'preferences', label: 'Preferencias' },
+    { id: 'topic-menus', label: 'Menú de temas' },
     { id: 'providers', label: 'Proveedores de IA' },
     { id: 'backup', label: 'Respaldo' },
-    { id: 'preferences', label: 'Preferencias' },
     {
       id: 'errors',
       label: 'Registro de errores',

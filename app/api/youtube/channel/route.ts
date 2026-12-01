@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ChannelDetails, YouTubeSearchResultItem } from '@/lib/types';
-import { configureYoutubei, Innertube } from '@/lib/youtubei';
+import { configureYoutubei, getSharedInnertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
 export const dynamic = 'force-dynamic';
@@ -662,18 +662,15 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json(channelData, { headers: { 'Cache-Control': 'no-store' } });
       }
-    } catch (err: unknown) {
-      console.warn(
-        'Fallo llamada de canal con API Key, recurriendo a Innertube:',
-        (err as Error).message
-      );
+    } catch {
+      // Continuar limpiamente con Innertube
     }
   }
 
   // 2. Extracción Pública Real Universal mediante Innertube (youtubei.js)
   try {
     configureYoutubei();
-    const yt = await Innertube.create({ lang: 'es', location: 'ES' });
+    const yt = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
     let resolvedBrowseId = identifier.type === 'id' ? identifier.value : '';
 
     // 2A. Resolver por @handle o URL personalizada (/c/, /user/)
@@ -890,8 +887,8 @@ export async function GET(req: NextRequest) {
 
       return NextResponse.json(channelData, { headers: { 'Cache-Control': 'no-store' } });
     }
-  } catch (err: unknown) {
-    console.warn('Error resolviendo canal con Innertube:', (err as Error).message);
+  } catch {
+    // Retornar respuesta 404 limpia si ninguna estrategia encontró el canal
   }
 
   return NextResponse.json(

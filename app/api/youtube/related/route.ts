@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { configureYoutubei, Innertube } from '@/lib/youtubei';
+import { configureYoutubei, getSharedInnertube } from '@/lib/youtubei';
 import { YouTubeSearchResultItem } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -116,7 +116,7 @@ export async function GET(req: NextRequest) {
 
   try {
     configureYoutubei();
-    const yt = await Innertube.create({ lang: 'es', location: 'ES' });
+    const yt = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
 
     const relatedMap = new Map<string, YouTubeSearchResultItem>();
 

@@ -57,6 +57,7 @@ export default function HomePage() {
   const [isWatchMinimized, setIsWatchMinimized] = useState<boolean>(false);
   const [lastOpenedPlaylistId, setLastOpenedPlaylistId] = useState<string | null>(null);
   const [resetPlaylistsSignal, setResetPlaylistsSignal] = useState(0);
+  const [resetSettingsSignal, setResetSettingsSignal] = useState(0);
   const { isYoutubeMobileSkinActive, isReproductorMobileSkinActive } = useMobilePlayerSkin();
   const isMinimizableMobileSkinActive =
     isReproductorMobileSkinActive || isYoutubeMobileSkinActive;
@@ -72,6 +73,7 @@ export default function HomePage() {
   });
 
   const [isLoading, setIsLoading] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Estados de Canal / Usuario (renderizado dentro del Buscador unificado #1)
@@ -299,12 +301,16 @@ export default function HomePage() {
       setLastOpenedPlaylistId(null);
       setResetPlaylistsSignal((prev) => prev + 1);
     }
+    if (tab === 'settings') {
+      setResetSettingsSignal((prev) => prev + 1);
+    }
     setActiveTab(tab);
   };
 
   // Flujo principal de análisis y carga de video
   const handleAnalyze = async (videoId: string, targetTab?: TabType) => {
     setIsLoading(true);
+    setAnalyzeError(null);
 
     // Limpiar estados de transcripción y comentarios previos
     setTranscript(null);
@@ -316,7 +322,10 @@ export default function HomePage() {
       if (apiKey) queryParams.set('apiKey', apiKey);
 
       const res = await fetch(`/api/youtube/metadata?${queryParams.toString()}`);
-      const data = await res.json();
+      const data = await readApiJson<YouTubeVideoMetadata & { error?: string }>(
+        res,
+        'Metadatos de YouTube'
+      );
 
       if (!res.ok) {
         throw new Error(data.error || 'Error al obtener metadatos de YouTube');
@@ -349,6 +358,15 @@ export default function HomePage() {
       }
 
       await refreshLibraryData();
+    } catch (err: unknown) {
+      const msg = (err as Error)?.message || 'No se pudo analizar el video seleccionado.';
+      setAnalyzeError(msg);
+      void recordAppError({
+        source: 'Análisis de video',
+        errorCode: 'ERR-ANALYZE',
+        message: msg,
+        details: (err as Error)?.stack,
+      });
     } finally {
       setIsLoading(false);
     }
@@ -548,6 +566,18 @@ export default function HomePage() {
                 : `max-w-7xl py-5 sm:py-6 ${isMiniPlayerDocked ? 'pb-28' : ''}`
             }`}
           >
+            {analyzeError && (
+              <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 dark:border-red-900/50 dark:bg-red-950/30 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
+                <span>{analyzeError}</span>
+                <button
+                  type="button"
+                  onClick={() => setAnalyzeError(null)}
+                  className="font-semibold underline cursor-pointer shrink-0"
+                >
+                  Cerrar
+                </button>
+              </div>
+            )}
             {activeWatchVideo && (
               <YouTubeWatchViewer
                 video={activeWatchVideo}
@@ -771,6 +801,7 @@ export default function HomePage() {
               onClearAllData={handleClearAllData}
               onDataRestored={refreshLibraryData}
               onNavigateHome={() => handleSelectTab('home')}
+              resetSignal={resetSettingsSignal}
             />
           )}
             </div>
