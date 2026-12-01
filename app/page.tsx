@@ -58,9 +58,12 @@ export default function HomePage() {
   const [lastOpenedPlaylistId, setLastOpenedPlaylistId] = useState<string | null>(null);
   const [resetPlaylistsSignal, setResetPlaylistsSignal] = useState(0);
   const [resetSettingsSignal, setResetSettingsSignal] = useState(0);
-  const { isYoutubeMobileSkinActive, isReproductorMobileSkinActive } = useMobilePlayerSkin();
-  const isMinimizableMobileSkinActive =
-    isReproductorMobileSkinActive || isYoutubeMobileSkinActive;
+  const {
+    isMobileViewport: isMobilePlayerViewport,
+    isYoutubeMobileSkinActive,
+    isReproductorMobileSkinActive,
+  } = useMobilePlayerSkin();
+  const isMinimizableMobileSkinActive = isMobilePlayerViewport;
 
   const [savedVideos, setSavedVideos] = useState<YouTubeVideoMetadata[]>([]);
   const [savedAiDrafts, setSavedAiDrafts] = useState<GeneratedContentItem[]>([]);
@@ -122,6 +125,7 @@ export default function HomePage() {
       const custom = event as CustomEvent<{ skinId?: string }>;
       if (
         custom.detail?.skinId &&
+        custom.detail.skinId !== 'default' &&
         custom.detail.skinId !== 'skin_reproductor' &&
         custom.detail.skinId !== 'youtube_mobile'
       ) {
@@ -523,6 +527,12 @@ export default function HomePage() {
   const isMiniPlayerDocked = Boolean(
     activeWatchVideo && isReproductorMobileSkinActive && isWatchMinimized
   );
+  const isDefaultMobileExpandedWatch = Boolean(
+    isExpandedWatchMode &&
+      isMobilePlayerViewport &&
+      !isYoutubeMobileSkinActive &&
+      !isReproductorMobileSkinActive
+  );
 
   return (
     <div className="min-h-screen bg-white text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-[#F1F1F1] flex flex-col transition-colors duration-200">
@@ -558,12 +568,14 @@ export default function HomePage() {
         {/* 3. ÁREA CENTRAL DE TRABAJO */}
         <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
           <main
-            className={`flex-1 w-full mx-auto px-4 sm:px-6 ${
-              activeTab === 'home' && !isExpandedWatchMode
-                ? `max-w-[2400px] pt-0 ${isMiniPlayerDocked ? 'pb-28' : 'pb-8'}`
+            className={`flex-1 w-full mx-auto ${
+              isDefaultMobileExpandedWatch
+                ? 'px-0 pt-0 pb-0 max-w-none'
+                : activeTab === 'home' && !isExpandedWatchMode
+                ? `px-4 sm:px-6 max-w-[2400px] pt-0 ${isMiniPlayerDocked ? 'pb-28' : 'pb-8'}`
                 : isExpandedWatchMode
-                ? 'max-w-[1720px] pt-3 pb-8'
-                : `max-w-7xl py-5 sm:py-6 ${isMiniPlayerDocked ? 'pb-28' : ''}`
+                ? 'px-4 sm:px-6 max-w-[1720px] pt-3 pb-8'
+                : `px-4 sm:px-6 max-w-7xl py-5 sm:py-6 ${isMiniPlayerDocked ? 'pb-28' : ''}`
             }`}
           >
             {analyzeError && (
