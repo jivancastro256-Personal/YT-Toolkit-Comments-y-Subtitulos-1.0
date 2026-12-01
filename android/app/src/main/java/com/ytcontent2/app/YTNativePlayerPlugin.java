@@ -212,6 +212,15 @@ public class YTNativePlayerPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod
+    public void setNativeFullscreen(PluginCall call) {
+        boolean fullscreen = Boolean.TRUE.equals(call.getBoolean("fullscreen", false));
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).setNativeFullscreen(fullscreen);
+        }
+        call.resolve();
+    }
+
     public void onAppPause() {
         PlaybackStateHolder.getInstance().markBackgroundTransition();
     }

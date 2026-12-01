@@ -23,7 +23,7 @@ import {
   ExternalLink,
   CheckCircle2,
   RefreshCw,
-  Maximize,
+  Maximize2,
   Minimize2,
   Pause,
   Play,
@@ -37,6 +37,13 @@ import {
   GripVertical,
   Rewind,
   FastForward,
+  Captions,
+  Settings,
+  ChevronRight,
+  Lock,
+  Unlock,
+  Gauge,
+  AudioLines,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -48,7 +55,24 @@ import { LiveChatDownloader } from '@/components/LiveChatDownloader';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
 import { useNativeAndroidPlaybackSync } from '@/lib/useNativeAndroidPlaybackSync';
+import { setNativeAndroidFullscreen } from '@/lib/native-android';
 import { parseDurationTextToSeconds } from '@/lib/youtube';
+
+interface AudioTrackOption {
+  trackId: string;
+  languageCode: string;
+  label: string;
+  isOriginal: boolean;
+  isSpanish: boolean;
+}
+
+const DEFAULT_AUDIO_TRACK: AudioTrackOption = {
+  trackId: 'original',
+  languageCode: 'und',
+  label: 'Original',
+  isOriginal: true,
+  isSpanish: false,
+};
 
 const PIP_EDGE_MARGIN = 12;
 const PIP_BOTTOM_MARGIN = 16;
@@ -341,10 +365,53 @@ export function MobileYouTubeWatchSkin({
     onMinimizedChange?.(next);
   };
 
-  // HUD minimalista temporal sobre el video (solo barra inferior finita, sin máscara oscura)
+  // HUD minimalista sobre el video (se oculta a los 2s si está reproduciendo; permanece visible en pausa)
   const [showVideoHud, setShowVideoHud] = useState(false);
+  const [hudInteractionTick, setHudInteractionTick] = useState(0);
   const videoHudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const videoGestureBoxRef = useRef<HTMLDivElement | null>(null);
+
+  // Controles de reproductor (subtítulos, velocidad, bloqueo de pantalla, repetición infinita, menú tuerca)
+  const [ccEnabled, setCcEnabled] = useState(false);
+  const [captionLang, setCaptionLang] = useState<string>('es');
+  const [availableCaptionTracks, setAvailableCaptionTracks] = useState<
+    Array<{ languageCode: string; label: string }>
+  >([]);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([DEFAULT_AUDIO_TRACK]);
+  const [selectedAudioTrackId, setSelectedAudioTrackId] = useState<string>('original');
+  const [isLoadingAudioTracks, setIsLoadingAudioTracks] = useState(false);
+  const audioOverlayRef = useRef<HTMLAudioElement | null>(null);
+  const [isScreenLocked, setIsScreenLocked] = useState(false);
+  const [showUnlockPrompt, setShowUnlockPrompt] = useState(false);
+  const unlockPromptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isLoopEnabled, setIsLoopEnabled] = useState(false);
+  const [isPlayerSettingsOpen, setIsPlayerSettingsOpen] = useState(false);
+  const [settingsSubMenu, setSettingsSubMenu] = useState<'main' | 'speed' | 'captions' | 'audio'>(
+    'main'
+  );
+
+  const activeAudioTrack =
+    audioTracks.find((t) => t.trackId === selectedAudioTrackId) ||
+    audioTracks[0] ||
+    DEFAULT_AUDIO_TRACK;
+  const isUsingDubbedAudioTrack =
+    !activeAudioTrack.isOriginal && Boolean(activeAudioTrack.trackId);
+
+  const ccEnabledRef = useRef(ccEnabled);
+  ccEnabledRef.current = ccEnabled;
+  const isUsingDubbedAudioTrackRef = useRef(isUsingDubbedAudioTrack);
+  isUsingDubbedAudioTrackRef.current = isUsingDubbedAudioTrack;
+  const isLoopEnabledRef = useRef(isLoopEnabled);
+  isLoopEnabledRef.current = isLoopEnabled;
+  const isScreenLockedRef = useRef(isScreenLocked);
+  isScreenLockedRef.current = isScreenLocked;
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+  const showVideoHudRef = useRef(showVideoHud);
+  showVideoHudRef.current = showVideoHud;
+  const playbackRateRef = useRef(playbackRate);
+  playbackRateRef.current = playbackRate;
 
   // Indicador limpio de salto rápido (-5s izquierda / +5s derecha, acumulable estilo YouTube)
   const [seekFeedback, setSeekFeedback] = useState<{
@@ -477,6 +544,17 @@ export function MobileYouTubeWatchSkin({
     setQuickSearchText('');
     setCurrentTimeSec(0);
     setDurationSec(parseDurationTextToSeconds(video.durationText) || 0);
+    setCcEnabled(false);
+    ccEnabledRef.current = false;
+    setAvailableCaptionTracks([]);
+    setAudioTracks([DEFAULT_AUDIO_TRACK]);
+    setSelectedAudioTrackId('original');
+    setIsLoadingAudioTracks(true);
+    setIsPlayerSettingsOpen(false);
+    setSettingsSubMenu('main');
+    setIsScreenLocked(false);
+    setShowUnlockPrompt(false);
+    setIsLoopEnabled(false);
   }
 
   useEffect(() => {
@@ -514,6 +592,25 @@ export function MobileYouTubeWatchSkin({
   }, [isMinimized]);
 
   const isFullscreenView = (isLandscape && !isMinimized) || isManualFullscreen;
+  const prevLandscapeRef = useRef(isLandscape);
+
+  // Al regresar el celular de horizontal a vertical, salir automáticamente de cualquier fullscreen previo
+  useEffect(() => {
+    if (prevLandscapeRef.current && !isLandscape && isManualFullscreen) {
+      setIsManualFullscreen(false);
+    }
+    prevLandscapeRef.current = isLandscape;
+  }, [isLandscape, isManualFullscreen]);
+
+  // Ocultar/mostrar barras nativas del sistema Android (100% pantalla completa sin barra superior)
+  useEffect(() => {
+    void setNativeAndroidFullscreen(isFullscreenView);
+    return () => {
+      if (isFullscreenView) {
+        void setNativeAndroidFullscreen(false);
+      }
+    };
+  }, [isFullscreenView]);
 
   // Bloquear scroll/fondo debajo SOLO cuando la vista está expandida o en pantalla completa (no cuando está flotando minimizada)
   useEffect(() => {
@@ -523,7 +620,7 @@ export function MobileYouTubeWatchSkin({
     const prevBodyBg = document.body.style.backgroundColor;
     const prevBodyOverflow = document.body.style.overflow;
     const isDark = document.documentElement.classList.contains('dark');
-    const bgHex = isDark ? '#000000' : '#FFFFFF';
+    const bgHex = isFullscreenView ? '#000000' : isDark ? '#000000' : '#FFFFFF';
 
     document.documentElement.style.backgroundColor = bgHex;
     document.body.style.backgroundColor = bgHex;
@@ -536,14 +633,14 @@ export function MobileYouTubeWatchSkin({
     };
   }, [isMinimized, isFullscreenView]);
 
-  // Sincronizar estado nativo de Fullscreen y entrar/salir automáticamente al rotar a horizontal
+  // Sincronizar estado nativo de Fullscreen web
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const handleFsChange = () => {
       const doc = document as Document & { webkitFullscreenElement?: Element | null };
       const fsActive = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
       setIsNativeFullscreen(fsActive);
-      if (!fsActive) {
+      if (!fsActive && !isLandscape) {
         setIsManualFullscreen(false);
       }
     };
@@ -553,10 +650,23 @@ export function MobileYouTubeWatchSkin({
       document.removeEventListener('fullscreenchange', handleFsChange);
       document.removeEventListener('webkitfullscreenchange', handleFsChange);
     };
-  }, []);
+  }, [isLandscape]);
 
-  const enterNativeFullscreen = async () => {
-    setIsManualFullscreen(true);
+  const enterNativeFullscreen = async (fromManualClick = true) => {
+    if (fromManualClick) {
+      setIsManualFullscreen(true);
+    }
+    void setNativeAndroidFullscreen(true);
+    if (fromManualClick && typeof screen !== 'undefined') {
+      try {
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (orientation: string) => Promise<void>;
+        };
+        await orientation?.lock?.('landscape');
+      } catch {
+        // Algunos WebViews no permiten lock de orientación
+      }
+    }
     const el = fullscreenRootRef.current as (HTMLDivElement & {
       webkitRequestFullscreen?: () => Promise<void> | void;
     }) | null;
@@ -568,12 +678,20 @@ export function MobileYouTubeWatchSkin({
         await el.webkitRequestFullscreen();
       }
     } catch {
-      // Algunos navegadores móviles requieren gesto directo si expiró el token de activación
+      // En APK el fullscreen real se maneja con setNativeAndroidFullscreen(true)
     }
   };
 
   const exitManualOrNativeFullscreen = async () => {
     setIsManualFullscreen(false);
+    void setNativeAndroidFullscreen(false);
+    if (typeof screen !== 'undefined') {
+      try {
+        screen.orientation?.unlock?.();
+      } catch {
+        // ignore
+      }
+    }
     if (typeof document === 'undefined') return;
     const doc = document as Document & {
       webkitFullscreenElement?: Element | null;
@@ -597,11 +715,7 @@ export function MobileYouTubeWatchSkin({
       webkitExitFullscreen?: () => Promise<void> | void;
     };
 
-    if (isLandscape && !isMinimized) {
-      if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
-        void enterNativeFullscreen();
-      }
-    } else if (!isManualFullscreen) {
+    if (!isLandscape && !isManualFullscreen) {
       if (doc.fullscreenElement && typeof doc.exitFullscreen === 'function') {
         void doc.exitFullscreen().catch(() => {});
       } else if (doc.webkitFullscreenElement && typeof doc.webkitExitFullscreen === 'function') {
@@ -644,6 +758,7 @@ export function MobileYouTubeWatchSkin({
         playerVars: {
           autoplay: 1,
           controls: 0,
+          cc_load_policy: 0,
           fs: 0,
           iv_load_policy: 3,
           rel: 0,
@@ -659,8 +774,44 @@ export function MobileYouTubeWatchSkin({
             if (typeof dur === 'number' && dur > 0) {
               setDurationSec(dur);
             }
+            if (!ccEnabledRef.current) {
+              try {
+                event.target?.setOption?.('captions', 'track', {});
+                event.target?.unloadModule?.('captions');
+                event.target?.unloadModule?.('cc');
+              } catch {
+                // ignore
+              }
+              setTimeout(() => {
+                if (!active || ccEnabledRef.current) return;
+                try {
+                  event.target?.setOption?.('captions', 'track', {});
+                  event.target?.unloadModule?.('captions');
+                  event.target?.unloadModule?.('cc');
+                } catch {
+                  // ignore
+                }
+              }, 350);
+            }
+            if (playbackRateRef.current !== 1) {
+              try {
+                event.target?.setPlaybackRate?.(playbackRateRef.current);
+              } catch {
+                // ignore
+              }
+            }
             if (loadedVideoIdRef.current && loadedVideoIdRef.current !== initialId) {
               ytPlayerRef.current?.loadVideoById?.(loadedVideoIdRef.current);
+            }
+          },
+          onApiChange: (event) => {
+            if (!active || ccEnabledRef.current) return;
+            try {
+              event.target?.setOption?.('captions', 'track', {});
+              event.target?.unloadModule?.('captions');
+              event.target?.unloadModule?.('cc');
+            } catch {
+              // ignore
             }
           },
           onStateChange: (event) => {
@@ -672,9 +823,33 @@ export function MobileYouTubeWatchSkin({
               if (typeof dur === 'number' && dur > 0) {
                 setDurationSec(dur);
               }
+              if (event.data === 1 && !ccEnabledRef.current) {
+                try {
+                  event.target?.setOption?.('captions', 'track', {});
+                  event.target?.unloadModule?.('captions');
+                  event.target?.unloadModule?.('cc');
+                } catch {
+                  // ignore
+                }
+              }
             } else if (event.data === 2) {
               setIsPlaying(false);
             } else if (event.data === 0) {
+              if (isLoopEnabledRef.current) {
+                try {
+                  event.target?.seekTo?.(0, true);
+                  event.target?.playVideo?.();
+                  if (audioOverlayRef.current && isUsingDubbedAudioTrackRef.current) {
+                    audioOverlayRef.current.currentTime = 0;
+                    void audioOverlayRef.current.play().catch(() => {});
+                  }
+                  setCurrentTimeSec(0);
+                  setIsPlaying(true);
+                } catch {
+                  // ignore
+                }
+                return;
+              }
               setIsPlaying(false);
               if (onPlaylistEndedNextRef.current?.()) {
                 return;
@@ -795,13 +970,124 @@ export function MobileYouTubeWatchSkin({
   useEffect(() => {
     if (loadedVideoIdRef.current === video.id) return;
     loadedVideoIdRef.current = video.id;
+    ccEnabledRef.current = false;
     if (ytReady && ytPlayerRef.current?.loadVideoById) {
+      try {
+        ytPlayerRef.current.unMute?.();
+      } catch {
+        // ignore
+      }
       ytPlayerRef.current.loadVideoById(video.id);
       setIsPlaying(true);
+      setTimeout(() => {
+        if (ccEnabledRef.current) return;
+        try {
+          ytPlayerRef.current?.setOption?.('captions', 'track', {});
+          ytPlayerRef.current?.unloadModule?.('captions');
+          ytPlayerRef.current?.unloadModule?.('cc');
+        } catch {
+          // ignore
+        }
+      }, 450);
     }
   }, [video.id, ytReady]);
 
-  // Sondeo ligero para mantener barra de tiempo y estado Play/Pausa sincronizados
+  // Consultar pistas de audio disponibles y priorizar Español automáticamente si el video está en otro idioma
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setIsLoadingAudioTracks(true);
+
+    fetch(`/api/youtube/audio-tracks?videoId=${encodeURIComponent(video.id)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { tracks?: AudioTrackOption[] } | null) => {
+        if (!active || !data?.tracks || data.tracks.length === 0) return;
+        const tracks = data.tracks;
+        setAudioTracks(tracks);
+
+        const originalTrack = tracks.find((t) => t.isOriginal) || tracks[0];
+        const spanishTrack = tracks.find((t) => t.isSpanish);
+
+        if (
+          tracks.length > 1 &&
+          spanishTrack &&
+          !spanishTrack.isOriginal &&
+          !originalTrack?.isSpanish
+        ) {
+          setSelectedAudioTrackId(spanishTrack.trackId);
+        } else {
+          setSelectedAudioTrackId(originalTrack.trackId);
+        }
+      })
+      .catch(() => {
+        // fallback seguro: mantiene pista Original
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoadingAudioTracks(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [video.id]);
+
+  // Silenciar o reactivar el iframe según la pista seleccionada
+  useEffect(() => {
+    const player = ytPlayerRef.current;
+    const audio = audioOverlayRef.current;
+    if (isUsingDubbedAudioTrack) {
+      try {
+        player?.mute?.();
+      } catch {
+        // ignore
+      }
+    } else {
+      if (audio) {
+        audio.pause();
+      }
+      try {
+        player?.unMute?.();
+        player?.setVolume?.(100);
+      } catch {
+        // ignore
+      }
+    }
+  }, [isUsingDubbedAudioTrack, activeAudioTrack.trackId, video.id, ytReady]);
+
+  // Sincronizar Play/Pausa y velocidad de reproducción del audio doblado paralelo
+  useEffect(() => {
+    const audio = audioOverlayRef.current;
+    if (!audio || !isUsingDubbedAudioTrack) return;
+
+    audio.playbackRate = playbackRate;
+    const ytTime = ytPlayerRef.current?.getCurrentTime?.();
+    if (
+      typeof ytTime === 'number' &&
+      Number.isFinite(ytTime) &&
+      ytTime >= 0 &&
+      Math.abs(audio.currentTime - ytTime) > 0.45 &&
+      audio.readyState >= 1
+    ) {
+      try {
+        audio.currentTime = ytTime;
+      } catch {
+        // ignore
+      }
+    }
+
+    if (isPlaying) {
+      void audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+  }, [isUsingDubbedAudioTrack, isPlaying, playbackRate, activeAudioTrack.trackId, video.id]);
+
+  // Sondeo ligero para mantener barra de tiempo, Play/Pausa, subtítulos apagados y pista doblada sincronizados
   useEffect(() => {
     if (!ytReady) return;
     const timer = setInterval(() => {
@@ -821,20 +1107,217 @@ export function MobileYouTubeWatchSkin({
         if (state === 1 || state === 3) setIsPlaying(true);
         else if (state === 2 || state === 0) setIsPlaying(false);
       }
+      if (!ccEnabledRef.current && state === 1) {
+        try {
+          player.setOption?.('captions', 'track', {});
+          player.unloadModule?.('captions');
+        } catch {
+          // ignore
+        }
+      }
+      if (isUsingDubbedAudioTrackRef.current && audioOverlayRef.current) {
+        try {
+          if (player.isMuted && !player.isMuted()) {
+            player.mute?.();
+          }
+        } catch {
+          // ignore
+        }
+        const audio = audioOverlayRef.current;
+        if (audio.playbackRate !== playbackRateRef.current) {
+          audio.playbackRate = playbackRateRef.current;
+        }
+        if (
+          typeof t === 'number' &&
+          Number.isFinite(t) &&
+          t >= 0 &&
+          audio.readyState >= 1 &&
+          Math.abs(audio.currentTime - t) > 0.5
+        ) {
+          try {
+            audio.currentTime = t;
+          } catch {
+            // ignore
+          }
+        }
+      }
     }, 400);
 
     return () => clearInterval(timer);
   }, [ytReady, isScrubbing]);
 
+  const syncDubbedAudioTime = (targetSec: number) => {
+    const audio = audioOverlayRef.current;
+    if (!audio || !isUsingDubbedAudioTrackRef.current) return;
+    try {
+      if (Number.isFinite(targetSec) && targetSec >= 0) {
+        audio.currentTime = targetSec;
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const handleTogglePlayPause = () => {
     const player = ytPlayerRef.current;
     if (isPlaying) {
       player?.pauseVideo?.();
+      audioOverlayRef.current?.pause();
       setIsPlaying(false);
+      setShowVideoHud(true);
     } else {
       player?.playVideo?.();
+      if (isUsingDubbedAudioTrackRef.current && audioOverlayRef.current) {
+        void audioOverlayRef.current.play().catch(() => {});
+      }
       setIsPlaying(true);
+      setShowVideoHud(true);
+      setHudInteractionTick((t) => t + 1);
     }
+  };
+
+  const handlePrevTrackInPlayer = () => {
+    setHudInteractionTick((t) => t + 1);
+    if (playlist && playlist.items.length > 1 && onPlaylistPrev) {
+      onPlaylistPrev();
+      return;
+    }
+    try {
+      ytPlayerRef.current?.seekTo?.(0, true);
+      syncDubbedAudioTime(0);
+      setCurrentTimeSec(0);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleNextTrackInPlayer = () => {
+    setHudInteractionTick((t) => t + 1);
+    if (playlist && playlist.items.length > 1 && onPlaylistNext) {
+      onPlaylistNext();
+      return;
+    }
+    const nextItem = relatedVideosRef.current[0];
+    if (nextItem) {
+      onSelectVideoRef.current(nextItem);
+    }
+  };
+
+  const syncCaptionTrackList = () => {
+    const player = ytPlayerRef.current;
+    if (!player?.getOption) return;
+    try {
+      const rawList = player.getOption('captions', 'tracklist');
+      if (Array.isArray(rawList)) {
+        const parsed: Array<{ languageCode: string; label: string }> = [];
+        const seen = new Set<string>();
+        for (const item of rawList) {
+          if (!item || typeof item !== 'object') continue;
+          const record = item as {
+            languageCode?: string;
+            languageName?: string;
+            displayName?: string;
+          };
+          const code = record.languageCode?.trim();
+          if (!code || seen.has(code)) continue;
+          seen.add(code);
+          const label =
+            record.displayName?.trim() || record.languageName?.trim() || code.toUpperCase();
+          parsed.push({ languageCode: code, label });
+        }
+        if (parsed.length > 0) {
+          setAvailableCaptionTracks(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleToggleCaptionsDirect = () => {
+    setHudInteractionTick((t) => t + 1);
+    const next = !ccEnabled;
+    setCcEnabled(next);
+    const player = ytPlayerRef.current;
+    if (!player) return;
+    try {
+      if (next) {
+        player.loadModule?.('captions');
+        player.setOption?.('captions', 'track', { languageCode: captionLang || 'es' });
+        setTimeout(() => {
+          syncCaptionTrackList();
+        }, 140);
+      } else {
+        player.unloadModule?.('captions');
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSelectCaptionLanguage = (langCode: string | null) => {
+    const player = ytPlayerRef.current;
+    if (!langCode) {
+      setCcEnabled(false);
+      try {
+        player?.unloadModule?.('captions');
+      } catch {
+        // ignore
+      }
+      setIsPlayerSettingsOpen(false);
+      setSettingsSubMenu('main');
+      return;
+    }
+    setCaptionLang(langCode);
+    setCcEnabled(true);
+    try {
+      player?.loadModule?.('captions');
+      player?.setOption?.('captions', 'track', { languageCode: langCode });
+    } catch {
+      // ignore
+    }
+    setIsPlayerSettingsOpen(false);
+    setSettingsSubMenu('main');
+  };
+
+  const handleChangePlaybackRate = (rate: number) => {
+    setPlaybackRate(rate);
+    try {
+      ytPlayerRef.current?.setPlaybackRate?.(rate);
+    } catch {
+      // ignore
+    }
+    setIsPlayerSettingsOpen(false);
+    setSettingsSubMenu('main');
+  };
+
+  const triggerUnlockPrompt = () => {
+    setShowUnlockPrompt(true);
+    if (unlockPromptTimerRef.current) {
+      clearTimeout(unlockPromptTimerRef.current);
+    }
+    unlockPromptTimerRef.current = setTimeout(() => {
+      setShowUnlockPrompt(false);
+    }, 2000);
+  };
+
+  const handleActivateScreenLock = () => {
+    setIsPlayerSettingsOpen(false);
+    setSettingsSubMenu('main');
+    setShowVideoHud(false);
+    setIsScreenLocked(true);
+    triggerUnlockPrompt();
+  };
+
+  const handleUnlockScreen = () => {
+    if (unlockPromptTimerRef.current) {
+      clearTimeout(unlockPromptTimerRef.current);
+      unlockPromptTimerRef.current = null;
+    }
+    setIsScreenLocked(false);
+    setShowUnlockPrompt(false);
+    setShowVideoHud(true);
+    setHudInteractionTick((t) => t + 1);
   };
 
   const handleCloseFloatingPlayer = () => {
@@ -850,25 +1333,44 @@ export function MobileYouTubeWatchSkin({
     }
   };
 
-  const scheduleHideVideoHud = () => {
+  // Desvanece automáticamente los controles a los 2s mientras reproduce; en pausa permanecen visibles
+  useEffect(() => {
     if (videoHudTimerRef.current) {
       clearTimeout(videoHudTimerRef.current);
+      videoHudTimerRef.current = null;
     }
-    videoHudTimerRef.current = setTimeout(() => {
-      setShowVideoHud(false);
-    }, 2800);
-  };
-
-  const revealVideoHud = () => {
-    setShowVideoHud(true);
-    scheduleHideVideoHud();
-  };
+    if (isMinimized || isScreenLocked || isPlayerSettingsOpen || isScrubbing) {
+      return;
+    }
+    if (isPlaying && showVideoHud) {
+      videoHudTimerRef.current = setTimeout(() => {
+        setShowVideoHud(false);
+      }, 2000);
+    }
+    return () => {
+      if (videoHudTimerRef.current) {
+        clearTimeout(videoHudTimerRef.current);
+        videoHudTimerRef.current = null;
+      }
+    };
+  }, [
+    isPlaying,
+    showVideoHud,
+    hudInteractionTick,
+    isPlayerSettingsOpen,
+    isScreenLocked,
+    isMinimized,
+    isScrubbing,
+  ]);
 
   useEffect(() => {
     const tap = tapGestureRef.current;
     return () => {
       if (videoHudTimerRef.current) {
         clearTimeout(videoHudTimerRef.current);
+      }
+      if (unlockPromptTimerRef.current) {
+        clearTimeout(unlockPromptTimerRef.current);
       }
       if (seekFeedbackTimerRef.current) {
         clearTimeout(seekFeedbackTimerRef.current);
@@ -880,6 +1382,7 @@ export function MobileYouTubeWatchSkin({
   }, []);
 
   const performDoubleTapSeek = (deltaSec: number, side: 'left' | 'right') => {
+    if (isScreenLockedRef.current) return;
     const now = Date.now();
     const player = ytPlayerRef.current;
     const rawCurrent = player?.getCurrentTime?.();
@@ -908,6 +1411,7 @@ export function MobileYouTubeWatchSkin({
 
     try {
       player?.seekTo?.(targetTime, true);
+      syncDubbedAudioTime(targetTime);
     } catch {
       // ignore
     }
@@ -931,6 +1435,10 @@ export function MobileYouTubeWatchSkin({
   };
 
   const handleVideoTapAt = (clientX: number) => {
+    if (isScreenLockedRef.current) {
+      triggerUnlockPrompt();
+      return;
+    }
     const now = Date.now();
     const box = videoGestureBoxRef.current?.getBoundingClientRect();
     let side: 'left' | 'center' | 'right' = 'center';
@@ -969,13 +1477,34 @@ export function MobileYouTubeWatchSkin({
 
     tap.singleTapTimer = setTimeout(() => {
       tap.singleTapTimer = null;
-      handleTogglePlayPause();
-      revealVideoHud();
-    }, 230);
+      if (isScreenLockedRef.current) {
+        triggerUnlockPrompt();
+        return;
+      }
+      if (showVideoHudRef.current && isPlayingRef.current) {
+        setShowVideoHud(false);
+      } else {
+        setShowVideoHud(true);
+        setHudInteractionTick((t) => t + 1);
+      }
+    }, 220);
   };
 
-  // Gestos en vista expandida sobre cualquier parte del video: deslizar hacia abajo minimiza; 1 tap play/pausa; doble tap ±5s
-  const handleExpandedSwipeStart = (clientX: number, clientY: number) => {
+  const isInteractiveGestureTarget = (target: EventTarget | null) => {
+    if (!target || !(target instanceof Element)) return false;
+    return Boolean(target.closest('button, input, [role="switch"], [data-no-gesture="true"]'));
+  };
+
+  // Gestos en vista expandida sobre el área del video: deslizar hacia abajo minimiza; 1 tap muestra/oculta HUD; doble tap ±5s
+  const handleExpandedSwipeStart = (
+    clientX: number,
+    clientY: number,
+    target: EventTarget | null
+  ) => {
+    if (isInteractiveGestureTarget(target)) {
+      expandedSwipeRef.current.active = false;
+      return;
+    }
     expandedSwipeRef.current = {
       active: true,
       lockedVertical: false,
@@ -990,6 +1519,7 @@ export function MobileYouTubeWatchSkin({
   const handleExpandedSwipeMove = (clientX: number, clientY: number) => {
     const st = expandedSwipeRef.current;
     if (!st.active) return;
+    if (isScreenLockedRef.current) return;
     const dx = clientX - st.startX;
     const dy = clientY - st.startY;
     if (!st.lockedVertical) {
@@ -1027,7 +1557,7 @@ export function MobileYouTubeWatchSkin({
     st.active = false;
     setIsExpandedSwiping(false);
 
-    if (st.lockedVertical && !isFullscreenView) {
+    if (st.lockedVertical && !isFullscreenView && !isScreenLockedRef.current) {
       const elapsed = Math.max(1, Date.now() - st.startTime);
       const velocity = st.lastDy / elapsed;
       const shouldMinimize = st.lastDy >= 60 || (velocity >= 0.4 && st.lastDy >= 28);
@@ -1143,14 +1673,15 @@ export function MobileYouTubeWatchSkin({
         return;
       }
 
-      const scale = dist / Math.max(12, st.initialDistance);
+      const scale = dist / Math.max(18, st.initialDistance);
       const targetWidth = st.startRect.width * scale;
-      const minW = Math.round(vw * PIP_MIN_WIDTH_RATIO);
+      const minW = Math.round(vw * 0.45);
       const maxW = Math.max(minW, vw - PIP_EDGE_MARGIN * 2);
       const clampedW = Math.max(minW, Math.min(maxW, targetWidth));
       const clampedH = (clampedW * 9) / 16;
 
-      const targetX = midX - st.anchorRatioX * clampedW;
+      const targetX =
+        clampedW >= maxW - 2 ? PIP_EDGE_MARGIN : midX - st.anchorRatioX * clampedW;
       const targetY = midY - st.anchorRatioY * clampedH;
       setPipRect(clampPipRect(targetX, targetY, clampedW, vw, vh));
       return;
@@ -1348,9 +1879,7 @@ export function MobileYouTubeWatchSkin({
           top: activePipRect.y,
           width: activePipRect.width,
           height: activePipHeight,
-          transition: isPipInteracting
-            ? 'none'
-            : 'left 200ms ease-out, top 200ms ease-out, width 200ms ease-out, height 200ms ease-out',
+          transition: 'none',
         }
       : undefined;
 
@@ -1366,7 +1895,7 @@ export function MobileYouTubeWatchSkin({
       }
       className={
         isFullscreenView
-          ? 'fixed inset-0 z-50 h-[100dvh] w-screen bg-black flex items-center justify-center overflow-hidden'
+          ? 'fixed inset-0 z-50 h-screen w-screen bg-black flex items-center justify-center overflow-hidden'
           : isMinimized
           ? 'fixed inset-0 z-40 pointer-events-none'
           : 'fixed inset-0 z-40 h-[100dvh] w-screen bg-white text-[#0F0F0F] dark:bg-[#0F0F0F] dark:text-white flex flex-col overflow-hidden'
@@ -1393,7 +1922,7 @@ export function MobileYouTubeWatchSkin({
           isFullscreenView
             ? 'relative w-full h-full bg-black border-0 outline-none overflow-hidden pointer-events-auto'
             : isMinimized
-            ? 'z-30 rounded-xl overflow-hidden bg-black shadow-[0_10px_32px_rgba(0,0,0,0.45)] ring-1 ring-white/15 pointer-events-auto'
+            ? 'z-30 rounded-xl overflow-hidden bg-black shadow-[0_10px_32px_rgba(0,0,0,0.45)] ring-1 ring-white/15 pointer-events-auto touch-none'
             : 'relative w-full aspect-video bg-black shrink-0 border-0 outline-none overflow-hidden pointer-events-auto'
         }
       >
@@ -1402,190 +1931,323 @@ export function MobileYouTubeWatchSkin({
           className="w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none [&_iframe]:pointer-events-none"
         />
 
-        {/* Capa transparente (sin máscara oscura): deslizar abajo minimiza, 1 toque play/pausa, doble toque izq/der ±5s */}
-        {!isMinimized && (
+        {/* CAPA TRANSPARENTE DE GESTOS Y HUD EXACTO TIPO YOUTUBE MÓVIL (OCULTO CUANDO ESTÁ MINIMIZADO FLOTANDO) */}
+        {(isFullscreenView || !isMinimized) && (
           <div
             ref={videoGestureBoxRef}
             onTouchStart={(e) => {
-              if (e.touches[0]) {
-                handleExpandedSwipeStart(e.touches[0].clientX, e.touches[0].clientY);
-              }
+              if (e.touches.length !== 1) return;
+              const t = e.touches[0];
+              handleExpandedSwipeStart(t.clientX, t.clientY, e.target);
             }}
             onTouchMove={(e) => {
-              if (e.touches[0]) {
-                handleExpandedSwipeMove(e.touches[0].clientX, e.touches[0].clientY);
-              }
+              if (e.touches.length !== 1) return;
+              const t = e.touches[0];
+              handleExpandedSwipeMove(t.clientX, t.clientY);
             }}
             onTouchEnd={(e) => handleExpandedSwipeEnd(true, e)}
-            onTouchCancel={(e) => handleExpandedSwipeEnd(true, e)}
+            onTouchCancel={() => {
+              expandedSwipeRef.current.active = false;
+              setIsExpandedSwiping(false);
+              setExpandedDragY(0);
+            }}
             onMouseDown={(e) => {
               if (Date.now() - lastExpandedTouchAtRef.current < 500) return;
-              handleExpandedSwipeStart(e.clientX, e.clientY);
+              handleExpandedSwipeStart(e.clientX, e.clientY, e.target);
             }}
             onMouseMove={(e) => {
-              if (expandedSwipeRef.current.active) {
-                handleExpandedSwipeMove(e.clientX, e.clientY);
-              }
+              if (Date.now() - lastExpandedTouchAtRef.current < 500) return;
+              handleExpandedSwipeMove(e.clientX, e.clientY);
             }}
             onMouseUp={(e) => {
               if (Date.now() - lastExpandedTouchAtRef.current < 500) return;
               handleExpandedSwipeEnd(false, e);
             }}
-            className="absolute inset-0 z-20 touch-none select-none cursor-pointer"
+            className="absolute inset-0 z-10 select-none touch-pan-x"
           >
-            {/* Feedback visual limpio al adelantar (+5s) o retroceder (-5s) con doble toque */}
-            {seekFeedback && (
+            {/* Feedback rápido de doble tap -5s / +5s */}
+            {!isScreenLocked && seekFeedback && (
               <div
                 key={seekFeedback.seq}
-                className={`pointer-events-none absolute inset-y-0 flex items-center justify-center w-[42%] ${
-                  seekFeedback.side === 'left' ? 'left-0' : 'right-0'
+                className={`pointer-events-none absolute top-1/2 -translate-y-1/2 z-30 flex flex-col items-center justify-center rounded-full bg-black/55 px-4 py-2 text-white backdrop-blur-xs shadow-lg ${
+                  seekFeedback.side === 'left' ? 'left-[14%]' : 'right-[14%]'
                 }`}
               >
-                <div className="flex flex-col items-center gap-1 rounded-2xl bg-black/55 px-4 py-2 text-white backdrop-blur-xs shadow-lg">
+                <div className="flex items-center gap-1 text-xs font-bold">
                   {seekFeedback.side === 'left' ? (
-                    <Rewind className="h-5 w-5 fill-current" />
+                    <>
+                      <Rewind className="h-4 w-4 fill-white" />
+                      <span>-{seekFeedback.seconds} s</span>
+                    </>
                   ) : (
-                    <FastForward className="h-5 w-5 fill-current" />
+                    <>
+                      <span>+{seekFeedback.seconds} s</span>
+                      <FastForward className="h-4 w-4 fill-white" />
+                    </>
                   )}
-                  <span className="text-xs font-semibold tabular-nums">
-                    {seekFeedback.side === 'left'
-                      ? `-${seekFeedback.seconds} s`
-                      : `+${seekFeedback.seconds} s`}
-                  </span>
                 </div>
               </div>
             )}
 
-            {/* Barra minimalista inferior (solo borde inferior, sin oscurecer el centro del video) */}
-            {showVideoHud && (
-              <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-                <div className="flex items-center justify-between p-2">
-                  {!isFullscreenView ? (
-                    <button
-                      type="button"
-                      onTouchStart={(e) => e.stopPropagation()}
-                      onTouchEnd={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        setShowVideoHud(false);
-                        setMinimizedState(true);
-                      }}
-                      onMouseDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowVideoHud(false);
-                        setMinimizedState(true);
-                      }}
-                      aria-label="Minimizar reproductor"
-                      title="Minimizar reproductor"
-                      className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs cursor-pointer"
-                    >
-                      <ChevronDown className="h-4.5 w-4.5" />
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                </div>
-
-                <div
-                  onTouchStart={(e) => e.stopPropagation()}
-                  onTouchMove={(e) => e.stopPropagation()}
-                  onTouchEnd={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={(e) => e.stopPropagation()}
-                  className="pointer-events-auto flex items-center gap-2 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-2.5 pt-5 pb-2"
+            {/* Modo pantalla bloqueada: botón Desbloquear centrado visible 2s al tocar */}
+            {isScreenLocked && (
+              <div
+                className={`absolute inset-0 z-30 flex items-center justify-center transition-opacity duration-200 ${
+                  showUnlockPrompt ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleUnlockScreen();
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-white text-[#0F0F0F] px-5 py-2.5 text-sm font-semibold shadow-2xl active:scale-95 transition-transform cursor-pointer"
                 >
+                  <Unlock className="h-4 w-4" />
+                  <span>Desbloquear</span>
+                </button>
+              </div>
+            )}
+
+            {/* HUD visible al tocar o mientras esté en pausa; se desvanece a los 2s al reproducir */}
+            {!isScreenLocked && (
+              <div
+                className={`absolute inset-0 z-20 flex flex-col justify-between transition-opacity duration-200 ${
+                  showVideoHud || !isPlaying
+                    ? 'opacity-100 bg-gradient-to-b from-black/50 via-black/20 to-black/55'
+                    : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                {/* Fila superior: Flechita minimizar (izq) + Autoplay, CC, Tuerca (der) */}
+                <div className="flex items-center justify-between px-3 pt-2.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      handleTogglePlayPause();
-                      revealVideoHud();
-                    }}
-                    aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
-                    title={isPlaying ? 'Pausar' : 'Reproducir'}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-white hover:bg-white/15 cursor-pointer shrink-0"
-                  >
-                    {isPlaying ? (
-                      <Pause className="h-4 w-4 fill-current" />
-                    ) : (
-                      <Play className="h-4 w-4 fill-current ml-0.5" />
-                    )}
-                  </button>
-
-                  <span className="text-[11px] font-mono tabular-nums text-white/95 shrink-0">
-                    {formatTimeMMSS(displayTimeSec)}
-                  </span>
-
-                  <div className="relative flex-1 h-7 flex items-center">
-                    <div className="w-full h-[3px] rounded-full bg-white/30 overflow-hidden">
-                      <div
-                        className="h-full bg-[#FF0000] transition-[width] duration-150"
-                        style={{ width: `${progressPercent}%` }}
-                      />
-                    </div>
-                    <div
-                      className="pointer-events-none absolute h-3 w-3 -ml-1.5 rounded-full bg-[#FF0000] shadow"
-                      style={{ left: `${progressPercent}%` }}
-                    />
-                    <input
-                      type="range"
-                      min={0}
-                      max={effectiveDurationSec > 0 ? effectiveDurationSec : 100}
-                      step={1}
-                      value={
-                        effectiveDurationSec > 0
-                          ? Math.min(effectiveDurationSec, displayTimeSec)
-                          : 0
-                      }
-                      disabled={effectiveDurationSec <= 0}
-                      onMouseDown={() => setIsScrubbing(true)}
-                      onTouchStart={() => setIsScrubbing(true)}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setScrubTimeSec(val);
-                        setCurrentTimeSec(val);
-                      }}
-                      onMouseUp={(e) => {
-                        const val = Number((e.target as HTMLInputElement).value);
-                        ytPlayerRef.current?.seekTo?.(val, true);
-                        setIsScrubbing(false);
-                        revealVideoHud();
-                      }}
-                      onTouchEnd={(e) => {
-                        const val = Number((e.target as HTMLInputElement).value);
-                        ytPlayerRef.current?.seekTo?.(val, true);
-                        setIsScrubbing(false);
-                        revealVideoHud();
-                      }}
-                      aria-label="Posición del video"
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                  </div>
-
-                  <span className="text-[11px] font-mono tabular-nums text-white/95 shrink-0">
-                    {formatTimeMMSS(effectiveDurationSec)}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowVideoHud(false);
+                    onClick={(e) => {
+                      e.stopPropagation();
                       if (isFullscreenView) {
                         void exitManualOrNativeFullscreen();
                       } else {
-                        void enterNativeFullscreen();
+                        setShowVideoHud(false);
+                        setMinimizedState(true);
                       }
                     }}
-                    aria-label={isFullscreenView ? 'Salir de pantalla completa' : 'Pantalla completa'}
-                    title={isFullscreenView ? 'Salir de pantalla completa' : 'Pantalla completa'}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-white hover:bg-white/15 cursor-pointer shrink-0"
+                    aria-label={isFullscreenView ? 'Salir de pantalla completa' : 'Minimizar video'}
+                    className="p-1.5 text-white active:scale-90 transition-transform cursor-pointer"
                   >
-                    {isFullscreenView ? (
-                      <Minimize2 className="h-4 w-4" />
+                    <ChevronDown className="h-6 w-6 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />
+                  </button>
+
+                  <div className="flex items-center gap-4 pr-0.5">
+                    {/* Switch Reproducción Automática */}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={autoplayNext}
+                      aria-label="Reproducción automática"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setHudInteractionTick((t) => t + 1);
+                        onToggleAutoplayNext(!autoplayNext);
+                      }}
+                      className="flex items-center cursor-pointer p-1"
+                    >
+                      <span
+                        className={`relative inline-flex h-[18px] w-[38px] items-center rounded-full transition-colors ${
+                          autoplayNext ? 'bg-white/45' : 'bg-white/25'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#0F0F0F] shadow-md transition-transform ${
+                            autoplayNext ? 'translate-x-[19px]' : '-translate-x-[1px]'
+                          }`}
+                        >
+                          {autoplayNext ? (
+                            <Play className="h-2.5 w-2.5 fill-current ml-0.5" />
+                          ) : (
+                            <Pause className="h-2.5 w-2.5 fill-current" />
+                          )}
+                        </span>
+                      </span>
+                    </button>
+
+                    {/* Botón CC directo ON/OFF */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleCaptionsDirect();
+                      }}
+                      aria-label={ccEnabled ? 'Desactivar subtítulos' : 'Activar subtítulos'}
+                      aria-pressed={ccEnabled}
+                      className="relative p-1 text-white active:scale-90 transition-transform cursor-pointer"
+                    >
+                      <Captions
+                        className={`h-6 w-6 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${
+                          ccEnabled ? 'text-white' : 'text-white/85'
+                        }`}
+                      />
+                      {ccEnabled && (
+                        <span className="absolute bottom-0 left-1.5 right-1.5 h-[2.5px] rounded-full bg-[#FF0000]" />
+                      )}
+                    </button>
+
+                    {/* Tuerca de Configuración */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        syncCaptionTrackList();
+                        setSettingsSubMenu('main');
+                        setIsPlayerSettingsOpen(true);
+                      }}
+                      aria-label="Configuración del reproductor"
+                      className="p-1 text-white active:scale-90 transition-transform cursor-pointer"
+                    >
+                      <Settings className="h-[22px] w-[22px] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Centro: Anterior, Play/Pausa, Siguiente */}
+                <div className="flex items-center justify-center gap-12">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePrevTrackInPlayer();
+                    }}
+                    aria-label="Video anterior o reiniciar"
+                    className="p-2 text-white/85 hover:text-white active:scale-90 transition-transform cursor-pointer"
+                  >
+                    <SkipBack className="h-7 w-7 fill-current drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleTogglePlayPause();
+                    }}
+                    aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
+                    className="p-2 text-white active:scale-90 transition-transform cursor-pointer"
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-11 w-11 fill-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]" />
                     ) : (
-                      <Maximize className="h-4 w-4" />
+                      <Play className="h-11 w-11 fill-white ml-1 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]" />
                     )}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleNextTrackInPlayer();
+                    }}
+                    aria-label="Siguiente video"
+                    className="p-2 text-white/95 hover:text-white active:scale-90 transition-transform cursor-pointer"
+                  >
+                    <SkipForward className="h-7 w-7 fill-current drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]" />
+                  </button>
+                </div>
+
+                {/* Parte inferior: Tiempo + Botón Pantalla Completa + Barra de tiempo roja */}
+                <div className="flex flex-col">
+                  <div className="flex items-center justify-between px-3 pb-1">
+                    <span className="text-[12px] font-medium text-white tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+                      {formatTimeMMSS(displayTimeSec)}{' '}
+                      <span className="text-white/75">/ {formatTimeMMSS(effectiveDurationSec)}</span>
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setHudInteractionTick((t) => t + 1);
+                        if (isFullscreenView) {
+                          void exitManualOrNativeFullscreen();
+                        } else {
+                          void enterNativeFullscreen(true);
+                        }
+                      }}
+                      aria-label={
+                        isFullscreenView ? 'Salir de pantalla completa' : 'Pantalla completa'
+                      }
+                      className="p-1.5 text-white active:scale-90 transition-transform cursor-pointer"
+                    >
+                      {isFullscreenView ? (
+                        <Minimize2 className="h-5 w-5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]" />
+                      ) : (
+                        <Maximize2 className="h-5 w-5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Línea de tiempo roja limpia en el borde inferior */}
+                  <div
+                    data-no-gesture="true"
+                    onClick={(e) => e.stopPropagation()}
+                    className="relative h-5 w-full flex items-end"
+                  >
+                    <div className="relative h-[3px] w-full bg-white/30 mb-[4px]">
+                      <div
+                        className="h-full bg-[#FF0000]"
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                      <span
+                        className="absolute top-1/2 -translate-y-1/2 h-3 w-3 rounded-full bg-[#FF0000] shadow-md pointer-events-none"
+                        style={{ left: `calc(${progressPercent}% - 6px)` }}
+                      />
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.max(1, effectiveDurationSec)}
+                      step={0.5}
+                      value={Math.min(displayTimeSec, Math.max(1, effectiveDurationSec))}
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        setIsScrubbing(true);
+                      }}
+                      onTouchStart={(e) => {
+                        e.stopPropagation();
+                        setIsScrubbing(true);
+                      }}
+                      onChange={(e) => {
+                        e.stopPropagation();
+                        setScrubTimeSec(Number(e.target.value));
+                      }}
+                      onMouseUp={(e) => {
+                        e.stopPropagation();
+                        const nextSec = Number((e.target as HTMLInputElement).value);
+                        setIsScrubbing(false);
+                        setCurrentTimeSec(nextSec);
+                        setHudInteractionTick((t) => t + 1);
+                        try {
+                          ytPlayerRef.current?.seekTo?.(nextSec, true);
+                          syncDubbedAudioTime(nextSec);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      onTouchEnd={(e) => {
+                        e.stopPropagation();
+                        const nextSec = Number((e.target as HTMLInputElement).value);
+                        setIsScrubbing(false);
+                        setCurrentTimeSec(nextSec);
+                        setHudInteractionTick((t) => t + 1);
+                        try {
+                          ytPlayerRef.current?.seekTo?.(nextSec, true);
+                          syncDubbedAudioTime(nextSec);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      aria-label="Progreso del video"
+                      className="absolute inset-0 h-full w-full opacity-0 cursor-pointer z-20"
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -1617,7 +2279,7 @@ export function MobileYouTubeWatchSkin({
               className="absolute inset-0 z-10 pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing"
             />
 
-            {/* Botón Play / Pausa arriba a la izquierda */}
+            {/* Botón Play / Pausa discreto arriba a la izquierda */}
             <button
               type="button"
               onTouchStart={(e) => {
@@ -1645,16 +2307,16 @@ export function MobileYouTubeWatchSkin({
               }}
               aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
               title={isPlaying ? 'Pausar' : 'Reproducir'}
-              className="absolute top-1.5 left-1.5 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 active:scale-95 text-white backdrop-blur-xs shadow-md transition-transform cursor-pointer"
+              className="absolute top-1.5 left-1.5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 active:scale-95 text-white backdrop-blur-xs shadow-md transition-transform cursor-pointer"
             >
               {isPlaying ? (
-                <Pause className="h-4.5 w-4.5 fill-current" />
+                <Pause className="h-4 w-4 fill-current" />
               ) : (
-                <Play className="h-4.5 w-4.5 fill-current ml-0.5" />
+                <Play className="h-4 w-4 fill-current ml-0.5" />
               )}
             </button>
 
-            {/* Botón X arriba a la derecha para cerrar por completo */}
+            {/* Botón X discreto arriba a la derecha para cerrar por completo */}
             <button
               type="button"
               onTouchStart={(e) => {
@@ -1682,38 +2344,11 @@ export function MobileYouTubeWatchSkin({
               }}
               aria-label="Cerrar reproductor"
               title="Cerrar reproductor"
-              className="absolute top-1.5 right-1.5 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 active:scale-95 text-white backdrop-blur-xs shadow-md transition-transform cursor-pointer"
+              className="absolute top-1.5 right-1.5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 active:scale-95 text-white backdrop-blur-xs shadow-md transition-transform cursor-pointer"
             >
-              <X className="h-4.5 w-4.5" />
+              <X className="h-4 w-4" />
             </button>
           </>
-        )}
-
-        {/* Respaldo discreto si el navegador móvil bloqueó el requestFullscreen automático al rotar o botón salir de fullscreen manual */}
-        {isFullscreenView && (!isNativeFullscreen || isManualFullscreen) && (
-          <button
-            type="button"
-            onClick={() => {
-              if (isManualFullscreen && !isLandscape) {
-                void exitManualOrNativeFullscreen();
-              } else {
-                void enterNativeFullscreen();
-              }
-            }}
-            className="absolute top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md shadow-lg cursor-pointer"
-          >
-            {isManualFullscreen && !isLandscape ? (
-              <>
-                <Minimize2 className="h-3.5 w-3.5" />
-                <span>Salir</span>
-              </>
-            ) : (
-              <>
-                <Maximize className="h-3.5 w-3.5" />
-                <span>Pantalla completa</span>
-              </>
-            )}
-          </button>
         )}
       </div>
 
@@ -2497,8 +3132,8 @@ export function MobileYouTubeWatchSkin({
         </div>
       </div>
 
-      {/* BOTÓN FLOTANTE INFERIOR IZQUIERDO: IR AL HOME (OCULTO CUANDO ESTÁ EN MINI FLOTANTE) */}
-      {!isMinimized && (
+      {/* BOTÓN FLOTANTE INFERIOR IZQUIERDO: IR AL HOME (OCULTO EN PANTALLA COMPLETA, MINI FLOTANTE O BLOQUEADO) */}
+      {!isMinimized && !isFullscreenView && !isScreenLocked && (
         <div className="fixed bottom-5 left-5 z-[45]">
           <button
             type="button"
@@ -2523,8 +3158,8 @@ export function MobileYouTubeWatchSkin({
         </div>
       )}
 
-      {/* 6. BOTÓN FLOTANTE INFERIOR DERECHO (OCULTO CUANDO ESTÁ EN MINI FLOTANTE) */}
-      {!isMinimized && (
+      {/* 6. BOTÓN FLOTANTE INFERIOR DERECHO (OCULTO EN PANTALLA COMPLETA, MINI FLOTANTE O BLOQUEADO) */}
+      {!isMinimized && !isFullscreenView && !isScreenLocked && (
         <div className="fixed bottom-5 right-5 z-[45]">
           {isFabOpen && (
             <div
@@ -2677,6 +3312,301 @@ export function MobileYouTubeWatchSkin({
           </div>
         </div>
       )}
+
+      {/* 8. BOTTOM SHEET DE CONFIGURACIÓN (TUERQUITA ESTILO YOUTUBE MÓVIL) */}
+      {isPlayerSettingsOpen && !isMinimized && (
+        <div
+          onClick={() => {
+            setIsPlayerSettingsOpen(false);
+            setSettingsSubMenu('main');
+          }}
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-t-2xl bg-[#212121] text-white border-t border-white/10 shadow-2xl pb-5 max-h-[82vh] overflow-y-auto"
+          >
+            {/* Barrita superior estilo YouTube */}
+            <div className="flex justify-center pt-2.5 pb-1">
+              <span className="h-1 w-9 rounded-full bg-white/30" />
+            </div>
+
+            {settingsSubMenu === 'main' && (
+              <div className="py-1">
+                {/* Velocidad de reproducción */}
+                <button
+                  type="button"
+                  onClick={() => setSettingsSubMenu('speed')}
+                  className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <Gauge className="h-5 w-5 text-white shrink-0" />
+                    <span className="text-[15px] text-white truncate">
+                      Velocidad de reproducción
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[13px] text-[#AAAAAA] shrink-0">
+                    <span>{playbackRate === 1 ? '1x' : `${playbackRate}x`}</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </div>
+                </button>
+
+                {/* Subtítulos */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    syncCaptionTrackList();
+                    setSettingsSubMenu('captions');
+                  }}
+                  className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <Captions className="h-5 w-5 text-white shrink-0" />
+                    <span className="text-[15px] text-white truncate">Subtítulos</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[13px] text-[#AAAAAA] shrink-0">
+                    <span>
+                      {ccEnabled
+                        ? availableCaptionTracks.find((t) => t.languageCode === captionLang)
+                            ?.label || captionLang.toUpperCase()
+                        : 'Desactivados'}
+                    </span>
+                    <ChevronRight className="h-4 w-4" />
+                  </div>
+                </button>
+
+                {/* Pista de audio */}
+                <button
+                  type="button"
+                  onClick={() => setSettingsSubMenu('audio')}
+                  className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <AudioLines className="h-5 w-5 text-white shrink-0" />
+                    <span className="text-[15px] text-white truncate">Pista de audio</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[13px] text-[#AAAAAA] shrink-0 max-w-[48%]">
+                    <span className="truncate">
+                      {isLoadingAudioTracks && audioTracks.length <= 1
+                        ? 'Detectando...'
+                        : activeAudioTrack.label}
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0" />
+                  </div>
+                </button>
+
+                {/* Bloquear pantalla */}
+                <button
+                  type="button"
+                  onClick={handleActivateScreenLock}
+                  className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <Lock className="h-5 w-5 text-white shrink-0" />
+                    <span className="text-[15px] text-white truncate">Bloquear pantalla</span>
+                  </div>
+                </button>
+
+                {/* Repetir video indefinidamente (Switch derecha/izquierda) */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isLoopEnabled}
+                  onClick={() => setIsLoopEnabled((prev) => !prev)}
+                  className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <Repeat className="h-5 w-5 text-white shrink-0" />
+                    <span className="text-[15px] text-white truncate">
+                      Repetir video indefinidamente
+                    </span>
+                  </div>
+                  <span
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                      isLoopEnabled ? 'bg-[#3EA6FF]' : 'bg-white/25'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        isLoopEnabled ? 'translate-x-4.5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {settingsSubMenu === 'speed' && (
+              <div className="py-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsSubMenu('main')}
+                  className="w-full flex items-center gap-3 px-4 py-3 border-b border-white/10 text-left hover:bg-white/5 cursor-pointer"
+                >
+                  <ArrowLeft className="h-5 w-5 text-white" />
+                  <span className="text-[15px] font-semibold text-white">
+                    Velocidad de reproducción
+                  </span>
+                </button>
+                {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => {
+                  const selected = playbackRate === rate;
+                  return (
+                    <button
+                      key={rate}
+                      type="button"
+                      onClick={() => handleChangePlaybackRate(rate)}
+                      className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 active:bg-white/10 text-left cursor-pointer"
+                    >
+                      <span
+                        className={`text-[15px] ${
+                          selected ? 'font-semibold text-white' : 'text-white/90'
+                        }`}
+                      >
+                        {rate === 1 ? 'Normal (1x)' : `${rate}x`}
+                      </span>
+                      {selected && <Check className="h-4 w-4 text-[#3EA6FF]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {settingsSubMenu === 'captions' && (
+              <div className="py-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsSubMenu('main')}
+                  className="w-full flex items-center gap-3 px-4 py-3 border-b border-white/10 text-left hover:bg-white/5 cursor-pointer"
+                >
+                  <ArrowLeft className="h-5 w-5 text-white" />
+                  <span className="text-[15px] font-semibold text-white">Subtítulos</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectCaptionLanguage(null)}
+                  className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 active:bg-white/10 text-left cursor-pointer"
+                >
+                  <span
+                    className={`text-[15px] ${
+                      !ccEnabled ? 'font-semibold text-white' : 'text-white/90'
+                    }`}
+                  >
+                    Desactivados
+                  </span>
+                  {!ccEnabled && <Check className="h-4 w-4 text-[#3EA6FF]" />}
+                </button>
+
+                {(availableCaptionTracks.length > 0
+                  ? availableCaptionTracks
+                  : [
+                      { languageCode: 'es', label: 'Español' },
+                      { languageCode: 'en', label: 'Inglés' },
+                      { languageCode: 'pt', label: 'Portugués' },
+                    ]
+                ).map((track) => {
+                  const selected = ccEnabled && captionLang === track.languageCode;
+                  return (
+                    <button
+                      key={track.languageCode}
+                      type="button"
+                      onClick={() => handleSelectCaptionLanguage(track.languageCode)}
+                      className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 active:bg-white/10 text-left cursor-pointer"
+                    >
+                      <span
+                        className={`text-[15px] ${
+                          selected ? 'font-semibold text-white' : 'text-white/90'
+                        }`}
+                      >
+                        {track.label}
+                      </span>
+                      {selected && <Check className="h-4 w-4 text-[#3EA6FF]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {settingsSubMenu === 'audio' && (
+              <div className="py-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsSubMenu('main')}
+                  className="w-full flex items-center gap-3 px-4 py-3 border-b border-white/10 text-left hover:bg-white/5 cursor-pointer"
+                >
+                  <ArrowLeft className="h-5 w-5 text-white" />
+                  <span className="text-[15px] font-semibold text-white">Pista de audio</span>
+                </button>
+
+                {audioTracks.map((track) => {
+                  const selected = activeAudioTrack.trackId === track.trackId;
+                  return (
+                    <button
+                      key={track.trackId}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAudioTrackId(track.trackId);
+                        setIsPlayerSettingsOpen(false);
+                        setSettingsSubMenu('main');
+                      }}
+                      className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 active:bg-white/10 text-left cursor-pointer"
+                    >
+                      <span
+                        className={`text-[15px] ${
+                          selected ? 'font-semibold text-white' : 'text-white/90'
+                        }`}
+                      >
+                        {track.label}
+                      </span>
+                      {selected && <Check className="h-4 w-4 text-[#3EA6FF]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Audio paralelo sincronizado para pistas de idioma doblado (ej. Español sobre video en Portugués) */}
+      <audio
+        ref={audioOverlayRef}
+        src={
+          isUsingDubbedAudioTrack
+            ? `/api/youtube/audio-stream?videoId=${encodeURIComponent(
+                video.id
+              )}&trackId=${encodeURIComponent(activeAudioTrack.trackId)}`
+            : undefined
+        }
+        preload="auto"
+        playsInline
+        className="hidden"
+        onLoadedMetadata={(e) => {
+          const audio = e.currentTarget;
+          audio.playbackRate = playbackRateRef.current;
+          const ytTime = ytPlayerRef.current?.getCurrentTime?.();
+          if (typeof ytTime === 'number' && Number.isFinite(ytTime) && ytTime >= 0) {
+            try {
+              audio.currentTime = ytTime;
+            } catch {
+              // ignore
+            }
+          }
+          if (isPlayingRef.current) {
+            void audio.play().catch(() => {});
+          }
+        }}
+        onError={() => {
+          // Respaldo seguro: si falla el stream doblado, volver automáticamente al audio original
+          const orig = audioTracks.find((t) => t.isOriginal) || DEFAULT_AUDIO_TRACK;
+          setSelectedAudioTrackId(orig.trackId);
+          try {
+            ytPlayerRef.current?.unMute?.();
+          } catch {
+            // ignore
+          }
+        }}
+      />
     </div>
   );
 }

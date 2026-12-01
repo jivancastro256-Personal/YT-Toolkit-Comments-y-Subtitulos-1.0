@@ -10,6 +10,7 @@ export interface YTPlayerInstance {
   loadModule?: (moduleName: string) => void;
   unloadModule?: (moduleName: string) => void;
   setOption?: (module: string, option: string, value: unknown) => void;
+  getOption?: (module: string, option: string) => unknown;
   getCurrentTime?: () => number;
   getDuration?: () => number;
   getPlayerState?: () => number;
@@ -36,6 +37,7 @@ declare global {
           events?: {
             onReady?: (event: { target: YTPlayerInstance }) => void;
             onStateChange?: (event: { data: number; target: YTPlayerInstance }) => void;
+            onApiChange?: (event: { target: YTPlayerInstance }) => void;
           };
         }
       ) => YTPlayerInstance;

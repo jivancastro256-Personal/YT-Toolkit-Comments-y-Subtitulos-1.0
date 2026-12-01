@@ -52,6 +52,7 @@ export interface YTNativePlayerPluginInterface {
   closeFloatingWindow(): Promise<void>;
   getNativePlaybackPosition(): Promise<NativePlaybackPosition>;
   setSystemBarsTheme(payload: { isDark: boolean }): Promise<void>;
+  setNativeFullscreen(payload: { fullscreen: boolean }): Promise<void>;
   addListener(
     eventName: 'nativeSeekSync',
     listenerFunc: (event: NativeSeekSyncEvent) => void
@@ -184,6 +185,15 @@ export async function setNativeSystemBarsTheme(isDark: boolean): Promise<void> {
   if (!isCapacitorAndroid()) return;
   try {
     await YTNativePlayer.setSystemBarsTheme({ isDark });
+  } catch {
+    // ignore
+  }
+}
+
+export async function setNativeAndroidFullscreen(fullscreen: boolean): Promise<void> {
+  if (!isCapacitorAndroid()) return;
+  try {
+    await YTNativePlayer.setNativeFullscreen({ fullscreen });
   } catch {
     // ignore
   }

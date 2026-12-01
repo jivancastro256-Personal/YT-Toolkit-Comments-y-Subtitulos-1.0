@@ -18,6 +18,14 @@ export interface ResolvedAudioSource {
   contentLength?: number;
 }
 
+export interface AudioTrackOption {
+  trackId: string;
+  languageCode: string;
+  label: string;
+  isOriginal: boolean;
+  isSpanish: boolean;
+}
+
 const STATIC_PIPED_HOSTS = [
   'https://pipedapi.kavin.rocks',
   'https://api.piped.private.coffee',
@@ -42,6 +50,121 @@ interface CachedSourceEntry {
 const AUDIO_SOURCE_CACHE_TTL_MS = 20 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 60;
 const audioSourceCache = new Map<string, CachedSourceEntry>();
+
+interface CachedTracksEntry {
+  tracks: AudioTrackOption[];
+  expiresAt: number;
+}
+
+const audioTracksCache = new Map<string, CachedTracksEntry>();
+
+function isSpanishTrack(languageCode?: string | null, label?: string | null): boolean {
+  const code = (languageCode || '').trim();
+  const text = (label || '').trim();
+  return /^es(?:[-_]|$)/i.test(code) || /\b(español|spanish)\b/i.test(text);
+}
+
+function formatLanguageLabel(languageCode?: string | null, fallbackName?: string | null): string {
+  const cleanName = (fallbackName || '').trim();
+  if (cleanName) return cleanName;
+  const code = (languageCode || '').trim();
+  if (!code || code === 'und') return 'Original';
+  try {
+    const display = new Intl.DisplayNames(['es'], { type: 'language' });
+    const resolved = display.of(code);
+    if (resolved) {
+      return resolved.charAt(0).toUpperCase() + resolved.slice(1);
+    }
+  } catch {
+    // fallback
+  }
+  return code.toUpperCase();
+}
+
+function sortAudioTracks(tracks: AudioTrackOption[]): AudioTrackOption[] {
+  return [...tracks].sort((a, b) => {
+    if (a.isOriginal !== b.isOriginal) return a.isOriginal ? -1 : 1;
+    if (a.isSpanish !== b.isSpanish) return a.isSpanish ? -1 : 1;
+    return a.label.localeCompare(b.label, 'es');
+  });
+}
+
+type InnertubeAudioFormatLike = {
+  has_audio?: boolean;
+  has_video?: boolean;
+  language?: string | null;
+  is_original?: boolean;
+  is_dubbed?: boolean;
+  is_auto_dubbed?: boolean;
+  is_descriptive?: boolean;
+  audio_track?: {
+    id?: string;
+    display_name?: string;
+    audio_is_default?: boolean;
+  };
+};
+
+function extractAudioTracksFromInnertubeFormats(
+  formats: InnertubeAudioFormatLike[]
+): AudioTrackOption[] {
+  const audioFormats = formats.filter((f) => f.has_audio && !f.has_video && !f.is_descriptive);
+  if (audioFormats.length === 0) return [];
+
+  const hasExplicitOriginal = audioFormats.some((f) => Boolean(f.is_original));
+  const map = new Map<string, AudioTrackOption>();
+
+  for (const fmt of audioFormats) {
+    const rawTrackId = fmt.audio_track?.id?.trim();
+    const rawLang = (fmt.language || '').trim() || (rawTrackId ? rawTrackId.split('.')[0] : '');
+    const rawDisplayName = fmt.audio_track?.display_name?.trim() || '';
+    const key = rawTrackId || rawLang || 'original';
+
+    const isOriginal = hasExplicitOriginal
+      ? Boolean(fmt.is_original)
+      : Boolean(fmt.audio_track?.audio_is_default) ||
+        /original/i.test(rawDisplayName) ||
+        (!rawTrackId && !fmt.is_dubbed && !fmt.is_auto_dubbed);
+
+    let label = formatLanguageLabel(rawLang, rawDisplayName);
+    if (isOriginal && !/original/i.test(label)) {
+      label = label === 'Original' ? 'Original' : `${label} (Original)`;
+    }
+
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, {
+        trackId: key,
+        languageCode: rawLang || 'und',
+        label,
+        isOriginal,
+        isSpanish: isSpanishTrack(rawLang, label),
+      });
+    } else if (isOriginal && !existing.isOriginal) {
+      existing.isOriginal = true;
+      if (!/original/i.test(existing.label)) {
+        existing.label = `${existing.label} (Original)`;
+      }
+    }
+  }
+
+  const list = Array.from(map.values());
+  if (list.length > 0 && !list.some((t) => t.isOriginal)) {
+    list[0].isOriginal = true;
+  }
+  return sortAudioTracks(list);
+}
+
+function matchesRequestedTrack(fmt: InnertubeAudioFormatLike, requestedTrackId?: string): boolean {
+  if (!requestedTrackId) return true;
+  const req = requestedTrackId.trim();
+  if (!req || req === 'default') return true;
+  const rawTrackId = fmt.audio_track?.id?.trim();
+  const rawLang = (fmt.language || '').trim() || (rawTrackId ? rawTrackId.split('.')[0] : '');
+  if (rawTrackId && rawTrackId === req) return true;
+  if (rawLang && rawLang.toLowerCase() === req.toLowerCase()) return true;
+  if (req === 'original' && fmt.is_original) return true;
+  return false;
+}
 
 export function invalidateCachedAudioSource(videoId: string): void {
   for (const key of audioSourceCache.keys()) {
@@ -217,7 +340,8 @@ function getClientUserAgent(clientType: ClientType): string {
 
 async function tryInnertubeStrategy(
   videoId: string,
-  cookieHeader?: string
+  cookieHeader?: string,
+  trackId?: string
 ): Promise<{ source: ResolvedAudioSource | null; botBlocked: boolean; reason?: string }> {
   let botBlocked = false;
   let lastReason = '';
@@ -227,6 +351,7 @@ async function tryInnertubeStrategy(
     try {
       const ytAuth = await Innertube.create({
         client_type: ClientType.TV,
+        lang: 'es',
         generate_session_locally: true,
       });
 
@@ -239,8 +364,11 @@ async function tryInnertubeStrategy(
       await ytAuth.session.signIn(storedOAuth);
       const info = await ytAuth.getBasicInfo(videoId);
       const adaptiveFormats = info.streaming_data?.adaptive_formats || [];
-      const audioOnly = adaptiveFormats
-        .filter((f) => f.has_audio && !f.has_video)
+      const allAudioOnly = adaptiveFormats.filter((f) => f.has_audio && !f.has_video);
+      const matchedAudioOnly = trackId
+        ? allAudioOnly.filter((f) => matchesRequestedTrack(f, trackId))
+        : allAudioOnly;
+      const audioOnly = (matchedAudioOnly.length > 0 ? matchedAudioOnly : !trackId ? allAudioOnly : [])
         .sort((a, b) => {
           const aIsMp4 = (a.mime_type || '').includes('audio/mp4') ? 1 : 0;
           const bIsMp4 = (b.mime_type || '').includes('audio/mp4') ? 1 : 0;
@@ -294,6 +422,7 @@ async function tryInnertubeStrategy(
     try {
       const yt = await Innertube.create({
         client_type: clientType,
+        lang: 'es',
         cookie: cookieHeader,
         generate_session_locally: !cookieHeader,
       });
@@ -311,8 +440,11 @@ async function tryInnertubeStrategy(
       }
 
       const adaptiveFormats = info.streaming_data?.adaptive_formats || [];
-      const audioOnly = adaptiveFormats
-        .filter((f) => f.has_audio && !f.has_video)
+      const allAudioOnly = adaptiveFormats.filter((f) => f.has_audio && !f.has_video);
+      const matchedAudioOnly = trackId
+        ? allAudioOnly.filter((f) => matchesRequestedTrack(f, trackId))
+        : allAudioOnly;
+      const audioOnly = (matchedAudioOnly.length > 0 ? matchedAudioOnly : !trackId ? allAudioOnly : [])
         .sort((a, b) => {
           const aIsMp4 = (a.mime_type || '').includes('audio/mp4') ? 1 : 0;
           const bIsMp4 = (b.mime_type || '').includes('audio/mp4') ? 1 : 0;
@@ -362,7 +494,8 @@ async function tryInnertubeStrategy(
 }
 
 async function tryPipedStrategy(
-  videoId: string
+  videoId: string,
+  trackId?: string
 ): Promise<{ source: ResolvedAudioSource | null; botBlocked: boolean }> {
   let hosts = [...STATIC_PIPED_HOSTS];
   let botBlocked = false;
@@ -400,7 +533,29 @@ async function tryPipedStrategy(
       }
 
       const data = await res.json();
-      const audioStreams = (Array.isArray(data?.audioStreams) ? data.audioStreams : []).sort(
+      const rawStreams = Array.isArray(data?.audioStreams) ? data.audioStreams : [];
+      const filteredStreams = trackId
+        ? rawStreams.filter(
+            (s: {
+              audioTrackId?: string;
+              audioTrackLocale?: string;
+              audioTrackType?: string;
+            }) => {
+              const req = trackId.trim().toLowerCase();
+              if (!req || req === 'default') return true;
+              if (s.audioTrackId?.toLowerCase() === req) return true;
+              if (s.audioTrackLocale?.toLowerCase() === req) return true;
+              if (req === 'original' && String(s.audioTrackType || '').toUpperCase() === 'ORIGINAL') {
+                return true;
+              }
+              return false;
+            }
+          )
+        : rawStreams;
+
+      const audioStreams = (
+        filteredStreams.length > 0 ? filteredStreams : !trackId ? rawStreams : []
+      ).sort(
         (a: { bitrate?: number; mimeType?: string }, b: { bitrate?: number; mimeType?: string }) => {
           const aIsMp4 = String(a.mimeType || '').includes('mp4') ? 1 : 0;
           const bIsMp4 = String(b.mimeType || '').includes('mp4') ? 1 : 0;
@@ -512,6 +667,7 @@ export async function resolveAudioSource(params: {
   videoId: string;
   format?: AudioFormat;
   bitrate?: '320k' | '256k' | '128k';
+  trackId?: string;
   cookies?: string;
   cobaltUrl?: string;
   cobaltApiKey?: string;
@@ -519,7 +675,8 @@ export async function resolveAudioSource(params: {
 }): Promise<{ source: ResolvedAudioSource | null; botBlocked: boolean; reason?: string }> {
   const format = params.format || 'm4a';
   const bitrate = params.bitrate || '128k';
-  const cacheKey = `${params.videoId}:${format}`;
+  const trackId = params.trackId?.trim() || undefined;
+  const cacheKey = `${params.videoId}:${format}:${trackId || 'default'}`;
 
   if (!params.bypassCache && !params.cookies && !params.cobaltUrl) {
     const cached = getCachedAudioSource(cacheKey);
@@ -530,43 +687,195 @@ export async function resolveAudioSource(params: {
 
   const cookieHeader = normalizeCookieHeader(params.cookies || process.env.YOUTUBE_COOKIES);
 
-  // 1. Cobalt opcional
-  const cobaltSource = await tryCobaltStrategy(
-    params.videoId,
-    format,
-    bitrate,
-    params.cobaltUrl,
-    params.cobaltApiKey
-  );
-  if (cobaltSource) {
-    setCachedAudioSource(cacheKey, cobaltSource);
-    return { source: cobaltSource, botBlocked: false };
+  // 1. Cobalt opcional (solo si no pidió una pista doblada específica)
+  if (!trackId) {
+    const cobaltSource = await tryCobaltStrategy(
+      params.videoId,
+      format,
+      bitrate,
+      params.cobaltUrl,
+      params.cobaltApiKey
+    );
+    if (cobaltSource) {
+      setCachedAudioSource(cacheKey, cobaltSource);
+      return { source: cobaltSource, botBlocked: false };
+    }
   }
 
   // 2. YouTube Innertube multi-cliente (con sesión OAuth o cookies si disponibles)
-  const innertubeResult = await tryInnertubeStrategy(params.videoId, cookieHeader);
+  const innertubeResult = await tryInnertubeStrategy(params.videoId, cookieHeader, trackId);
   if (innertubeResult.source) {
     setCachedAudioSource(cacheKey, innertubeResult.source);
     return { source: innertubeResult.source, botBlocked: false };
   }
 
   // 3. Piped APIs públicas
-  const pipedResult = await tryPipedStrategy(params.videoId);
+  const pipedResult = await tryPipedStrategy(params.videoId, trackId);
   if (pipedResult.source) {
     setCachedAudioSource(cacheKey, pipedResult.source);
     return { source: pipedResult.source, botBlocked: false };
   }
 
-  // 4. Invidious APIs públicas
-  const invidiousSource = await tryInvidiousStrategy(params.videoId);
-  if (invidiousSource) {
-    setCachedAudioSource(cacheKey, invidiousSource);
-    return { source: invidiousSource, botBlocked: false };
+  // 4. Invidious APIs públicas (solo pista por defecto)
+  if (!trackId) {
+    const invidiousSource = await tryInvidiousStrategy(params.videoId);
+    if (invidiousSource) {
+      setCachedAudioSource(cacheKey, invidiousSource);
+      return { source: invidiousSource, botBlocked: false };
+    }
   }
 
   return {
     source: null,
     botBlocked: innertubeResult.botBlocked || pipedResult.botBlocked,
     reason: innertubeResult.reason,
+  };
+}
+
+export async function listAudioTracks(params: {
+  videoId: string;
+  cookies?: string;
+}): Promise<{ tracks: AudioTrackOption[]; botBlocked: boolean; reason?: string }> {
+  const cached = audioTracksCache.get(params.videoId);
+  if (cached && Date.now() <= cached.expiresAt) {
+    return { tracks: cached.tracks, botBlocked: false };
+  }
+
+  const cookieHeader = normalizeCookieHeader(params.cookies || process.env.YOUTUBE_COOKIES);
+  let botBlocked = false;
+  let lastReason = '';
+
+  const storedOAuth = await loadStoredOAuthTokens();
+  if (storedOAuth) {
+    try {
+      const ytAuth = await Innertube.create({
+        client_type: ClientType.IOS,
+        lang: 'es',
+        generate_session_locally: true,
+      });
+      await ytAuth.session.signIn(storedOAuth);
+      const info = await ytAuth.getBasicInfo(params.videoId);
+      const tracks = extractAudioTracksFromInnertubeFormats(
+        (info.streaming_data?.adaptive_formats || []) as InnertubeAudioFormatLike[]
+      );
+      if (tracks.length > 0) {
+        audioTracksCache.set(params.videoId, {
+          tracks,
+          expiresAt: Date.now() + AUDIO_SOURCE_CACHE_TTL_MS,
+        });
+        return { tracks, botBlocked: false };
+      }
+    } catch {
+      // continuar con clientes públicos
+    }
+  }
+
+  const clients: ClientType[] = [
+    ClientType.IOS,
+    ClientType.ANDROID_VR,
+    ClientType.ANDROID,
+    ClientType.MWEB,
+    ClientType.WEB,
+    ClientType.TV,
+  ];
+
+  for (const clientType of clients) {
+    try {
+      const yt = await Innertube.create({
+        client_type: clientType,
+        lang: 'es',
+        cookie: cookieHeader,
+        generate_session_locally: !cookieHeader,
+      });
+      const info = await yt.getBasicInfo(params.videoId);
+      const status = info.playability_status?.status;
+      const reason = info.playability_status?.reason || '';
+
+      if (status === 'LOGIN_REQUIRED' || /bot|sign in|inicia sesión/i.test(reason)) {
+        botBlocked = true;
+        lastReason = reason;
+        continue;
+      }
+
+      const tracks = extractAudioTracksFromInnertubeFormats(
+        (info.streaming_data?.adaptive_formats || []) as InnertubeAudioFormatLike[]
+      );
+      if (tracks.length > 0) {
+        audioTracksCache.set(params.videoId, {
+          tracks,
+          expiresAt: Date.now() + AUDIO_SOURCE_CACHE_TTL_MS,
+        });
+        return { tracks, botBlocked: false };
+      }
+    } catch (err: unknown) {
+      const msg = (err as Error)?.message || '';
+      if (/bot|login_required|sign in/i.test(msg)) {
+        botBlocked = true;
+        lastReason = msg;
+      }
+    }
+  }
+
+  // Fallback Piped
+  for (const host of STATIC_PIPED_HOSTS.slice(0, 5)) {
+    try {
+      const res = await fetch(`${host.replace(/\/$/, '')}/streams/${params.videoId}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4500),
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const rawStreams = Array.isArray(data?.audioStreams) ? data.audioStreams : [];
+      const trackMap = new Map<string, AudioTrackOption>();
+      for (const s of rawStreams as Array<{
+        audioTrackId?: string;
+        audioTrackName?: string;
+        audioTrackLocale?: string;
+        audioTrackType?: string;
+      }>) {
+        const key = s.audioTrackId?.trim() || s.audioTrackLocale?.trim() || 'original';
+        if (trackMap.has(key)) continue;
+        const isOrig =
+          String(s.audioTrackType || '').toUpperCase() === 'ORIGINAL' || key === 'original';
+        let label = formatLanguageLabel(s.audioTrackLocale, s.audioTrackName);
+        if (isOrig && !/original/i.test(label)) {
+          label = label === 'Original' ? 'Original' : `${label} (Original)`;
+        }
+        trackMap.set(key, {
+          trackId: key,
+          languageCode: s.audioTrackLocale || 'und',
+          label,
+          isOriginal: isOrig,
+          isSpanish: isSpanishTrack(s.audioTrackLocale, label),
+        });
+      }
+      const tracks = sortAudioTracks(Array.from(trackMap.values()));
+      if (tracks.length > 0) {
+        if (!tracks.some((t) => t.isOriginal)) {
+          tracks[0].isOriginal = true;
+        }
+        audioTracksCache.set(params.videoId, {
+          tracks,
+          expiresAt: Date.now() + AUDIO_SOURCE_CACHE_TTL_MS,
+        });
+        return { tracks, botBlocked: false };
+      }
+    } catch {
+      // continuar
+    }
+  }
+
+  return {
+    tracks: [
+      {
+        trackId: 'original',
+        languageCode: 'und',
+        label: 'Original',
+        isOriginal: true,
+        isSpanish: false,
+      },
+    ],
+    botBlocked,
+    reason: lastReason || undefined,
   };
 }

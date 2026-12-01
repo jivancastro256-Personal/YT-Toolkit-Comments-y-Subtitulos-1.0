@@ -46,6 +46,7 @@ export async function OPTIONS() {
 async function handleAudioStream(req: NextRequest, isHead: boolean) {
   const { searchParams } = new URL(req.url);
   const videoId = searchParams.get('videoId')?.trim();
+  const trackId = searchParams.get('trackId')?.trim() || undefined;
 
   if (!videoId || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
     return NextResponse.json(
@@ -58,6 +59,7 @@ async function handleAudioStream(req: NextRequest, isHead: boolean) {
     videoId,
     format: 'm4a',
     bitrate: '128k',
+    trackId,
   });
 
   if (!resolved.source) {
@@ -112,6 +114,7 @@ async function handleAudioStream(req: NextRequest, isHead: boolean) {
       videoId,
       format: 'm4a',
       bitrate: '128k',
+      trackId,
       bypassCache: true,
     });
     if (!refreshed.source) {

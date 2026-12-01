@@ -364,7 +364,7 @@ public class FloatingVideoService extends Service {
             + "  p=new YT.Player('player',{"
             + "    videoId:" + safeId + ","
             + "    width:'100%',height:'100%',"
-            + "    playerVars:{autoplay:" + auto + ",controls:0,fs:0,disablekb:1,iv_load_policy:3,start:" + start + ",playsinline:1,rel:0,modestbranding:1,enablejsapi:1,origin:'https://yt-toolkit-gamma.vercel.app'},"
+            + "    playerVars:{autoplay:" + auto + ",controls:0,cc_load_policy:0,fs:0,disablekb:1,iv_load_policy:3,start:" + start + ",playsinline:1,rel:0,modestbranding:1,enablejsapi:1,origin:'https://yt-toolkit-gamma.vercel.app'},"
             + "    events:{"
             + "      onReady:function(e){if(" + auto + "){try{e.target.playVideo();}catch(_){}}},"
             + "      onStateChange:function(e){"
@@ -440,11 +440,11 @@ public class FloatingVideoService extends Service {
         private float anchorRatioY = 0.5f;
 
         private float screenX(MotionEvent event, int index) {
-            return layoutParams.x + event.getX(index);
+            return event.getRawX() + (event.getX(index) - event.getX(0));
         }
 
         private float screenY(MotionEvent event, int index) {
-            return layoutParams.y + event.getY(index);
+            return event.getRawY() + (event.getY(index) - event.getY(0));
         }
 
         private void startPinchFromEvent(MotionEvent event) {
@@ -462,10 +462,12 @@ public class FloatingVideoService extends Service {
             wasMultiTouch = true;
             hideCloseDropZone();
 
+            startWinX = layoutParams.x;
+            startWinY = layoutParams.y;
             startWinW = layoutParams.width;
-            initialPinchDist = Math.max(12f, dist);
-            anchorRatioX = Math.max(0f, Math.min(1f, (midX - layoutParams.x) / Math.max(1f, layoutParams.width)));
-            anchorRatioY = Math.max(0f, Math.min(1f, (midY - layoutParams.y) / Math.max(1f, layoutParams.height)));
+            initialPinchDist = Math.max(18f, dist);
+            anchorRatioX = Math.max(0f, Math.min(1f, (midX - startWinX) / Math.max(1f, startWinW)));
+            anchorRatioY = Math.max(0f, Math.min(1f, (midY - startWinY) / Math.max(1f, layoutParams.height)));
         }
 
         @Override
@@ -509,13 +511,15 @@ public class FloatingVideoService extends Service {
                         float midX = (x1 + x2) / 2f;
                         float midY = (y1 + y2) / 2f;
 
-                        float scale = dist / Math.max(12f, initialPinchDist);
+                        float scale = dist / Math.max(18f, initialPinchDist);
                         int minW = Math.max(dp(140), Math.round(screenWidth * 0.35f));
                         int maxW = Math.round(screenWidth * 0.96f);
                         int newW = Math.max(minW, Math.min(maxW, Math.round(startWinW * scale)));
                         int newH = Math.round(newW * 9f / 16f);
 
-                        int targetX = Math.round(midX - anchorRatioX * newW);
+                        int targetX = (newW >= maxW - 2)
+                            ? Math.max(0, (screenWidth - newW) / 2)
+                            : Math.round(midX - anchorRatioX * newW);
                         int targetY = Math.round(midY - anchorRatioY * newH);
                         int maxX = Math.max(0, screenWidth - newW);
                         int maxY = Math.max(0, screenHeight - newH);

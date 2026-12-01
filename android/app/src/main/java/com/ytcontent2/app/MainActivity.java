@@ -18,6 +18,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
 
     private boolean currentAppDarkTheme = false;
+    private boolean currentNativeFullscreen = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -42,6 +43,17 @@ public class MainActivity extends BridgeActivity {
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(contentView, (v, insets) -> {
+            if (currentNativeFullscreen) {
+                v.setPadding(0, 0, 0, 0);
+                return new WindowInsetsCompat.Builder(insets)
+                    .setInsets(
+                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout(),
+                        Insets.NONE
+                    )
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                    .build();
+            }
+
             Insets systemBarsInsets = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
             );
@@ -70,6 +82,45 @@ public class MainActivity extends BridgeActivity {
         ViewCompat.requestApplyInsets(contentView);
     }
 
+    public void setNativeFullscreen(boolean fullscreen) {
+        currentNativeFullscreen = fullscreen;
+        runOnUiThread(() -> {
+            Window window = getWindow();
+            if (window == null) {
+                return;
+            }
+            View decorView = window.getDecorView();
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decorView);
+
+            if (fullscreen) {
+                decorView.setBackgroundColor(Color.BLACK);
+                if (Build.VERSION.SDK_INT < 35) {
+                    window.setStatusBarColor(Color.BLACK);
+                    window.setNavigationBarColor(Color.BLACK);
+                }
+                if (controller != null) {
+                    controller.setSystemBarsBehavior(
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    );
+                    controller.hide(WindowInsetsCompat.Type.systemBars());
+                }
+            } else {
+                if (controller != null) {
+                    controller.show(WindowInsetsCompat.Type.systemBars());
+                }
+                applySystemBarsTheme(currentAppDarkTheme);
+            }
+
+            View contentView = findViewById(android.R.id.content);
+            if (contentView != null) {
+                if (fullscreen) {
+                    contentView.setPadding(0, 0, 0, 0);
+                }
+                ViewCompat.requestApplyInsets(contentView);
+            }
+        });
+    }
+
     public void applySystemBarsTheme(boolean isDark) {
         currentAppDarkTheme = isDark;
         runOnUiThread(() -> {
@@ -77,11 +128,16 @@ public class MainActivity extends BridgeActivity {
             if (window == null) {
                 return;
             }
+            View decorView = window.getDecorView();
+            if (currentNativeFullscreen) {
+                decorView.setBackgroundColor(Color.BLACK);
+                return;
+            }
+
             int barBgColor = isDark
                 ? Color.parseColor("#0F0F0F")
                 : Color.parseColor("#FFFFFF");
 
-            View decorView = window.getDecorView();
             decorView.setBackgroundColor(barBgColor);
 
             if (Build.VERSION.SDK_INT < 35) {
@@ -101,7 +157,13 @@ public class MainActivity extends BridgeActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         View decorView = getWindow().getDecorView();
-        decorView.post(() -> applySystemBarsTheme(currentAppDarkTheme));
+        decorView.post(() -> {
+            if (currentNativeFullscreen) {
+                setNativeFullscreen(true);
+            } else {
+                applySystemBarsTheme(currentAppDarkTheme);
+            }
+        });
     }
 
     @Override
