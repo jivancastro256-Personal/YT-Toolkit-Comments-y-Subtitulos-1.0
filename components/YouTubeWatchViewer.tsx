@@ -41,10 +41,6 @@ import {
   ArrowUp,
   ArrowDown,
   GripVertical,
-  Captions,
-  Settings,
-  Maximize2,
-  Minimize2,
   MoreVertical,
 } from 'lucide-react';
 import {
@@ -366,70 +362,15 @@ export function YouTubeWatchViewer({
 
   const [isViewingPauResults, setIsViewingPauResults] = useState(false);
 
-  // Reproductor YT.Player para Skin Predeterminada (soporta detección de ENDED -> siguiente video de playlist)
-  const desktopPlayerContainerRef = useRef<HTMLDivElement | null>(null);
+  // Reproductor YT.Player para vista predeterminada (controles 100% nativos de YouTube, soporta playlist continua)
   const desktopPlayerWrapperRef = useRef<HTMLDivElement | null>(null);
   const desktopYtPlayerRef = useRef<YTPlayerInstance | null>(null);
   const desktopLoadedVideoIdRef = useRef<string | null>(null);
   const [desktopYtReady, setDesktopYtReady] = useState(false);
-  const [ccEnabled, setCcEnabled] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState<number>(1);
-  const [isPlayerSettingsOpen, setIsPlayerSettingsOpen] = useState(false);
-  const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
   const [isDefaultPlaying, setIsDefaultPlaying] = useState(true);
   const [relatedFilter, setRelatedFilter] = useState<'all' | 'channel'>('all');
   const handlePlaylistEndedNextRef = useRef(handlePlaylistEndedNext);
   handlePlaylistEndedNextRef.current = handlePlaylistEndedNext;
-
-  useEffect(() => {
-    const onFsChange = () => {
-      setIsPlayerFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
-
-  const handleToggleCaptions = () => {
-    const next = !ccEnabled;
-    setCcEnabled(next);
-    const player = desktopYtPlayerRef.current;
-    if (player) {
-      try {
-        if (next) {
-          player.loadModule?.('captions');
-          player.setOption?.('captions', 'track', { languageCode: 'es' });
-        } else {
-          player.unloadModule?.('captions');
-        }
-      } catch {
-        // ignore if player module not yet available
-      }
-    }
-  };
-
-  const handleChangePlaybackRate = (rate: number) => {
-    setPlaybackRate(rate);
-    setIsPlayerSettingsOpen(false);
-    try {
-      desktopYtPlayerRef.current?.setPlaybackRate?.(rate);
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleTogglePlayerFullscreen = async () => {
-    const el = desktopPlayerContainerRef.current;
-    if (!el) return;
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      } else {
-        await el.requestFullscreen();
-      }
-    } catch {
-      // ignore fullscreen restrictions in iframe
-    }
-  };
 
   useEffect(() => {
     if (isYoutubeMobileSkinActive || isReproductorMobileSkinActive || isViewingPauResults) return;
@@ -455,6 +396,8 @@ export function YouTubeWatchViewer({
         height: '100%',
         playerVars: {
           autoplay: 1,
+          controls: 1,
+          fs: 1,
           rel: 0,
           playsinline: 1,
           modestbranding: 1,
@@ -1839,98 +1782,12 @@ export function YouTubeWatchViewer({
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         {/* COLUMNA PRINCIPAL (IZQUIERDA): Reproductor + Título + Canal + Descripción + PAU + Comentarios */}
         <div className="flex-1 min-w-0 w-full space-y-3">
-          {/* 2. REPRODUCTOR CON CONTROLES DISCRETOS AL HOVER (CC, Configuración y Maximizar) */}
-          <div
-            ref={desktopPlayerContainerRef}
-            className="group relative aspect-video w-full rounded-xl overflow-hidden bg-black"
-          >
+          {/* 2. REPRODUCTOR NATIVO DE YOUTUBE (limpio, sin máscaras ni botones superpuestos) */}
+          <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black">
             <div
               ref={desktopPlayerWrapperRef}
               className="absolute inset-0 h-full w-full bg-black [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border-0"
             />
-
-            {/* Controles rápidos visibles al pasar el cursor (mantiene limpio el video en reposo como Imagen 2) */}
-            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
-              <button
-                type="button"
-                onClick={handleToggleCaptions}
-                title={ccEnabled ? 'Desactivar subtítulos' : 'Activar subtítulos'}
-                aria-label="Subtítulos"
-                className={`flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold backdrop-blur-md transition-colors cursor-pointer ${
-                  ccEnabled
-                    ? 'bg-[#FF0000] text-white'
-                    : 'bg-black/65 hover:bg-black/85 text-white/95'
-                }`}
-              >
-                <Captions className="h-4 w-4" />
-                <span className="hidden sm:inline text-[11px]">CC</span>
-              </button>
-
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsPlayerSettingsOpen((prev) => !prev)}
-                  title="Configuración del reproductor"
-                  aria-label="Configuración del reproductor"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/65 hover:bg-black/85 text-white/95 backdrop-blur-md transition-colors cursor-pointer"
-                >
-                  <Settings className="h-4 w-4" />
-                </button>
-
-                {isPlayerSettingsOpen && (
-                  <div className="absolute right-0 top-10 z-30 w-48 rounded-xl border border-white/15 bg-[#1C1C1C]/95 backdrop-blur-md p-2 text-white shadow-xl space-y-1.5">
-                    <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                      Velocidad ({playbackRate}x)
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {[0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => (
-                        <button
-                          key={rate}
-                          type="button"
-                          onClick={() => handleChangePlaybackRate(rate)}
-                          className={`rounded-lg py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                            playbackRate === rate
-                              ? 'bg-[#FF0000] text-white'
-                              : 'bg-white/10 hover:bg-white/20 text-neutral-200'
-                          }`}
-                        >
-                          {rate}x
-                        </button>
-                      ))}
-                    </div>
-                    <div className="border-t border-white/10 pt-1.5 space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleToggleCaptions();
-                          setIsPlayerSettingsOpen(false);
-                        }}
-                        className="w-full flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-medium hover:bg-white/10 cursor-pointer"
-                      >
-                        <span>Subtítulos (CC)</span>
-                        <span className={ccEnabled ? 'text-emerald-400 font-bold' : 'text-neutral-400'}>
-                          {ccEnabled ? 'ON' : 'OFF'}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => void handleTogglePlayerFullscreen()}
-                title={isPlayerFullscreen ? 'Salir de pantalla completa' : 'Maximizar reproductor'}
-                aria-label="Maximizar reproductor"
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/65 hover:bg-black/85 text-white/95 backdrop-blur-md transition-colors cursor-pointer"
-              >
-                {isPlayerFullscreen ? (
-                  <Minimize2 className="h-4 w-4" />
-                ) : (
-                  <Maximize2 className="h-4 w-4" />
-                )}
-              </button>
-            </div>
           </div>
 
           {/* 3. TÍTULO Y DATOS DEL CANAL (Monocromático estilo Imagen 2, sin Me gusta / Compartir) */}
