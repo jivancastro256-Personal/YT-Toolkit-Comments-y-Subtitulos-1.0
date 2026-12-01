@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { configureYoutubei, Innertube, YTNodes } from '@/lib/youtubei';
+import {
+  configureYoutubei,
+  getSharedInnertube,
+  invalidateSharedInnertube,
+  youtubeFetch,
+  YTNodes,
+} from '@/lib/youtubei';
 import { YouTubeSearchResultItem } from '@/lib/types';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
@@ -469,6 +475,7 @@ export async function GET(req: NextRequest) {
   const filterUploadDate = (searchParams.get('uploadDate') || 'all') as UploadDateFilter;
   const filterFeatures = searchParams.get('features')?.split(',').filter(Boolean) || [];
   const filterSortBy = searchParams.get('sortBy') || 'relevance';
+  const skipComments = searchParams.get('skipComments') === '1';
 
   if (!q || !q.trim()) {
     return NextResponse.json(
@@ -663,15 +670,15 @@ export async function GET(req: NextRequest) {
           { headers: { 'Cache-Control': 'no-store' } }
         );
       }
-    } catch (err: unknown) {
-      console.warn('Fallo YouTube Data API, recurriendo a Innertube:', (err as Error).message);
+    } catch {
+      // Continuar limpiamente hacia Innertube
     }
   }
 
   // 2. Búsqueda Nativa vía youtubei.js (Innertube) — con fechas, duraciones y continuación reales
   try {
     configureYoutubei();
-    const yt = await Innertube.create({ lang: 'es', location: 'ES' });
+    let yt = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
     const enhancedQuery =
       filterType === 'short'
         ? `${query} #shorts`
@@ -717,7 +724,14 @@ export async function GET(req: NextRequest) {
       feedFilters: Record<string, any>,
       maxContinuationPages: number
     ) => {
-      let feed = await yt.search(searchQuery, feedFilters);
+      let feed: any;
+      try {
+        feed = await yt.search(searchQuery, feedFilters);
+      } catch {
+        invalidateSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
+        yt = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
+        feed = await yt.search(searchQuery, feedFilters);
+      }
       const extractBatch = (currentFeed: any) => {
         const videoNodes = currentFeed?.videos || [];
         for (const node of videoNodes) {
@@ -844,9 +858,12 @@ export async function GET(req: NextRequest) {
 
     if (filtered.length > 0 || candidateMap.size > 0) {
       // Enriquecer los primeros resultados mostrados con el conteo REAL de comentarios vía Innertube
-      const topToEnrich = filtered
-        .filter((r) => r.itemType === 'video' && r.commentCountNumber === undefined)
-        .slice(0, 12);
+      const shouldEnrichComments = !skipComments || filterSortBy === 'commentCount';
+      const topToEnrich = shouldEnrichComments
+        ? filtered
+            .filter((r) => r.itemType === 'video' && r.commentCountNumber === undefined)
+            .slice(0, 12)
+        : [];
 
       if (topToEnrich.length > 0) {
         await Promise.race([
@@ -893,8 +910,8 @@ export async function GET(req: NextRequest) {
         { headers: { 'Cache-Control': 'no-store' } }
       );
     }
-  } catch (innertubeErr: unknown) {
-    console.warn('Innertube search falló, usando scraping HTML de respaldo:', (innertubeErr as Error).message);
+  } catch {
+    // Continuar con scraping HTML de respaldo sin ensuciar logs cuando el fallback responde
   }
 
   // 3. Respaldo HTML Scraping de YouTube (con tokens sp corregidos de codificación simple)
@@ -913,13 +930,12 @@ export async function GET(req: NextRequest) {
       searchUrl += `&sp=${spToken}`;
     }
 
-    const pageRes = await fetch(searchUrl, {
+    const pageRes = await youtubeFetch(searchUrl, {
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
         'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
       },
-      cache: 'no-store',
       signal: AbortSignal.timeout(8000),
     });
 

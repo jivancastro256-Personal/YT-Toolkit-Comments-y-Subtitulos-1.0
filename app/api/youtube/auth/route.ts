@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import {
-  Innertube,
+  createInnertube,
   ClientType,
   loadStoredOAuthTokens,
   saveStoredOAuthTokens,
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     const action = String(body?.action || '');
 
     if (action === 'start') {
-      const yt = await Innertube.create({
+      const yt = await createInnertube({
         client_type: ClientType.TV,
         retrieve_player: false,
         generate_session_locally: true,

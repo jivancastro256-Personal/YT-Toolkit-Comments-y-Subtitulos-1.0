@@ -6,7 +6,7 @@ import {
   YoutubeTranscriptVideoUnavailableError,
   YoutubeTranscriptInvalidVideoIdError,
 } from 'youtube-transcript-plus';
-import { configureYoutubei, Innertube, ClientType } from '@/lib/youtubei';
+import { configureYoutubei, createInnertube, ClientType } from '@/lib/youtubei';
 import { AvailableCaptionTrack, TranscriptSegment, VideoTranscript } from '@/lib/types';
 
 export const maxDuration = 60;
@@ -299,8 +299,9 @@ async function fetchLanguagesViaInvidious(videoId: string): Promise<AvailableCap
 async function fetchLanguagesViaAndroidNext(videoId: string): Promise<AvailableCaptionTrack[]> {
   try {
     configureYoutubei();
-    const yt = await Innertube.create({
+    const yt = await createInnertube({
       client_type: ClientType.ANDROID,
+      retrieve_player: false,
       generate_session_locally: true,
     });
     const nextRes = await yt.actions.execute('/next', { videoId });

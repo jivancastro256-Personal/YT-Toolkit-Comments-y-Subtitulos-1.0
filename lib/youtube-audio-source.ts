@@ -1,5 +1,5 @@
 import {
-  Innertube,
+  createInnertube,
   ClientType,
   loadStoredOAuthTokens,
   saveStoredOAuthTokens,
@@ -349,7 +349,7 @@ async function tryInnertubeStrategy(
   const storedOAuth = await loadStoredOAuthTokens();
   if (storedOAuth) {
     try {
-      const ytAuth = await Innertube.create({
+      const ytAuth = await createInnertube({
         client_type: ClientType.TV,
         lang: 'es',
         generate_session_locally: true,
@@ -420,7 +420,7 @@ async function tryInnertubeStrategy(
 
   for (const clientType of clients) {
     try {
-      const yt = await Innertube.create({
+      const yt = await createInnertube({
         client_type: clientType,
         lang: 'es',
         cookie: cookieHeader,
@@ -748,7 +748,7 @@ export async function listAudioTracks(params: {
   const storedOAuth = await loadStoredOAuthTokens();
   if (storedOAuth) {
     try {
-      const ytAuth = await Innertube.create({
+      const ytAuth = await createInnertube({
         client_type: ClientType.IOS,
         lang: 'es',
         generate_session_locally: true,
@@ -781,7 +781,7 @@ export async function listAudioTracks(params: {
 
   for (const clientType of clients) {
     try {
-      const yt = await Innertube.create({
+      const yt = await createInnertube({
         client_type: clientType,
         lang: 'es',
         cookie: cookieHeader,

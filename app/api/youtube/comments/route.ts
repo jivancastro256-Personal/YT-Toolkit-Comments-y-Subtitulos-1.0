@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { YouTubeCommentItem, VideoCommentsData, YouTubeCommentReply } from '@/lib/types';
-import { configureYoutubei, Innertube } from '@/lib/youtubei';
+import { configureYoutubei, getSharedInnertube, Innertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
 export const dynamic = 'force-dynamic';
@@ -486,18 +486,15 @@ export async function GET(req: NextRequest) {
       };
 
       return NextResponse.json(commentsData, { headers: { 'Cache-Control': 'no-store' } });
-    } catch (err: unknown) {
-      console.warn(
-        'YouTube Data API comentarios falló, recurriendo a Innertube:',
-        (err as Error).message
-      );
+    } catch {
+      // Continuar limpiamente con Innertube
     }
   }
 
   // 2. Extracción completa real vía youtubei.js (Innertube)
   try {
     configureYoutubei();
-    const yt = await Innertube.create({ lang: 'es', location: 'ES' });
+    const yt = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
     let commentsFeed = await yt.getComments(videoId);
 
     const officialHeaderCount = parseCompactCount(commentsFeed.header?.comments_count?.toString());
@@ -578,10 +575,6 @@ export async function GET(req: NextRequest) {
         { headers: { 'Cache-Control': 'no-store' } }
       );
     }
-    console.warn(
-      'youtubei.js comentarios falló, intentando fallback HTML/Invidious:',
-      (err as Error).message
-    );
   }
 
   // 3. Fallback directo HTML Innertube (Sin API Key)
@@ -699,11 +692,8 @@ export async function GET(req: NextRequest) {
         }
       }
     }
-  } catch (err: unknown) {
-    console.warn(
-      'Extracción directa de comentarios falló, intentando Invidious:',
-      (err as Error).message
-    );
+  } catch {
+    // Continuar limpiamente con Invidious
   }
 
   // 4. Fallback a instancias públicas de Invidious

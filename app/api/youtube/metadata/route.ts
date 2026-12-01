@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateThumbnailItems } from '@/lib/youtube';
 import { YouTubeVideoMetadata } from '@/lib/types';
-import { configureYoutubei, Innertube } from '@/lib/youtubei';
+import { configureYoutubei, getSharedInnertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
 export const dynamic = 'force-dynamic';
@@ -155,7 +155,7 @@ export async function GET(req: NextRequest) {
     if (!title || !description || viewCount === '0' || !channelId || !publishedAt || !durationSeconds) {
       try {
         configureYoutubei();
-        ytInstance = await Innertube.create({ lang: 'es', location: 'ES' });
+        ytInstance = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
         const info: any = await Promise.race([
           ytInstance.getInfo(videoId),
           new Promise<null>((resolve) => setTimeout(() => resolve(null), 6500)),
@@ -395,7 +395,7 @@ export async function GET(req: NextRequest) {
       try {
         if (!ytInstance) {
           configureYoutubei();
-          ytInstance = await Innertube.create({ lang: 'es', location: 'ES' });
+          ytInstance = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
         }
         const feed = await Promise.race([
           ytInstance.getComments(videoId),

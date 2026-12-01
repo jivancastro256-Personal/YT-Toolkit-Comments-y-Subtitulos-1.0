@@ -2326,22 +2326,51 @@ export class SupabaseContentRepository implements IContentRepository {
     });
   }
 
+  private storageEstimateCache: { value: StorageEstimateInfo; fetchedAt: number } | null = null;
+
   async getStorageEstimate(): Promise<StorageEstimateInfo> {
+    const now = Date.now();
+    if (this.storageEstimateCache && now - this.storageEstimateCache.fetchedAt < 60_000) {
+      return this.storageEstimateCache.value;
+    }
+
     try {
-      const data = await this.exportFullBackupData();
-      const serialized = JSON.stringify(data);
-      const usageBytes =
-        typeof Blob !== 'undefined' ? new Blob([serialized]).size : serialized.length;
+      const tableWeights: Array<{ table: string; avgBytes: number }> = [
+        { table: 'videos', avgBytes: 1800 },
+        { table: 'transcripts', avgBytes: 14000 },
+        { table: 'comments', avgBytes: 24000 },
+        { table: 'generated_content', avgBytes: 4500 },
+        { table: 'prompt_outputs', avgBytes: 16000 },
+        { table: 'script_structures', avgBytes: 9000 },
+        { table: 'script_workspace_docs', avgBytes: 12000 },
+        { table: 'playlists', avgBytes: 2200 },
+      ];
+
+      const counts = await Promise.all(
+        tableWeights.map(({ table }) =>
+          this.supabase
+            .from(table)
+            .select('*', { count: 'exact', head: true })
+            .then((res) => (res.error ? 0 : res.count || 0))
+        )
+      );
+
+      const usageBytes = tableWeights.reduce(
+        (sum, item, idx) => sum + item.avgBytes * (counts[idx] || 0),
+        0
+      );
       const quotaBytes = 500 * 1024 * 1024; // 500 MB (plan estándar inicial de Supabase)
       const percentageUsed = Number(((usageBytes / quotaBytes) * 100).toFixed(4));
 
-      return {
+      const result: StorageEstimateInfo = {
         quotaBytes,
         usageBytes,
         percentageUsed,
         quotaFormatted: '500 MB (Supabase)',
         usageFormatted: formatBytes(usageBytes),
       };
+      this.storageEstimateCache = { value: result, fetchedAt: now };
+      return result;
     } catch {
       return {
         quotaBytes: 0,

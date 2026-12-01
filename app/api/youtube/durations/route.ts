@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { configureYoutubei, Innertube } from '@/lib/youtubei';
+import { configureYoutubei, getSharedInnertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
 export const dynamic = 'force-dynamic';
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
               try {
                 if (!ytInstance) {
                   configureYoutubei();
-                  ytInstance = await Innertube.create({ lang: 'es', location: 'ES' });
+                  ytInstance = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
                 }
                 const info: any = await Promise.race([
                   ytInstance.getBasicInfo(id),
