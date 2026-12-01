@@ -7,6 +7,7 @@ import {
   YTNodes,
 } from '@/lib/youtubei';
 import { YouTubeSearchResultItem } from '@/lib/types';
+import { extractYouTubeVideoIdFromSearchQuery } from '@/lib/youtube';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
 export const dynamic = 'force-dynamic';
@@ -487,6 +488,59 @@ export async function GET(req: NextRequest) {
   const query = q.trim();
   const now = new Date();
   const cutoff = getUploadCutoff(filterUploadDate, now);
+
+  // 0. Detección directa de URL de video de YouTube (con o sin parámetros &) o ID exacto
+  const detectedVideo = extractYouTubeVideoIdFromSearchQuery(query);
+  if (detectedVideo) {
+    const directVideo = await resolveDirectVideoResult(detectedVideo.videoId, apiKey);
+    if (directVideo) {
+      return NextResponse.json(
+        {
+          query,
+          totalResults: 1,
+          results: [directVideo],
+          directMatch: true,
+          matchedVideoId: detectedVideo.videoId,
+          filtersApplied: {
+            type: filterType,
+            duration: filterDuration,
+            uploadDate: filterUploadDate,
+            features: filterFeatures,
+            sortBy: filterSortBy,
+          },
+        },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    // Si era una URL explícita de video pero todos los extractores fallaron temporalmente,
+    // devolver tarjeta mínima del video exacto en lugar de resultados irrelevantes por URL.
+    if (detectedVideo.isFromUrl) {
+      return NextResponse.json(
+        {
+          query,
+          totalResults: 1,
+          results: [
+            {
+              id: detectedVideo.videoId,
+              title: `Video de YouTube (${detectedVideo.videoId})`,
+              description: '',
+              channelTitle: 'YouTube',
+              publishedAt: 'Reciente',
+              thumbnailUrl: `https://i.ytimg.com/vi/${detectedVideo.videoId}/hqdefault.jpg`,
+              itemType: 'video',
+              durationText: '0:00',
+              viewCountText: 'YouTube',
+              badges: [],
+            },
+          ],
+          directMatch: true,
+          matchedVideoId: detectedVideo.videoId,
+        },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+  }
 
   // 1. YouTube Data API v3 Oficial (si hay apiKey configurada)
   if (apiKey) {
@@ -1226,4 +1280,224 @@ function formatIsoDateRelative(isoString: string): string {
   if (diffDays < 30) return `hace ${Math.floor(diffDays / 7)} sem.`;
   if (diffDays < 365) return `hace ${Math.floor(diffDays / 30)} meses`;
   return `hace ${Math.floor(diffDays / 365)} años`;
+}
+
+async function resolveDirectVideoResult(
+  videoId: string,
+  apiKey?: string
+): Promise<ExtendedSearchResult | null> {
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
+
+  // 1. YouTube Data API v3 oficial (/videos) si existe clave configurada
+  if (apiKey) {
+    try {
+      const apiUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&id=${videoId}&key=${encodeURIComponent(
+        apiKey
+      )}`;
+      const apiRes = await fetch(apiUrl, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(6000),
+      });
+      if (apiRes.ok) {
+        const apiData = await apiRes.json();
+        const item = apiData?.items?.[0];
+        if (item) {
+          const snippet = item.snippet || {};
+          const stats = item.statistics || {};
+          const dur = parseIsoDuration(item.contentDetails?.duration);
+          const viewsCount = parseInt(stats.viewCount || '0', 10);
+          const commentsCount = parseInt(stats.commentCount || '0', 10);
+          const isLiveStream = snippet.liveBroadcastContent === 'live';
+          const thumbs = snippet.thumbnails || {};
+          const thumbUrl =
+            thumbs.maxres?.url ||
+            thumbs.high?.url ||
+            thumbs.medium?.url ||
+            thumbs.default?.url ||
+            `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+          const badges: string[] = [];
+          if (dur.seconds > 0 && dur.seconds <= 60) badges.push('Shorts');
+          if (isLiveStream) badges.push('En vivo');
+
+          const publishedTs = snippet.publishedAt ? new Date(snippet.publishedAt).getTime() : undefined;
+          const ageHours =
+            publishedTs && !isNaN(publishedTs)
+              ? Math.max(0.01, (Date.now() - publishedTs) / (1000 * 60 * 60))
+              : null;
+
+          return {
+            id: videoId,
+            title: snippet.title || `Video (${videoId})`,
+            description: snippet.description || '',
+            channelTitle: snippet.channelTitle || 'Canal de YouTube',
+            channelId: snippet.channelId || undefined,
+            channelUrl: snippet.channelId
+              ? `https://www.youtube.com/channel/${snippet.channelId}`
+              : undefined,
+            publishedAt: snippet.publishedAt
+              ? formatIsoDateRelative(snippet.publishedAt)
+              : 'Reciente',
+            publishedTimestamp: publishedTs && !isNaN(publishedTs) ? publishedTs : undefined,
+            thumbnailUrl: thumbUrl,
+            itemType: 'video',
+            durationText: isLiveStream ? 'EN VIVO' : dur.text || '0:00',
+            viewCountText: isLiveStream ? 'En vivo' : formatViewsCompact(viewsCount),
+            commentCountText: formatCommentsCompact(commentsCount),
+            commentCountNumber: commentsCount,
+            badges,
+            durationSeconds: dur.seconds,
+            viewsNumber: viewsCount,
+            publishedAgeHours: ageHours,
+            isLiveStream,
+          };
+        }
+      }
+    } catch {
+      // Continuar a Innertube
+    }
+  }
+
+  // 2. Innertube getBasicInfo (rápido y preciso sin API key)
+  try {
+    configureYoutubei();
+    const yt = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
+    const info: any = await Promise.race([
+      yt.getBasicInfo(videoId),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 5500)),
+    ]);
+
+    const bInfo = info?.basic_info;
+    if (bInfo && (bInfo.title || bInfo.id)) {
+      const durationSeconds =
+        typeof bInfo.duration === 'number' && bInfo.duration > 0 ? Math.round(bInfo.duration) : 0;
+      const viewsNumber = typeof bInfo.view_count === 'number' ? bInfo.view_count : 0;
+      const isLiveStream = Boolean(bInfo.is_live);
+      const thumbs = Array.isArray(bInfo.thumbnail) ? bInfo.thumbnail : [];
+      const thumbUrl = thumbs[0]?.url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+      const badges: string[] = [];
+      if (durationSeconds > 0 && durationSeconds <= 60) badges.push('Shorts');
+      if (isLiveStream) badges.push('En vivo');
+
+      const channelId = bInfo.channel_id || '';
+      const publishDate = bInfo.publish_date || '';
+      const publishedTs = publishDate ? new Date(publishDate).getTime() : undefined;
+      const ageHours =
+        publishedTs && !isNaN(publishedTs)
+          ? Math.max(0.01, (Date.now() - publishedTs) / (1000 * 60 * 60))
+          : null;
+
+      return {
+        id: videoId,
+        title: bInfo.title || `Video (${videoId})`,
+        description: bInfo.short_description || '',
+        channelTitle: bInfo.author || bInfo.channel?.name || 'Canal de YouTube',
+        channelId: channelId || undefined,
+        channelUrl: channelId ? `https://www.youtube.com/channel/${channelId}` : undefined,
+        publishedAt: publishDate ? formatIsoDateRelative(publishDate) : 'Reciente',
+        publishedTimestamp: publishedTs && !isNaN(publishedTs) ? publishedTs : undefined,
+        thumbnailUrl: thumbUrl,
+        itemType: 'video',
+        durationText: isLiveStream ? 'EN VIVO' : durationSeconds > 0 ? formatSec(durationSeconds) : '0:00',
+        viewCountText: isLiveStream ? 'En vivo' : formatViewsCompact(viewsNumber),
+        badges,
+        durationSeconds,
+        viewsNumber,
+        publishedAgeHours: ageHours,
+        isLiveStream,
+      };
+    }
+  } catch {
+    // Continuar a HTML + oEmbed fallback
+  }
+
+  // 3. Fallback HTML Watch + oEmbed
+  let title = '';
+  let channelTitle = '';
+  let channelId = '';
+  let description = '';
+  let durationSeconds = 0;
+  let viewsNumber = 0;
+  let isLiveStream = false;
+
+  try {
+    const pageRes = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+      },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (pageRes.ok) {
+      const html = await pageRes.text();
+      const playerResponseMatch = html.match(
+        /ytInitialPlayerResponse\s*=\s*({[\s\S]+?});(?:var|\s*<\/script>)/
+      );
+      if (playerResponseMatch && playerResponseMatch[1]) {
+        try {
+          const playerResponse = JSON.parse(playerResponseMatch[1]);
+          const details = playerResponse.videoDetails || {};
+          if (details.title) title = details.title;
+          if (details.author) channelTitle = details.author;
+          if (details.channelId) channelId = details.channelId;
+          if (details.shortDescription) description = details.shortDescription;
+          if (details.lengthSeconds) durationSeconds = parseInt(details.lengthSeconds, 10) || 0;
+          if (details.viewCount) viewsNumber = parseInt(details.viewCount, 10) || 0;
+          if (details.isLiveContent) isLiveStream = Boolean(details.isLiveContent);
+        } catch {
+          // ignorar JSON parcial
+        }
+      }
+    }
+  } catch {
+    // Continuar a oEmbed
+  }
+
+  if (!title) {
+    try {
+      const oEmbedRes = await fetch(
+        `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`,
+        {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; YouTubeToolkit/1.0)' },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(4000),
+        }
+      );
+      if (oEmbedRes.ok) {
+        const oEmbed = await oEmbedRes.json();
+        if (oEmbed.title) title = oEmbed.title;
+        if (!channelTitle && oEmbed.author_name) channelTitle = oEmbed.author_name;
+      }
+    } catch {
+      // ignorar
+    }
+  }
+
+  if (!title) return null;
+
+  const badges: string[] = [];
+  if (durationSeconds > 0 && durationSeconds <= 60) badges.push('Shorts');
+  if (isLiveStream) badges.push('En vivo');
+
+  return {
+    id: videoId,
+    title,
+    description,
+    channelTitle: channelTitle || 'Canal de YouTube',
+    channelId: channelId || undefined,
+    channelUrl: channelId ? `https://www.youtube.com/channel/${channelId}` : undefined,
+    publishedAt: isLiveStream ? 'En vivo ahora' : 'Reciente',
+    thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    itemType: 'video',
+    durationText: isLiveStream ? 'EN VIVO' : durationSeconds > 0 ? formatSec(durationSeconds) : '0:00',
+    viewCountText: isLiveStream ? 'En vivo' : formatViewsCompact(viewsNumber),
+    badges,
+    durationSeconds,
+    viewsNumber,
+    publishedAgeHours: null,
+    isLiveStream,
+  };
 }

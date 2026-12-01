@@ -20,7 +20,7 @@ import {
   Radio,
   User,
   Loader2,
-  ExternalLink,
+  Pin,
   CheckCircle2,
   RefreshCw,
   Maximize2,
@@ -64,6 +64,8 @@ import {
   syncNativeDubAudio,
 } from '@/lib/native-android';
 import { parseDurationTextToSeconds } from '@/lib/youtube';
+import { FormattedYouTubeText } from '@/components/FormattedYouTubeText';
+import { extractChaptersFromDescription } from '@/lib/youtube-text';
 
 interface AudioTrackOption {
   trackId: string;
@@ -155,39 +157,67 @@ function formatViewsCompact(viewCount?: string, viewCountText?: string): string 
   return candidate;
 }
 
-function renderMobileDescription(text: string) {
+function renderMobileDescription(
+  text: string,
+  onSeekToTime?: (seconds: number) => void
+) {
   if (!text) return 'Sin descripción disponible para este video.';
-  const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
   const lines = text.split('\n');
+  const chapters = extractChaptersFromDescription(text);
 
   return (
-    <div className="space-y-1.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed select-text">
-      {lines.map((line, lineIdx) => {
-        if (!line.trim()) return <div key={lineIdx} className="h-1.5" />;
-        const parts = line.split(urlRegex);
-        return (
-          <p key={lineIdx} className="break-words">
-            {parts.map((part, partIdx) => {
-              if (part.match(urlRegex)) {
-                const href = part.startsWith('www.') ? `https://${part}` : part;
-                return (
-                  <a
-                    key={partIdx}
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sky-600 dark:text-[#3EA6FF] hover:underline inline-flex items-center gap-0.5 mx-0.5"
-                  >
-                    <span>{part}</span>
-                    <ExternalLink className="h-2.5 w-2.5 inline-block opacity-80" />
-                  </a>
-                );
-              }
-              return part;
-            })}
-          </p>
-        );
-      })}
+    <div className="space-y-2.5 text-xs text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed select-text">
+      {chapters.length > 0 && onSeekToTime && (
+        <div className="rounded-lg border border-black/10 dark:border-white/10 bg-white/85 dark:bg-[#1A1A1A] p-2 space-y-1">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#606060] dark:text-[#AAAAAA]">
+              <Play className="h-2.5 w-2.5 text-sky-600 dark:text-[#3EA6FF]" />
+              <span>Capítulos ({chapters.length})</span>
+            </span>
+            <span className="text-[10px] text-[#606060] dark:text-[#888888]">
+              Toca para saltar
+            </span>
+          </div>
+          <div className="space-y-1 max-h-48 overflow-y-auto">
+            {chapters.map((chapter) => (
+              <button
+                key={`${chapter.seconds}-${chapter.timeText}`}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSeekToTime(chapter.seconds);
+                }}
+                className="w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                title={`Ir a ${chapter.timeText} - ${chapter.title}`}
+              >
+                <span className="shrink-0 rounded bg-sky-100 dark:bg-[#263850] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-700 dark:text-[#3EA6FF]">
+                  {chapter.timeText}
+                </span>
+                <span className="truncate font-medium text-[#0F0F0F] dark:text-[#F1F1F1]">
+                  {chapter.title}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        {lines.map((line, lineIdx) => {
+          if (!line.trim()) return <div key={lineIdx} className="h-1.5" />;
+          return (
+            <p key={lineIdx} className="break-words">
+              <FormattedYouTubeText
+                text={line}
+                detectTimestamps
+                onTimestampClick={onSeekToTime}
+                showExternalIcon
+                linkClassName="text-sky-600 dark:text-[#3EA6FF] hover:underline break-all mx-0.5"
+              />
+            </p>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -316,6 +346,7 @@ export function MobileYouTubeWatchSkin({
   const playerWrapperRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const loadedVideoIdRef = useRef<string | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
 
   const autoplayNextRef = useRef(autoplayNext);
   const relatedVideosRef = useRef(relatedVideos);
@@ -838,6 +869,18 @@ export function MobileYouTubeWatchSkin({
             if (loadedVideoIdRef.current && loadedVideoIdRef.current !== initialId) {
               ytPlayerRef.current?.loadVideoById?.(loadedVideoIdRef.current);
             }
+            if (pendingSeekRef.current !== null) {
+              const target = pendingSeekRef.current;
+              pendingSeekRef.current = null;
+              try {
+                event.target?.seekTo?.(target, true);
+                event.target?.playVideo?.();
+                setCurrentTimeSec(target);
+                setIsPlaying(true);
+              } catch {
+                // ignore
+              }
+            }
           },
           onApiChange: (event) => {
             if (!active || ccEnabledRef.current) return;
@@ -1027,6 +1070,7 @@ export function MobileYouTubeWatchSkin({
   useEffect(() => {
     if (loadedVideoIdRef.current === video.id) return;
     loadedVideoIdRef.current = video.id;
+    pendingSeekRef.current = null;
     ccEnabledRef.current = false;
     if (ytReady && ytPlayerRef.current?.loadVideoById) {
       const isHidden =
@@ -1580,6 +1624,24 @@ export function MobileYouTubeWatchSkin({
         seekBurstRef.current.totalSeconds = 0;
       }
     }, 750);
+  };
+
+  const handleSeekToTimestamp = (seconds: number) => {
+    const safeSec = Math.max(0, Math.floor(seconds));
+    pendingSeekRef.current = safeSec;
+    const player = ytPlayerRef.current;
+    if (player && ytReady && typeof player.seekTo === 'function') {
+      try {
+        player.seekTo(safeSec, true);
+        player.playVideo?.();
+        syncDubbedAudioTime(safeSec);
+        setCurrentTimeSec(safeSec);
+        setIsPlaying(true);
+        pendingSeekRef.current = null;
+      } catch {
+        // se reintentará en onReady si aún está inicializando
+      }
+    }
   };
 
   const handleVideoTapAt = (clientX: number) => {
@@ -2761,7 +2823,7 @@ export function MobileYouTubeWatchSkin({
                 </button>
               </div>
 
-              {renderMobileDescription(descriptionText)}
+              {renderMobileDescription(descriptionText, handleSeekToTimestamp)}
 
               {displayTags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-2 border-t border-black/10 dark:border-white/10">
@@ -3010,7 +3072,13 @@ export function MobileYouTubeWatchSkin({
                           </div>
 
                           <div className="flex-1 min-w-0 space-y-1">
-                            <div className="flex items-center gap-2 text-[11px] text-[#606060] dark:text-[#AAAAAA]">
+                            <div className="flex items-center gap-2 text-[11px] text-[#606060] dark:text-[#AAAAAA] flex-wrap">
+                              {comment.isPinned && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-black/[0.06] dark:bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-[#606060] dark:text-[#CCCCCC]">
+                                  <Pin className="h-2.5 w-2.5" />
+                                  <span>Fijado</span>
+                                </span>
+                              )}
                               <span className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] truncate">
                                 {comment.authorName}
                               </span>
@@ -3019,7 +3087,13 @@ export function MobileYouTubeWatchSkin({
                             </div>
 
                             <p className="text-xs text-[#0F0F0F] dark:text-white leading-relaxed whitespace-pre-wrap break-words">
-                              {comment.text}
+                              <FormattedYouTubeText
+                                text={comment.text}
+                                detectTimestamps
+                                onTimestampClick={handleSeekToTimestamp}
+                                showExternalIcon
+                                linkClassName="text-sky-600 dark:text-[#3EA6FF] hover:underline break-all"
+                              />
                             </p>
 
                             <div className="flex items-center gap-4 pt-1 text-[11px] text-[#606060] dark:text-[#AAAAAA]">
@@ -3069,7 +3143,13 @@ export function MobileYouTubeWatchSkin({
                                         <span>{reply.publishedAt}</span>
                                       </div>
                                       <p className="text-[11px] text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed whitespace-pre-wrap break-words">
-                                        {reply.text}
+                                        <FormattedYouTubeText
+                                          text={reply.text}
+                                          detectTimestamps
+                                          onTimestampClick={handleSeekToTimestamp}
+                                          showExternalIcon
+                                          linkClassName="text-sky-600 dark:text-[#3EA6FF] hover:underline break-all"
+                                        />
                                       </p>
                                     </div>
                                   </div>

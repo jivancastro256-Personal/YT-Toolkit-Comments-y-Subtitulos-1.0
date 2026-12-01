@@ -26,6 +26,7 @@ import {
   CheckCircle2,
   Eye,
   Cpu,
+  Pin,
 } from 'lucide-react';
 import {
   YouTubeVideoMetadata,
@@ -38,6 +39,7 @@ import {
 } from '@/lib/types';
 import { formatDateSafe } from '@/lib/youtube';
 import { getContentRepository } from '@/lib/repository';
+import { FormattedYouTubeText } from '@/components/FormattedYouTubeText';
 import { PauDetectorModal } from './PauDetectorModal';
 import { PauContinuousView } from './PauContinuousView';
 import { AVAILABLE_GEMINI_MODELS, AvailableGeminiModelId } from '@/lib/pau-prompt';
@@ -870,9 +872,17 @@ export function CommentsTab({
                             </div>
                           )}
                           <div>
-                            <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
-                              {comment.authorName}
-                            </h4>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h4 className="text-xs font-bold text-[#0F0F0F] dark:text-[#F1F1F1] font-heading">
+                                {comment.authorName}
+                              </h4>
+                              {comment.isPinned && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-black/[0.06] dark:bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-[#606060] dark:text-[#CCCCCC]">
+                                  <Pin className="h-2.5 w-2.5" />
+                                  <span>Fijado</span>
+                                </span>
+                              )}
+                            </div>
                             <span className="text-[10px] text-[#606060] dark:text-[#AAAAAA] font-mono">
                               {formatDateSafe(comment.publishedAt)}
                             </span>
@@ -896,8 +906,12 @@ export function CommentsTab({
 
                     {/* Texto del comentario */}
                     <div className="pl-7">
-                      <p className="text-xs text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed whitespace-pre-wrap">
-                        {comment.text}
+                      <p className="text-xs text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed whitespace-pre-wrap break-words">
+                        <FormattedYouTubeText
+                          text={comment.text}
+                          detectTimestamps
+                          showExternalIcon
+                        />
                       </p>
 
                       {/* Metadatos inferiores: Likes y Botón de respuestas */}
@@ -964,8 +978,12 @@ export function CommentsTab({
                                   </div>
                                 </div>
 
-                                <p className="text-xs text-[#0F0F0F] dark:text-[#F1F1F1] pl-5 leading-relaxed whitespace-pre-wrap">
-                                  {reply.text}
+                                <p className="text-xs text-[#0F0F0F] dark:text-[#F1F1F1] pl-5 leading-relaxed whitespace-pre-wrap break-words">
+                                  <FormattedYouTubeText
+                                    text={reply.text}
+                                    detectTimestamps
+                                    showExternalIcon
+                                  />
                                 </p>
                               </div>
                             ))

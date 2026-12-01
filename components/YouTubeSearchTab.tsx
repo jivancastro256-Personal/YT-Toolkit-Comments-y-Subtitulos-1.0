@@ -23,6 +23,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { YouTubeSearchResultItem } from '@/lib/types';
+import { extractYouTubeVideoIdFromSearchQuery } from '@/lib/youtube';
 import { YouTubeWatchViewer } from '@/components/YouTubeWatchViewer';
 
 interface YouTubeSearchTabProps {
@@ -70,6 +71,7 @@ export function YouTubeSearchTab({
 }: YouTubeSearchTabProps) {
   const [query, setQuery] = useState(externalSearchRequest?.query ?? '');
   const [results, setResults] = useState<YouTubeSearchResultItem[]>([]);
+  const [isDirectMatchResult, setIsDirectMatchResult] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
@@ -111,7 +113,9 @@ export function YouTubeSearchTab({
   });
 
   // Filtrado defensivo en frontend para garantizar separación estricta de videos y shorts
+  // (excepto cuando el usuario buscó explícitamente un enlace/ID exacto de video)
   const displayedResults = useMemo(() => {
+    if (isDirectMatchResult) return results;
     return results.filter((video) => {
       const isShort =
         video.badges?.some((b) => b.toLowerCase().includes('short')) ||
@@ -123,7 +127,7 @@ export function YouTubeSearchTab({
       if (filters.type === 'short' && !isShort) return false;
       return true;
     });
-  }, [results, filters.type]);
+  }, [results, filters.type, isDirectMatchResult]);
 
   // Salir inmediatamente del reproductor y volver al modo #1 Videos al recibir resetSignal
   const [prevResetSignal, setPrevResetSignal] = useState(resetSignal);
@@ -144,6 +148,7 @@ export function YouTubeSearchTab({
     setSelectedVideo(null);
     setHasSearched(false);
     setResults([]);
+    setIsDirectMatchResult(false);
     setQuery('');
     setError(null);
     setVisibleCount(12);
@@ -188,13 +193,19 @@ export function YouTubeSearchTab({
     const filtersToUse = customFilters || filters;
 
     // Si es búsqueda de canal por @handle, ID UC..., URL de canal o modo 'channel'
+    // (descartando primero cualquier URL/ID válido de video)
     const cleanTerm = term.trim();
+    const isDirectVideoQuery = Boolean(extractYouTubeVideoIdFromSearchQuery(cleanTerm));
     const isDirectChannelUrl =
-      /youtube\.com\/(?:@|channel\/|c\/|user\/)/i.test(cleanTerm) ||
-      (/^https?:\/\/(?:www\.|m\.)?youtube\.com\/[^/?#\s]+/i.test(cleanTerm) &&
-        !/youtube\.com\/(?:watch|shorts\/|playlist|results|live|clip)/i.test(cleanTerm));
+      !isDirectVideoQuery &&
+      (/youtube\.com\/(?:@|channel\/|c\/|user\/)/i.test(cleanTerm) ||
+        (/^https?:\/\/(?:www\.|m\.|music\.)?youtube\.com\/[^/?#\s]+/i.test(cleanTerm) &&
+          !/youtube\.com\/(?:watch|shorts\/|playlist|results|live|clip|embed\/|v\/)/i.test(
+            cleanTerm
+          )));
 
     if (
+      !isDirectVideoQuery &&
       (filtersToUse.type === 'channel' ||
         cleanTerm.startsWith('@') ||
         /^UC[a-zA-Z0-9_-]{22}$/.test(cleanTerm) ||
@@ -209,11 +220,12 @@ export function YouTubeSearchTab({
     setError(null);
     setHasSearched(true);
     setSelectedVideo(null);
+    setIsDirectMatchResult(false);
     setVisibleCount(12);
 
     try {
       const q = new URLSearchParams({
-        q: term.trim(),
+        q: cleanTerm,
         type: filtersToUse.type,
         duration: filtersToUse.duration,
         uploadDate: filtersToUse.uploadDate,
@@ -233,31 +245,41 @@ export function YouTubeSearchTab({
         throw new Error(data.error || 'Error al buscar en YouTube');
       }
 
+      const directMatch = Boolean(data.directMatch);
+      setIsDirectMatchResult(directMatch);
       let fetchedResults: YouTubeSearchResultItem[] = data.results || [];
 
-      // Filtro local estricto de garantía para Shorts (< 60 segundos)
-      if (filtersToUse.type === 'short') {
-        fetchedResults = fetchedResults.filter((v) => {
-          const isShortBadge = v.badges?.some((b) => b.toLowerCase().includes('short')) || v.title.toLowerCase().includes('#shorts') || v.title.toLowerCase().includes('#short');
-          if (v.durationText) {
-            const parts = v.durationText.split(':').map((p) => parseInt(p, 10));
-            if (parts.length === 2) {
-              const sec = parts[0] * 60 + parts[1];
-              return sec <= 60;
+      if (!directMatch) {
+        // Filtro local estricto de garantía para Shorts (< 60 segundos)
+        if (filtersToUse.type === 'short') {
+          fetchedResults = fetchedResults.filter((v) => {
+            const isShortBadge =
+              v.badges?.some((b) => b.toLowerCase().includes('short')) ||
+              v.title.toLowerCase().includes('#shorts') ||
+              v.title.toLowerCase().includes('#short');
+            if (v.durationText) {
+              const parts = v.durationText.split(':').map((p) => parseInt(p, 10));
+              if (parts.length === 2) {
+                const sec = parts[0] * 60 + parts[1];
+                return sec <= 60;
+              }
             }
-          }
-          return Boolean(isShortBadge);
-        });
-      } else if (filtersToUse.type === 'video') {
-        // Exclusión estricta de shorts en modo "Videos"
-        fetchedResults = fetchedResults.filter((v) => {
-          const isShort =
-            v.badges?.some((b) => b.toLowerCase().includes('short')) ||
-            v.title.toLowerCase().includes('#shorts') ||
-            v.title.toLowerCase().includes('#short') ||
-            (v.durationText && v.durationText.length <= 4 && v.durationText.startsWith('0:') && parseInt(v.durationText.replace('0:', ''), 10) <= 60);
-          return !isShort;
-        });
+            return Boolean(isShortBadge);
+          });
+        } else if (filtersToUse.type === 'video') {
+          // Exclusión estricta de shorts en modo "Videos"
+          fetchedResults = fetchedResults.filter((v) => {
+            const isShort =
+              v.badges?.some((b) => b.toLowerCase().includes('short')) ||
+              v.title.toLowerCase().includes('#shorts') ||
+              v.title.toLowerCase().includes('#short') ||
+              (v.durationText &&
+                v.durationText.length <= 4 &&
+                v.durationText.startsWith('0:') &&
+                parseInt(v.durationText.replace('0:', ''), 10) <= 60);
+            return !isShort;
+          });
+        }
       }
 
       // Ordenamiento por comentarios de mayor a menor si fue solicitado

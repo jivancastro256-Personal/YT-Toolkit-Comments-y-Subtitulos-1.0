@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { YouTubeVideoMetadata } from '@/lib/types';
 import { formatCompactNumber, formatDuration, formatDateSafe } from '@/lib/youtube';
+import { FormattedYouTubeText } from '@/components/FormattedYouTubeText';
 
 interface VideoInspectorTabProps {
   metadata: YouTubeVideoMetadata;
@@ -266,11 +267,19 @@ export function VideoInspectorTab({
           </div>
 
           <div
-            className={`text-xs text-[#606060] dark:text-[#F1F1F1] whitespace-pre-wrap leading-relaxed overflow-hidden transition-all ${
+            className={`text-xs text-[#606060] dark:text-[#F1F1F1] whitespace-pre-wrap break-words leading-relaxed overflow-hidden transition-all ${
               isDescExpanded ? 'max-h-96 overflow-y-auto pr-2' : 'max-h-32'
             }`}
           >
-            {metadata.description || 'Sin descripción disponible.'}
+            {metadata.description ? (
+              <FormattedYouTubeText
+                text={metadata.description}
+                detectTimestamps
+                showExternalIcon
+              />
+            ) : (
+              'Sin descripción disponible.'
+            )}
           </div>
         </div>
       </div>

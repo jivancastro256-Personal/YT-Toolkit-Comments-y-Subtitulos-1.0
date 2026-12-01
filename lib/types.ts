@@ -153,6 +153,7 @@ export interface YouTubeCommentItem {
   text: string;
   likeCount: number;
   publishedAt: string;
+  isPinned?: boolean;
   replyCount?: number;
   replies?: YouTubeCommentReply[];
 }

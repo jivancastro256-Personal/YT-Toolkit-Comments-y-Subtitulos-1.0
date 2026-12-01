@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateThumbnailItems } from '@/lib/youtube';
+import {
+  extractFullTextFromAttributedText,
+  extractFullTextFromInnertubeText,
+} from '@/lib/youtube-text';
 import { YouTubeVideoMetadata } from '@/lib/types';
 import { configureYoutubei, getSharedInnertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
@@ -187,9 +191,18 @@ export async function GET(req: NextRequest) {
             }
           }
 
-          const ytDesc = sInfo?.description?.text || bInfo?.short_description || '';
-          if (!description && ytDesc && !isGenericYouTubeBoilerplateDescription(ytDesc)) {
-            description = ytDesc;
+          const richDesc = extractFullTextFromInnertubeText(sInfo?.description);
+          const shortDesc = typeof bInfo?.short_description === 'string' ? bInfo.short_description : '';
+          const ytDesc =
+            richDesc && shortDesc
+              ? richDesc.length >= shortDesc.length
+                ? richDesc
+                : shortDesc
+              : richDesc || shortDesc;
+          if (ytDesc && !isGenericYouTubeBoilerplateDescription(ytDesc)) {
+            if (!description || ytDesc.length > description.length) {
+              description = ytDesc;
+            }
           }
 
           const rawViews =
@@ -303,11 +316,25 @@ export async function GET(req: NextRequest) {
               if (!authorName && details.author) authorName = details.author;
               if (!channelId && details.channelId) channelId = details.channelId;
               if (
-                !description &&
                 details.shortDescription &&
-                !isGenericYouTubeBoilerplateDescription(details.shortDescription)
+                !isGenericYouTubeBoilerplateDescription(details.shortDescription) &&
+                (!description || details.shortDescription.length > description.length)
               ) {
                 description = details.shortDescription;
+              }
+              if (!description) {
+                const attrDescMatch = html.match(/"attributedDescription":\s*({[\s\S]+?}),\s*"(?:defaultTab|channelId|header)/);
+                if (attrDescMatch && attrDescMatch[1]) {
+                  try {
+                    const attrObj = JSON.parse(attrDescMatch[1]);
+                    const fullAttr = extractFullTextFromAttributedText(attrObj);
+                    if (fullAttr && !isGenericYouTubeBoilerplateDescription(fullAttr)) {
+                      description = fullAttr;
+                    }
+                  } catch {
+                    // ignorar JSON parcial
+                  }
+                }
               }
               if (!durationSeconds && details.lengthSeconds) {
                 durationSeconds = parseInt(details.lengthSeconds, 10) || 0;

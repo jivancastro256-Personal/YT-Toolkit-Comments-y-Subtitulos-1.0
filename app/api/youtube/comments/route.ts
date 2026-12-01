@@ -3,6 +3,11 @@ import { randomUUID } from 'crypto';
 import { YouTubeCommentItem, VideoCommentsData, YouTubeCommentReply } from '@/lib/types';
 import { configureYoutubei, getSharedInnertube, Innertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
+import {
+  extractFullTextFromAttributedText,
+  extractFullTextFromInnertubeText,
+  extractTextFromYtApiHtml,
+} from '@/lib/youtube-text';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,7 +95,7 @@ function appendValidUniqueThreads(
   for (const thread of source) {
     const c = thread.comment;
     if (!c) continue;
-    const text = c.content?.toString() || '';
+    const text = extractFullTextFromInnertubeText(c.content);
     if (!text) continue;
     const commentId = c.comment_id;
     if (!commentId) continue;
@@ -127,7 +132,7 @@ async function fetchRepliesForBatch(
           for (const r of repFeed.replies) {
             const rc = r.comment;
             if (!rc) continue;
-            const text = rc.content?.toString() || '';
+            const text = extractFullTextFromInnertubeText(rc.content);
             if (!text) continue;
             mapped.push({
               id: rc.comment_id || Math.random().toString(36).substring(2),
@@ -161,7 +166,7 @@ function mapInnertubeThreads(
     const c = thread.comment;
     if (!c) continue;
     const commentId = c.comment_id || 'c_' + Math.random().toString(36).substring(2);
-    const text = c.content?.toString() || '';
+    const text = extractFullTextFromInnertubeText(c.content);
     if (!text) continue;
 
     const replyCountParsed = parseCompactCount(c.reply_count?.toString());
@@ -179,6 +184,7 @@ function mapInnertubeThreads(
       text,
       likeCount: parseCompactCount(c.like_count?.toString()),
       publishedAt: c.published_time || 'Reciente',
+      isPinned: Boolean(c.is_pinned),
       replyCount: Math.max(replyCountParsed, replies.length),
       replies,
     });
@@ -193,27 +199,30 @@ function mapYtApiItems(items: any[]): YouTubeCommentItem[] {
     const rawReplies = item.replies?.comments || [];
     const replies: YouTubeCommentReply[] = rawReplies.map((r: any) => {
       const rSnippet = r.snippet || {};
+      const fullReplyText =
+        (typeof rSnippet.textOriginal === 'string' && rSnippet.textOriginal.trim()) ||
+        extractTextFromYtApiHtml(rSnippet.textDisplay);
       return {
         id: r.id || Math.random().toString(36).substring(2),
         authorName: rSnippet.authorDisplayName || 'Usuario de YouTube',
         authorProfileImageUrl: rSnippet.authorProfileImageUrl || '',
         authorChannelUrl: rSnippet.authorChannelUrl || '',
-        text: rSnippet.textDisplay
-          ? rSnippet.textDisplay.replace(/<[^>]+>/g, '').trim()
-          : rSnippet.textOriginal || '',
+        text: fullReplyText,
         likeCount: rSnippet.likeCount || 0,
         publishedAt: rSnippet.publishedAt || new Date().toISOString(),
       };
     });
+
+    const fullTopText =
+      (typeof top.textOriginal === 'string' && top.textOriginal.trim()) ||
+      extractTextFromYtApiHtml(top.textDisplay);
 
     result.push({
       id: item.id || Math.random().toString(36).substring(2),
       authorName: top.authorDisplayName || 'Usuario de YouTube',
       authorProfileImageUrl: top.authorProfileImageUrl || '',
       authorChannelUrl: top.authorChannelUrl || '',
-      text: top.textDisplay
-        ? top.textDisplay.replace(/<[^>]+>/g, '').trim()
-        : top.textOriginal || '',
+      text: fullTopText,
       likeCount: top.likeCount || 0,
       publishedAt: top.publishedAt || new Date().toISOString(),
       replyCount: item.snippet?.totalReplyCount || replies.length || 0,
@@ -651,7 +660,7 @@ export async function GET(req: NextRequest) {
             for (const m of mutations) {
               const payload = m.payload?.commentEntityPayload;
               if (payload && payload.properties?.content?.content) {
-                const text = payload.properties.content.content;
+                const text = extractFullTextFromAttributedText(payload.properties.content);
                 const author =
                   payload.author?.displayName ||
                   payload.properties.authorButtonA11y ||
@@ -662,6 +671,11 @@ export async function GET(req: NextRequest) {
                 const likes = parseCompactCount(likeCountText);
                 const replyCountText = payload.toolbar?.replyCount || '0';
                 const repliesCount = parseCompactCount(replyCountText);
+                const isPinned = Boolean(
+                  payload.properties?.isPinned ||
+                    payload.pinnedCommentBadge ||
+                    payload.pinnedText
+                );
 
                 directComments.push({
                   id: payload.properties.commentId || 'c_' + Math.random().toString(36).substring(2),
@@ -673,6 +687,7 @@ export async function GET(req: NextRequest) {
                   text,
                   likeCount: likes,
                   publishedAt,
+                  isPinned,
                   replyCount: repliesCount,
                   replies: [],
                 });
