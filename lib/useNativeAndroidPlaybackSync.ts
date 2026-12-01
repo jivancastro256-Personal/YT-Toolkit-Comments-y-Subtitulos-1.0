@@ -176,6 +176,14 @@ export function useNativeAndroidPlaybackSync({
           }
           if (shouldPlay) {
             player.playVideo?.();
+            setTimeout(() => {
+              if (!mounted) return;
+              try {
+                ytPlayerRef.current?.playVideo?.();
+              } catch {
+                // ignore
+              }
+            }, 220);
           } else {
             player.pauseVideo?.();
           }

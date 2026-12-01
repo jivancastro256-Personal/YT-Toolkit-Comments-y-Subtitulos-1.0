@@ -35,6 +35,8 @@ import {
   ArrowUp,
   ArrowDown,
   GripVertical,
+  Rewind,
+  FastForward,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -339,9 +341,38 @@ export function MobileYouTubeWatchSkin({
     onMinimizedChange?.(next);
   };
 
-  // HUD minimalista temporal sobre el video en vista vertical expandida
+  // HUD minimalista temporal sobre el video (solo barra inferior finita, sin máscara oscura)
   const [showVideoHud, setShowVideoHud] = useState(false);
   const videoHudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const videoGestureBoxRef = useRef<HTMLDivElement | null>(null);
+
+  // Indicador limpio de salto rápido (-5s izquierda / +5s derecha, acumulable estilo YouTube)
+  const [seekFeedback, setSeekFeedback] = useState<{
+    side: 'left' | 'right';
+    seconds: number;
+    seq: number;
+  } | null>(null);
+  const seekFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seekBurstRef = useRef<{
+    side: 'left' | 'right' | null;
+    totalSeconds: number;
+    targetTimeSec: number;
+    expiresAt: number;
+  }>({
+    side: null,
+    totalSeconds: 0,
+    targetTimeSec: 0,
+    expiresAt: 0,
+  });
+  const tapGestureRef = useRef<{
+    lastTapAt: number;
+    lastSide: 'left' | 'center' | 'right' | null;
+    singleTapTimer: ReturnType<typeof setTimeout> | null;
+  }>({
+    lastTapAt: 0,
+    lastSide: null,
+    singleTapTimer: null,
+  });
 
   // Deslizar hacia abajo en vista normal para minimizar al cuadro flotante
   const [expandedDragY, setExpandedDragY] = useState(0);
@@ -612,6 +643,9 @@ export function MobileYouTubeWatchSkin({
         height: '100%',
         playerVars: {
           autoplay: 1,
+          controls: 0,
+          fs: 0,
+          iv_load_policy: 3,
           rel: 0,
           playsinline: 1,
           modestbranding: 1,
@@ -753,7 +787,7 @@ export function MobileYouTubeWatchSkin({
       }
     },
     onMaximizePlayer: () => {
-      onMinimizedChange?.(false);
+      setMinimizedState(false);
     },
   });
 
@@ -831,14 +865,116 @@ export function MobileYouTubeWatchSkin({
   };
 
   useEffect(() => {
+    const tap = tapGestureRef.current;
     return () => {
       if (videoHudTimerRef.current) {
         clearTimeout(videoHudTimerRef.current);
       }
+      if (seekFeedbackTimerRef.current) {
+        clearTimeout(seekFeedbackTimerRef.current);
+      }
+      if (tap.singleTapTimer) {
+        clearTimeout(tap.singleTapTimer);
+      }
     };
   }, []);
 
-  // Gestos en vista expandida sobre cualquier parte del video: deslizar hacia abajo minimiza; tap muestra/alterna play
+  const performDoubleTapSeek = (deltaSec: number, side: 'left' | 'right') => {
+    const now = Date.now();
+    const player = ytPlayerRef.current;
+    const rawCurrent = player?.getCurrentTime?.();
+    const liveCurrent =
+      typeof rawCurrent === 'number' && Number.isFinite(rawCurrent) && rawCurrent >= 0
+        ? rawCurrent
+        : currentTimeSec;
+    const totalDur =
+      durationSec > 0 ? durationSec : durationSeconds > 0 ? durationSeconds : 0;
+
+    const inActiveBurst =
+      seekBurstRef.current.side === side && now <= seekBurstRef.current.expiresAt;
+    const baseTime = inActiveBurst ? seekBurstRef.current.targetTimeSec : liveCurrent;
+    const rawTarget = Math.max(0, baseTime + deltaSec);
+    const targetTime = totalDur > 0 ? Math.min(totalDur, rawTarget) : rawTarget;
+    const accumulated = inActiveBurst
+      ? seekBurstRef.current.totalSeconds + Math.abs(deltaSec)
+      : Math.abs(deltaSec);
+
+    seekBurstRef.current = {
+      side,
+      totalSeconds: accumulated,
+      targetTimeSec: targetTime,
+      expiresAt: now + 800,
+    };
+
+    try {
+      player?.seekTo?.(targetTime, true);
+    } catch {
+      // ignore
+    }
+    setCurrentTimeSec(targetTime);
+    setSeekFeedback({
+      side,
+      seconds: accumulated,
+      seq: now,
+    });
+
+    if (seekFeedbackTimerRef.current) {
+      clearTimeout(seekFeedbackTimerRef.current);
+    }
+    seekFeedbackTimerRef.current = setTimeout(() => {
+      setSeekFeedback(null);
+      if (Date.now() > seekBurstRef.current.expiresAt) {
+        seekBurstRef.current.side = null;
+        seekBurstRef.current.totalSeconds = 0;
+      }
+    }, 750);
+  };
+
+  const handleVideoTapAt = (clientX: number) => {
+    const now = Date.now();
+    const box = videoGestureBoxRef.current?.getBoundingClientRect();
+    let side: 'left' | 'center' | 'right' = 'center';
+    if (box && box.width > 0) {
+      const ratio = (clientX - box.left) / box.width;
+      if (ratio <= 0.42) side = 'left';
+      else if (ratio >= 0.58) side = 'right';
+    }
+
+    const tap = tapGestureRef.current;
+    if (side !== 'center') {
+      const seekSide: 'left' | 'right' = side;
+      const continuationBurst =
+        seekBurstRef.current.side === seekSide && now <= seekBurstRef.current.expiresAt;
+      const isDoubleTap =
+        (tap.lastSide === seekSide && now - tap.lastTapAt <= 320) || continuationBurst;
+
+      if (isDoubleTap) {
+        if (tap.singleTapTimer) {
+          clearTimeout(tap.singleTapTimer);
+          tap.singleTapTimer = null;
+        }
+        tap.lastTapAt = now;
+        tap.lastSide = seekSide;
+        performDoubleTapSeek(seekSide === 'right' ? 5 : -5, seekSide);
+        return;
+      }
+    }
+
+    if (tap.singleTapTimer) {
+      clearTimeout(tap.singleTapTimer);
+      tap.singleTapTimer = null;
+    }
+    tap.lastTapAt = now;
+    tap.lastSide = side;
+
+    tap.singleTapTimer = setTimeout(() => {
+      tap.singleTapTimer = null;
+      handleTogglePlayPause();
+      revealVideoHud();
+    }, 230);
+  };
+
+  // Gestos en vista expandida sobre cualquier parte del video: deslizar hacia abajo minimiza; 1 tap play/pausa; doble tap ±5s
   const handleExpandedSwipeStart = (clientX: number, clientY: number) => {
     expandedSwipeRef.current = {
       active: true,
@@ -857,11 +993,15 @@ export function MobileYouTubeWatchSkin({
     const dx = clientX - st.startX;
     const dy = clientY - st.startY;
     if (!st.lockedVertical) {
-      if (dy > 8 && dy > Math.abs(dx)) {
+      if (!isFullscreenView && dy > 8 && dy > Math.abs(dx)) {
         st.lockedVertical = true;
         st.wasSwipe = true;
+        if (tapGestureRef.current.singleTapTimer) {
+          clearTimeout(tapGestureRef.current.singleTapTimer);
+          tapGestureRef.current.singleTapTimer = null;
+        }
         setIsExpandedSwiping(true);
-      } else if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy)) {
+      } else if (Math.abs(dx) > 16 || Math.abs(dy) > 16) {
         st.active = false;
         st.wasSwipe = true;
         return;
@@ -887,7 +1027,7 @@ export function MobileYouTubeWatchSkin({
     st.active = false;
     setIsExpandedSwiping(false);
 
-    if (st.lockedVertical) {
+    if (st.lockedVertical && !isFullscreenView) {
       const elapsed = Math.max(1, Date.now() - st.startTime);
       const velocity = st.lastDy / elapsed;
       const shouldMinimize = st.lastDy >= 60 || (velocity >= 0.4 && st.lastDy >= 28);
@@ -907,21 +1047,22 @@ export function MobileYouTubeWatchSkin({
 
     setExpandedDragY(0);
     if (!st.wasSwipe) {
+      let tapX = st.startX;
       if (isTouch) {
         lastExpandedTouchAtRef.current = Date.now();
         if (e && 'changedTouches' in e) {
           e.preventDefault();
           e.stopPropagation();
           const t = e.changedTouches[0];
+          if (t) {
+            tapX = t.clientX;
+          }
           installGhostClickShield(t?.clientX, t?.clientY);
         }
+      } else if (e && 'clientX' in e) {
+        tapX = e.clientX;
       }
-      if (!showVideoHud) {
-        revealVideoHud();
-      } else {
-        handleTogglePlayPause();
-        revealVideoHud();
-      }
+      handleVideoTapAt(tapX);
     }
   };
 
@@ -1258,14 +1399,13 @@ export function MobileYouTubeWatchSkin({
       >
         <div
           ref={playerWrapperRef}
-          className={`w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none ${
-            isFullscreenView ? '[&_iframe]:pointer-events-auto' : '[&_iframe]:pointer-events-none'
-          }`}
+          className="w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none [&_iframe]:pointer-events-none"
         />
 
-        {/* Capa de gestos en vista expandida: deslizar hacia abajo desde cualquier parte del video para minimizar */}
-        {!isFullscreenView && !isMinimized && (
+        {/* Capa transparente (sin máscara oscura): deslizar abajo minimiza, 1 toque play/pausa, doble toque izq/der ±5s */}
+        {!isMinimized && (
           <div
+            ref={videoGestureBoxRef}
             onTouchStart={(e) => {
               if (e.touches[0]) {
                 handleExpandedSwipeStart(e.touches[0].clientX, e.touches[0].clientY);
@@ -1293,41 +1433,58 @@ export function MobileYouTubeWatchSkin({
             }}
             className="absolute inset-0 z-20 touch-none select-none cursor-pointer"
           >
-            {/* Controles mínimos al tocar el video expandido (se ocultan solos en ~2.8s) */}
-            {showVideoHud && (
-              <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-b from-black/55 via-black/15 to-black/70 p-2.5 transition-opacity duration-200">
-                <div className="flex items-center justify-between">
-                  <button
-                    type="button"
-                    onTouchStart={(e) => e.stopPropagation()}
-                    onTouchEnd={(e) => {
-                      e.stopPropagation();
-                      e.preventDefault();
-                      setShowVideoHud(false);
-                      setMinimizedState(true);
-                    }}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowVideoHud(false);
-                      setMinimizedState(true);
-                    }}
-                    aria-label="Minimizar reproductor"
-                    title="Minimizar reproductor"
-                    className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs cursor-pointer"
-                  >
-                    <ChevronDown className="h-5 w-5" />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-center pointer-events-none">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-xs shadow-lg">
-                    {isPlaying ? (
-                      <Pause className="h-6 w-6 fill-current" />
-                    ) : (
-                      <Play className="h-6 w-6 fill-current ml-0.5" />
-                    )}
+            {/* Feedback visual limpio al adelantar (+5s) o retroceder (-5s) con doble toque */}
+            {seekFeedback && (
+              <div
+                key={seekFeedback.seq}
+                className={`pointer-events-none absolute inset-y-0 flex items-center justify-center w-[42%] ${
+                  seekFeedback.side === 'left' ? 'left-0' : 'right-0'
+                }`}
+              >
+                <div className="flex flex-col items-center gap-1 rounded-2xl bg-black/55 px-4 py-2 text-white backdrop-blur-xs shadow-lg">
+                  {seekFeedback.side === 'left' ? (
+                    <Rewind className="h-5 w-5 fill-current" />
+                  ) : (
+                    <FastForward className="h-5 w-5 fill-current" />
+                  )}
+                  <span className="text-xs font-semibold tabular-nums">
+                    {seekFeedback.side === 'left'
+                      ? `-${seekFeedback.seconds} s`
+                      : `+${seekFeedback.seconds} s`}
                   </span>
+                </div>
+              </div>
+            )}
+
+            {/* Barra minimalista inferior (solo borde inferior, sin oscurecer el centro del video) */}
+            {showVideoHud && (
+              <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+                <div className="flex items-center justify-between p-2">
+                  {!isFullscreenView ? (
+                    <button
+                      type="button"
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onTouchEnd={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        setShowVideoHud(false);
+                        setMinimizedState(true);
+                      }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowVideoHud(false);
+                        setMinimizedState(true);
+                      }}
+                      aria-label="Minimizar reproductor"
+                      title="Minimizar reproductor"
+                      className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs cursor-pointer"
+                    >
+                      <ChevronDown className="h-4.5 w-4.5" />
+                    </button>
+                  ) : (
+                    <span />
+                  )}
                 </div>
 
                 <div
@@ -1336,8 +1493,25 @@ export function MobileYouTubeWatchSkin({
                   onTouchEnd={(e) => e.stopPropagation()}
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
-                  className="flex items-center gap-2"
+                  className="pointer-events-auto flex items-center gap-2 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-2.5 pt-5 pb-2"
                 >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleTogglePlayPause();
+                      revealVideoHud();
+                    }}
+                    aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
+                    title={isPlaying ? 'Pausar' : 'Reproducir'}
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-white hover:bg-white/15 cursor-pointer shrink-0"
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-4 w-4 fill-current" />
+                    ) : (
+                      <Play className="h-4 w-4 fill-current ml-0.5" />
+                    )}
+                  </button>
+
                   <span className="text-[11px] font-mono tabular-nums text-white/95 shrink-0">
                     {formatTimeMMSS(displayTimeSec)}
                   </span>
@@ -1345,12 +1519,12 @@ export function MobileYouTubeWatchSkin({
                   <div className="relative flex-1 h-7 flex items-center">
                     <div className="w-full h-[3px] rounded-full bg-white/30 overflow-hidden">
                       <div
-                        className="h-full bg-[#CC0000] transition-[width] duration-150"
+                        className="h-full bg-[#FF0000] transition-[width] duration-150"
                         style={{ width: `${progressPercent}%` }}
                       />
                     </div>
                     <div
-                      className="pointer-events-none absolute h-3 w-3 -ml-1.5 rounded-full bg-[#CC0000] shadow"
+                      className="pointer-events-none absolute h-3 w-3 -ml-1.5 rounded-full bg-[#FF0000] shadow"
                       style={{ left: `${progressPercent}%` }}
                     />
                     <input
@@ -1396,13 +1570,21 @@ export function MobileYouTubeWatchSkin({
                     type="button"
                     onClick={() => {
                       setShowVideoHud(false);
-                      void enterNativeFullscreen();
+                      if (isFullscreenView) {
+                        void exitManualOrNativeFullscreen();
+                      } else {
+                        void enterNativeFullscreen();
+                      }
                     }}
-                    aria-label="Pantalla completa"
-                    title="Pantalla completa"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-black/55 hover:bg-black/80 text-white backdrop-blur-xs cursor-pointer shrink-0"
+                    aria-label={isFullscreenView ? 'Salir de pantalla completa' : 'Pantalla completa'}
+                    title={isFullscreenView ? 'Salir de pantalla completa' : 'Pantalla completa'}
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-white hover:bg-white/15 cursor-pointer shrink-0"
                   >
-                    <Maximize className="h-4 w-4" />
+                    {isFullscreenView ? (
+                      <Minimize2 className="h-4 w-4" />
+                    ) : (
+                      <Maximize className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>

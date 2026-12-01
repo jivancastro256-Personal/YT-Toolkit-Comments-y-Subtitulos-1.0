@@ -20,7 +20,6 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.provider.Settings;
-import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -33,8 +32,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.ImageButton;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -53,17 +50,22 @@ public class FloatingVideoService extends Service {
 
     private WindowManager windowManager;
     private WindowManager.LayoutParams layoutParams;
-    private LinearLayout rootContainer;
-    private FrameLayout webViewContainer;
+    private FrameLayout rootContainer;
     private WebView webView;
-    private ImageButton playPauseBtn;
-    private TextView titleView;
+    private View gestureOverlay;
+
+    // Zona inferior discreta para cerrar al arrastrar la ventana flotante
+    private FrameLayout closeDropZoneContainer;
+    private LinearLayout closeDropBadge;
+    private TextView closeDropIcon;
+    private TextView closeDropLabel;
+    private WindowManager.LayoutParams closeDropZoneParams;
+    private boolean closeDropZoneAttached = false;
+    private boolean isHoveringCloseZone = false;
 
     private Handler mainHandler;
     private int screenWidth;
     private int screenHeight;
-    private int topBarHeightPx;
-    private int bottomBarHeightPx;
 
     private BroadcastReceiver screenOffReceiver;
     private boolean screenOffRegistered = false;
@@ -104,6 +106,7 @@ public class FloatingVideoService extends Service {
                     }
                     if (holder.isPlaying && holder.hasActiveVideo && !holder.audioStreamUrl.isEmpty()) {
                         holder.handoffFromOverlay = true;
+                        hideCloseDropZone();
                         removeOverlayView();
                         stopForegroundCompat();
                         stopSelf();
@@ -154,13 +157,9 @@ public class FloatingVideoService extends Service {
         screenWidth = metrics.widthPixels;
         screenHeight = metrics.heightPixels;
 
-        topBarHeightPx = dp(34);
-        bottomBarHeightPx = dp(20);
-
-        // Inicia exactamente al 60% del ancho de la pantalla en la esquina inferior derecha
+        // Ventana limpia 16:9 al 60% del ancho de la pantalla en la esquina inferior derecha
         int initialWidth = Math.max(dp(180), Math.round(screenWidth * 0.60f));
-        int videoHeight = Math.round(initialWidth * 9f / 16f);
-        int initialHeight = topBarHeightPx + videoHeight + bottomBarHeightPx;
+        int initialHeight = Math.round(initialWidth * 9f / 16f);
 
         int overlayType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -178,80 +177,15 @@ public class FloatingVideoService extends Service {
         layoutParams.x = Math.max(dp(8), screenWidth - initialWidth - dp(10));
         layoutParams.y = Math.max(dp(40), screenHeight - initialHeight - dp(86));
 
-        rootContainer = new LinearLayout(this);
-        rootContainer.setOrientation(LinearLayout.VERTICAL);
+        // Contenedor 100% limpio sin barra superior ni barra inferior
+        rootContainer = new FrameLayout(this);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#0F0F12"));
+        bg.setColor(Color.BLACK);
         bg.setCornerRadius(dp(12));
-        bg.setStroke(dp(1), Color.parseColor("#333640"));
+        bg.setStroke(dp(1), Color.parseColor("#2EFFFFFF"));
         rootContainer.setBackground(bg);
         rootContainer.setClipToOutline(true);
         rootContainer.setElevation(dp(12));
-
-        // 1. Barra superior movible + botones Play/Pause, Maximizar, Cerrar
-        LinearLayout topBar = new LinearLayout(this);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding(dp(8), 0, dp(4), 0);
-        topBar.setBackgroundColor(Color.parseColor("#181920"));
-        LinearLayout.LayoutParams topBarLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            topBarHeightPx
-        );
-
-        titleView = new TextView(this);
-        titleView.setText(holder.title.isEmpty() ? "YT Content 2" : holder.title);
-        titleView.setTextColor(Color.WHITE);
-        titleView.setTextSize(11f);
-        titleView.setTypeface(Typeface.DEFAULT_BOLD);
-        titleView.setSingleLine(true);
-        titleView.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
-            0,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            1f
-        );
-        topBar.addView(titleView, titleLp);
-
-        // Arrastrar cualquier zona libre del título/barra superior mueve la ventana
-        topBar.setOnTouchListener(new DragWindowTouchListener());
-        titleView.setOnTouchListener(new DragWindowTouchListener());
-
-        playPauseBtn = createControlButton(
-            holder.isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
-            "Reproducir / Pausar"
-        );
-        playPauseBtn.setOnClickListener(v -> {
-            if (webView != null) {
-                webView.evaluateJavascript("if(window.__ytFloatToggle){window.__ytFloatToggle();}", null);
-            }
-        });
-        topBar.addView(playPauseBtn);
-
-        ImageButton maximizeBtn = createControlButton(
-            android.R.drawable.ic_menu_crop,
-            "Maximizar en YT Content 2"
-        );
-        maximizeBtn.setOnClickListener(v -> maximizeIntoApp());
-        topBar.addView(maximizeBtn);
-
-        ImageButton closeBtn = createControlButton(
-            android.R.drawable.ic_menu_close_clear_cancel,
-            "Cerrar ventana flotante"
-        );
-        closeBtn.setOnClickListener(v -> closeOverlayAndSync());
-        topBar.addView(closeBtn);
-
-        rootContainer.addView(topBar, topBarLp);
-
-        // 2. Contenedor 16:9 del reproductor WebView YouTube
-        webViewContainer = new FrameLayout(this);
-        webViewContainer.setBackgroundColor(Color.BLACK);
-        LinearLayout.LayoutParams webLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            0,
-            1f
-        );
 
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
@@ -265,36 +199,26 @@ public class FloatingVideoService extends Service {
         webView.setWebViewClient(new WebViewClient());
         webView.addJavascriptInterface(new AndroidOverlayBridge(), "AndroidOverlay");
 
-        webViewContainer.addView(
+        rootContainer.addView(
             webView,
             new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         );
-        rootContainer.addView(webViewContainer, webLp);
 
-        // 3. Franja inferior para estirar / redimensionar libremente sin tapar controles del video
-        LinearLayout resizeBar = new LinearLayout(this);
-        resizeBar.setOrientation(LinearLayout.HORIZONTAL);
-        resizeBar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        resizeBar.setBackgroundColor(Color.parseColor("#14151B"));
-        resizeBar.setPadding(dp(8), 0, dp(8), 0);
-
-        TextView resizeHint = new TextView(this);
-        resizeHint.setText("⋮⋮ Mover / Estirar ⤢");
-        resizeHint.setTextColor(Color.parseColor("#A1A1AA"));
-        resizeHint.setTextSize(9.5f);
-        resizeBar.addView(resizeHint);
-
-        resizeBar.setOnTouchListener(new ResizeWindowTouchListener());
-        resizeHint.setOnTouchListener(new ResizeWindowTouchListener());
-
-        LinearLayout.LayoutParams resizeLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            bottomBarHeightPx
+        // Capa transparente sobre todo el video: 1 toque maximiza, 1 dedo mueve, 2 dedos estira/achica
+        gestureOverlay = new View(this);
+        gestureOverlay.setBackgroundColor(Color.TRANSPARENT);
+        gestureOverlay.setClickable(true);
+        gestureOverlay.setOnTouchListener(new FloatingPipTouchListener());
+        rootContainer.addView(
+            gestureOverlay,
+            new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
         );
-        rootContainer.addView(resizeBar, resizeLp);
 
         windowManager.addView(rootContainer, layoutParams);
         viewAttached = true;
@@ -302,26 +226,124 @@ public class FloatingVideoService extends Service {
         loadVideoHtml(holder.videoId, holder.currentTimeSec, holder.isPlaying);
     }
 
-    private ImageButton createControlButton(int iconRes, String desc) {
-        ImageButton btn = new ImageButton(this);
-        btn.setImageResource(iconRes);
-        btn.setColorFilter(Color.WHITE);
-        btn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        btn.setBackgroundColor(Color.TRANSPARENT);
-        btn.setContentDescription(desc);
-        int size = dp(28);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-        lp.setMarginStart(dp(2));
-        btn.setLayoutParams(lp);
-        btn.setPadding(dp(5), dp(5), dp(5), dp(5));
-        return btn;
+    private void showCloseDropZone() {
+        if (windowManager == null || closeDropZoneAttached) return;
+
+        int overlayType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            : WindowManager.LayoutParams.TYPE_PHONE;
+
+        closeDropZoneParams = new WindowManager.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(116),
+            overlayType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        );
+        closeDropZoneParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        closeDropZoneParams.y = dp(18);
+
+        closeDropZoneContainer = new FrameLayout(this);
+        closeDropZoneContainer.setBackgroundColor(Color.TRANSPARENT);
+
+        closeDropBadge = new LinearLayout(this);
+        closeDropBadge.setOrientation(LinearLayout.VERTICAL);
+        closeDropBadge.setGravity(Gravity.CENTER);
+
+        GradientDrawable circleBg = new GradientDrawable();
+        circleBg.setShape(GradientDrawable.OVAL);
+        circleBg.setColor(Color.parseColor("#CC141418"));
+        circleBg.setStroke(dp(1), Color.parseColor("#66FFFFFF"));
+
+        closeDropIcon = new TextView(this);
+        closeDropIcon.setText("✕");
+        closeDropIcon.setTextColor(Color.WHITE);
+        closeDropIcon.setTextSize(18f);
+        closeDropIcon.setTypeface(Typeface.DEFAULT_BOLD);
+        closeDropIcon.setGravity(Gravity.CENTER);
+        closeDropIcon.setBackground(circleBg);
+
+        int circleSize = dp(48);
+        closeDropBadge.addView(closeDropIcon, new LinearLayout.LayoutParams(circleSize, circleSize));
+
+        closeDropLabel = new TextView(this);
+        closeDropLabel.setText("Arrastra aquí para cerrar");
+        closeDropLabel.setTextColor(Color.parseColor("#E5FFFFFF"));
+        closeDropLabel.setTextSize(11f);
+        closeDropLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        closeDropLabel.setShadowLayer(dp(4), 0, dp(1), Color.BLACK);
+        LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        labelLp.topMargin = dp(6);
+        closeDropBadge.addView(closeDropLabel, labelLp);
+
+        FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+        );
+        badgeLp.bottomMargin = dp(12);
+        closeDropZoneContainer.addView(closeDropBadge, badgeLp);
+
+        try {
+            windowManager.addView(closeDropZoneContainer, closeDropZoneParams);
+            closeDropZoneAttached = true;
+            updateCloseDropHighlight(false);
+        } catch (Exception ignored) {}
+    }
+
+    private void updateCloseDropHighlight(boolean hovered) {
+        if (isHoveringCloseZone == hovered && closeDropIcon != null) {
+            return;
+        }
+        isHoveringCloseZone = hovered;
+        if (closeDropIcon != null) {
+            GradientDrawable circleBg = new GradientDrawable();
+            circleBg.setShape(GradientDrawable.OVAL);
+            if (hovered) {
+                circleBg.setColor(Color.parseColor("#EA3323"));
+                circleBg.setStroke(dp(2), Color.WHITE);
+                closeDropIcon.setScaleX(1.16f);
+                closeDropIcon.setScaleY(1.16f);
+            } else {
+                circleBg.setColor(Color.parseColor("#CC141418"));
+                circleBg.setStroke(dp(1), Color.parseColor("#66FFFFFF"));
+                closeDropIcon.setScaleX(1f);
+                closeDropIcon.setScaleY(1f);
+            }
+            closeDropIcon.setBackground(circleBg);
+        }
+        if (closeDropLabel != null) {
+            closeDropLabel.setText(hovered ? "Suelta para cerrar" : "Arrastra aquí para cerrar");
+        }
+        if (rootContainer != null) {
+            rootContainer.setAlpha(hovered ? 0.65f : 1f);
+        }
+    }
+
+    private void hideCloseDropZone() {
+        isHoveringCloseZone = false;
+        if (rootContainer != null) {
+            rootContainer.setAlpha(1f);
+        }
+        if (closeDropZoneAttached && windowManager != null && closeDropZoneContainer != null) {
+            try {
+                windowManager.removeView(closeDropZoneContainer);
+            } catch (Exception ignored) {}
+        }
+        closeDropZoneAttached = false;
+        closeDropZoneContainer = null;
+        closeDropBadge = null;
+        closeDropIcon = null;
+        closeDropLabel = null;
     }
 
     private void reloadVideoInOverlay() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-        if (titleView != null) {
-            titleView.setText(holder.title.isEmpty() ? "YT Content 2" : holder.title);
-        }
         loadVideoHtml(holder.videoId, holder.currentTimeSec, holder.isPlaying);
     }
 
@@ -342,7 +364,7 @@ public class FloatingVideoService extends Service {
             + "  p=new YT.Player('player',{"
             + "    videoId:" + safeId + ","
             + "    width:'100%',height:'100%',"
-            + "    playerVars:{autoplay:" + auto + ",start:" + start + ",playsinline:1,rel:0,modestbranding:1,enablejsapi:1,origin:'https://yt-toolkit-gamma.vercel.app'},"
+            + "    playerVars:{autoplay:" + auto + ",controls:0,fs:0,disablekb:1,iv_load_policy:3,start:" + start + ",playsinline:1,rel:0,modestbranding:1,enablejsapi:1,origin:'https://yt-toolkit-gamma.vercel.app'},"
             + "    events:{"
             + "      onReady:function(e){if(" + auto + "){try{e.target.playVideo();}catch(_){}}},"
             + "      onStateChange:function(e){"
@@ -358,7 +380,7 @@ public class FloatingVideoService extends Service {
             + "  if(p && p.getCurrentTime && window.AndroidOverlay){"
             + "    try{AndroidOverlay.onTimeUpdate(p.getCurrentTime()||0,isPlaying);}catch(_){}"
             + "  }"
-            + "},400);"
+            + "},250);"
             + "window.__ytFloatToggle=function(){if(!p)return;if(isPlaying){p.pauseVideo();}else{p.playVideo();}};"
             + "window.__ytFloatPause=function(){if(p&&p.pauseVideo){try{p.pauseVideo();}catch(_){}}};"
             + "</script></body></html>";
@@ -380,17 +402,6 @@ public class FloatingVideoService extends Service {
                 holder.currentTimeSec = sec;
             }
             holder.isPlaying = playing;
-            if (mainHandler != null && playPauseBtn != null) {
-                mainHandler.post(() -> {
-                    if (playPauseBtn != null) {
-                        playPauseBtn.setImageResource(
-                            playing
-                                ? android.R.drawable.ic_media_pause
-                                : android.R.drawable.ic_media_play
-                        );
-                    }
-                });
-            }
         }
 
         @JavascriptInterface
@@ -403,70 +414,186 @@ public class FloatingVideoService extends Service {
         }
     }
 
-    private class DragWindowTouchListener implements View.OnTouchListener {
-        private int initialX;
-        private int initialY;
-        private float initialTouchX;
-        private float initialTouchY;
+    /**
+     * Gestos unificados idénticos a Skin #1 sobre toda la superficie del video:
+     * - 1 toque corto: maximiza inmediatamente a YT Content 2 sin cortar el video.
+     * - 1 dedo arrastrando: mueve la ventana libremente (y muestra zona inferior para cerrar).
+     * - 2 dedos pellizcando/separando: cambia el tamaño 16:9 suavemente en tiempo real.
+     */
+    private class FloatingPipTouchListener implements View.OnTouchListener {
+        private static final int MODE_NONE = 0;
+        private static final int MODE_DRAG = 1;
+        private static final int MODE_PINCH = 2;
 
-        @Override
-        public boolean onTouch(View v, MotionEvent event) {
-            if (layoutParams == null || windowManager == null || rootContainer == null) return false;
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    initialX = layoutParams.x;
-                    initialY = layoutParams.y;
-                    initialTouchX = event.getRawX();
-                    initialTouchY = event.getRawY();
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    int dx = Math.round(event.getRawX() - initialTouchX);
-                    int dy = Math.round(event.getRawY() - initialTouchY);
-                    int maxX = Math.max(0, screenWidth - layoutParams.width);
-                    int maxY = Math.max(0, screenHeight - layoutParams.height);
-                    layoutParams.x = Math.max(0, Math.min(maxX, initialX + dx));
-                    layoutParams.y = Math.max(0, Math.min(maxY, initialY + dy));
-                    windowManager.updateViewLayout(rootContainer, layoutParams);
-                    return true;
-            }
-            return false;
+        private int mode = MODE_NONE;
+        private boolean hasMoved = false;
+        private boolean wasMultiTouch = false;
+
+        private int startWinX;
+        private int startWinY;
+        private int startWinW;
+        private float startTouchX;
+        private float startTouchY;
+
+        private float initialPinchDist = 100f;
+        private float anchorRatioX = 0.5f;
+        private float anchorRatioY = 0.5f;
+
+        private float screenX(MotionEvent event, int index) {
+            return layoutParams.x + event.getX(index);
         }
-    }
 
-    private class ResizeWindowTouchListener implements View.OnTouchListener {
-        private int startWidth;
-        private float startRawX;
-        private float startRawY;
+        private float screenY(MotionEvent event, int index) {
+            return layoutParams.y + event.getY(index);
+        }
+
+        private void startPinchFromEvent(MotionEvent event) {
+            float x1 = screenX(event, 0);
+            float y1 = screenY(event, 0);
+            float x2 = screenX(event, 1);
+            float y2 = screenY(event, 1);
+
+            float dist = (float) Math.hypot(x2 - x1, y2 - y1);
+            float midX = (x1 + x2) / 2f;
+            float midY = (y1 + y2) / 2f;
+
+            mode = MODE_PINCH;
+            hasMoved = true;
+            wasMultiTouch = true;
+            hideCloseDropZone();
+
+            startWinW = layoutParams.width;
+            initialPinchDist = Math.max(12f, dist);
+            anchorRatioX = Math.max(0f, Math.min(1f, (midX - layoutParams.x) / Math.max(1f, layoutParams.width)));
+            anchorRatioY = Math.max(0f, Math.min(1f, (midY - layoutParams.y) / Math.max(1f, layoutParams.height)));
+        }
 
         @Override
         public boolean onTouch(View v, MotionEvent event) {
-            if (layoutParams == null || windowManager == null || rootContainer == null) return false;
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    startWidth = layoutParams.width;
-                    startRawX = event.getRawX();
-                    startRawY = event.getRawY();
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    float dx = event.getRawX() - startRawX;
-                    float dy = event.getRawY() - startRawY;
-                    float delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy * 1.5f;
-                    int minW = Math.max(dp(160), Math.round(screenWidth * 0.38f));
-                    int maxW = Math.round(screenWidth * 0.96f);
-                    int newWidth = Math.max(minW, Math.min(maxW, Math.round(startWidth + delta)));
-                    int videoH = Math.round(newWidth * 9f / 16f);
-                    int newHeight = topBarHeightPx + videoH + bottomBarHeightPx;
+            if (layoutParams == null || windowManager == null || rootContainer == null) {
+                return false;
+            }
 
-                    layoutParams.width = newWidth;
-                    layoutParams.height = newHeight;
-                    if (layoutParams.x + newWidth > screenWidth) {
-                        layoutParams.x = Math.max(0, screenWidth - newWidth);
-                    }
-                    if (layoutParams.y + newHeight > screenHeight) {
-                        layoutParams.y = Math.max(0, screenHeight - newHeight);
-                    }
-                    windowManager.updateViewLayout(rootContainer, layoutParams);
+            int action = event.getActionMasked();
+            switch (action) {
+                case MotionEvent.ACTION_DOWN: {
+                    mode = MODE_DRAG;
+                    hasMoved = false;
+                    wasMultiTouch = false;
+                    startWinX = layoutParams.x;
+                    startWinY = layoutParams.y;
+                    startWinW = layoutParams.width;
+                    startTouchX = event.getRawX();
+                    startTouchY = event.getRawY();
                     return true;
+                }
+
+                case MotionEvent.ACTION_POINTER_DOWN: {
+                    if (event.getPointerCount() >= 2) {
+                        startPinchFromEvent(event);
+                    }
+                    return true;
+                }
+
+                case MotionEvent.ACTION_MOVE: {
+                    if (event.getPointerCount() >= 2) {
+                        if (mode != MODE_PINCH) {
+                            startPinchFromEvent(event);
+                            return true;
+                        }
+                        float x1 = screenX(event, 0);
+                        float y1 = screenY(event, 0);
+                        float x2 = screenX(event, 1);
+                        float y2 = screenY(event, 1);
+                        float dist = (float) Math.hypot(x2 - x1, y2 - y1);
+                        float midX = (x1 + x2) / 2f;
+                        float midY = (y1 + y2) / 2f;
+
+                        float scale = dist / Math.max(12f, initialPinchDist);
+                        int minW = Math.max(dp(140), Math.round(screenWidth * 0.35f));
+                        int maxW = Math.round(screenWidth * 0.96f);
+                        int newW = Math.max(minW, Math.min(maxW, Math.round(startWinW * scale)));
+                        int newH = Math.round(newW * 9f / 16f);
+
+                        int targetX = Math.round(midX - anchorRatioX * newW);
+                        int targetY = Math.round(midY - anchorRatioY * newH);
+                        int maxX = Math.max(0, screenWidth - newW);
+                        int maxY = Math.max(0, screenHeight - newH);
+
+                        layoutParams.width = newW;
+                        layoutParams.height = newH;
+                        layoutParams.x = Math.max(0, Math.min(maxX, targetX));
+                        layoutParams.y = Math.max(0, Math.min(maxY, targetY));
+                        windowManager.updateViewLayout(rootContainer, layoutParams);
+                        return true;
+                    }
+
+                    if (mode == MODE_DRAG && event.getPointerCount() == 1) {
+                        float dx = event.getRawX() - startTouchX;
+                        float dy = event.getRawY() - startTouchY;
+                        if (!hasMoved && Math.hypot(dx, dy) > dp(7)) {
+                            hasMoved = true;
+                            showCloseDropZone();
+                        }
+                        if (hasMoved) {
+                            int maxX = Math.max(0, screenWidth - layoutParams.width);
+                            int maxY = Math.max(0, screenHeight - layoutParams.height);
+                            layoutParams.x = Math.max(0, Math.min(maxX, startWinX + Math.round(dx)));
+                            layoutParams.y = Math.max(0, Math.min(maxY, startWinY + Math.round(dy)));
+                            windowManager.updateViewLayout(rootContainer, layoutParams);
+
+                            // Detectar si el usuario arrastró a la zona inferior central de cierre
+                            float rawX = event.getRawX();
+                            float rawY = event.getRawY();
+                            float winCenterX = layoutParams.x + (layoutParams.width / 2f);
+                            float winBottomY = layoutParams.y + layoutParams.height;
+                            boolean inHorizontalZone =
+                                Math.abs(rawX - (screenWidth / 2f)) <= dp(95)
+                                    || Math.abs(winCenterX - (screenWidth / 2f)) <= dp(95);
+                            boolean inBottomZone =
+                                rawY >= (screenHeight - dp(125))
+                                    || winBottomY >= (screenHeight - dp(90));
+                            updateCloseDropHighlight(inHorizontalZone && inBottomZone);
+                        }
+                    }
+                    return true;
+                }
+
+                case MotionEvent.ACTION_POINTER_UP: {
+                    int remaining = event.getPointerCount() - 1;
+                    if (remaining == 1) {
+                        int upIndex = event.getActionIndex();
+                        int remainIndex = upIndex == 0 ? 1 : 0;
+                        mode = MODE_DRAG;
+                        hasMoved = true;
+                        wasMultiTouch = true;
+                        startWinX = layoutParams.x;
+                        startWinY = layoutParams.y;
+                        startTouchX = screenX(event, remainIndex);
+                        startTouchY = screenY(event, remainIndex);
+                    }
+                    return true;
+                }
+
+                case MotionEvent.ACTION_UP: {
+                    boolean shouldClose = mode == MODE_DRAG && hasMoved && isHoveringCloseZone;
+                    boolean shouldMaximize = mode == MODE_DRAG && !hasMoved && !wasMultiTouch;
+                    mode = MODE_NONE;
+                    hideCloseDropZone();
+
+                    if (shouldClose) {
+                        closeOverlayAndSync();
+                    } else if (shouldMaximize) {
+                        maximizeIntoApp();
+                    }
+                    return true;
+                }
+
+                case MotionEvent.ACTION_CANCEL: {
+                    mode = MODE_NONE;
+                    hideCloseDropZone();
+                    return true;
+                }
             }
             return false;
         }
@@ -474,10 +601,12 @@ public class FloatingVideoService extends Service {
 
     private void maximizeIntoApp() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-        holder.activeMode = "none";
-        holder.handoffFromOverlay = false;
-        holder.notifySeekSync(holder.videoId, holder.currentTimeSec, holder.isPlaying);
-        holder.notifyTransportAction("maximize", holder.videoId, holder.currentTimeSec);
+        holder.handoffFromOverlay = true;
+        // Pausamos el audio del overlay justo al abrir la app para evitar doble sonido;
+        // mantenemos activeMode="overlay" hasta que MainActivity.onResume() tome el relevo y sincronice el segundo exacto.
+        if (webView != null) {
+            webView.evaluateJavascript("if(window.__ytFloatPause){window.__ytFloatPause();}", null);
+        }
 
         Intent openIntent = new Intent(this, MainActivity.class);
         openIntent.setFlags(
@@ -487,9 +616,16 @@ public class FloatingVideoService extends Service {
         );
         startActivity(openIntent);
 
-        removeOverlayView();
-        stopForegroundCompat();
-        stopSelf();
+        // Respaldo por si MainActivity tardara o fuera recreada desde cero
+        mainHandler.postDelayed(() -> {
+            if ("overlay".equals(PlaybackStateHolder.getInstance().activeMode)) {
+                PlaybackStateHolder.getInstance().activeMode = "none";
+                hideCloseDropZone();
+                removeOverlayView();
+                stopForegroundCompat();
+                stopSelf();
+            }
+        }, 700);
     }
 
     private void closeOverlayAndSync() {
@@ -500,6 +636,7 @@ public class FloatingVideoService extends Service {
         holder.notifySeekSync(holder.videoId, holder.currentTimeSec, false);
         holder.notifyTransportAction("close", holder.videoId, holder.currentTimeSec);
 
+        hideCloseDropZone();
         removeOverlayView();
         stopForegroundCompat();
         stopSelf();
@@ -520,6 +657,7 @@ public class FloatingVideoService extends Service {
         }
         viewAttached = false;
         rootContainer = null;
+        gestureOverlay = null;
     }
 
     private void createNotificationChannel() {
@@ -564,7 +702,7 @@ public class FloatingVideoService extends Service {
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle(holder.title.isEmpty() ? "YT Content 2" : holder.title)
-            .setContentText("Ventana flotante activa")
+            .setContentText("Toca para volver al reproductor")
             .setContentIntent(contentPending)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cerrar", stopPending)
             .setOnlyAlertOnce(true)
@@ -599,6 +737,7 @@ public class FloatingVideoService extends Service {
             } catch (Exception ignored) {}
             screenOffRegistered = false;
         }
+        hideCloseDropZone();
         removeOverlayView();
         if ("overlay".equals(PlaybackStateHolder.getInstance().activeMode)) {
             PlaybackStateHolder.getInstance().activeMode = "none";

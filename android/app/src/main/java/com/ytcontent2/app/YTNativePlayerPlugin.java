@@ -236,7 +236,8 @@ public class YTNativePlayerPlugin extends Plugin {
         Context ctx = getContext();
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         holder.clearBackgroundTransition();
-        boolean hadNativeActive = !"none".equals(holder.activeMode);
+        String previousMode = holder.activeMode;
+        boolean hadNativeActive = !"none".equals(previousMode);
         holder.handoffFromOverlay = false;
 
         if (hadNativeActive) {
@@ -245,6 +246,9 @@ public class YTNativePlayerPlugin extends Plugin {
             holder.activeMode = "none";
             if (holder.hasActiveVideo && !holder.videoId.isEmpty()) {
                 emitSeekSync(holder.videoId, holder.currentTimeSec, holder.isPlaying);
+                if ("overlay".equals(previousMode)) {
+                    emitTransportAction("maximize", holder.videoId, holder.currentTimeSec);
+                }
             }
         }
     }
