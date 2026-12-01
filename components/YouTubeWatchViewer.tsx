@@ -43,6 +43,7 @@ import {
   GripVertical,
   MoreVertical,
   RefreshCw,
+  Pin,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -73,6 +74,8 @@ import { MobileReproductorSkin } from '@/components/skins/MobileReproductorSkin'
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { formatDuration, parseDurationTextToSeconds } from '@/lib/youtube';
 import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
+import { FormattedYouTubeText } from '@/components/FormattedYouTubeText';
+import { extractChaptersFromDescription } from '@/lib/youtube-text';
 import { useNativeAndroidPlaybackSync } from '@/lib/useNativeAndroidPlaybackSync';
 import { DefaultMobileBottomFabs, DefaultMobilePipOverlay } from './DefaultMobileWatchControls';
 import { FloatingPipRect, clampPipRect, getDefaultPipRect } from '@/lib/floating-pip';
@@ -105,71 +108,72 @@ function playlistItemToSearchResult(item: PlaylistItem): YouTubeSearchResultItem
   };
 }
 
-// Función auxiliar para formatear texto de descripción con enlaces interactivos
-function renderFormattedDescription(text: string) {
+// Función auxiliar para formatear texto de descripción con enlaces interactivos completos y capítulos clicables
+function renderFormattedDescription(
+  text: string,
+  onSeekToTime?: (seconds: number) => void
+) {
   if (!text) return 'Sin descripción detallada disponible para este video.';
 
-  // Expresión regular para detectar URLs (http, https, www)
-  const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
-
   const lines = text.split('\n');
+  const chapters = extractChaptersFromDescription(text);
 
   return (
-    <div className="space-y-1.5 font-sans leading-relaxed text-[14px] text-[#0F0F0F] dark:text-[#F1F1F1] select-text">
-      {lines.map((line, lineIdx) => {
-        if (!line.trim()) {
-          return <div key={lineIdx} className="h-2" />;
-        }
+    <div className="space-y-3 font-sans leading-relaxed text-[14px] text-[#0F0F0F] dark:text-[#F1F1F1] select-text">
+      {chapters.length > 0 && onSeekToTime && (
+        <div className="rounded-lg border border-black/[0.08] dark:border-white/10 bg-white/80 dark:bg-[#1F1F1F] p-2.5 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#606060] dark:text-[#AAAAAA]">
+              <Clock className="h-3 w-3 text-[#065FD4] dark:text-[#3EA6FF]" />
+              <span>Capítulos ({chapters.length})</span>
+            </span>
+            <span className="text-[10px] text-[#606060] dark:text-[#888888]">
+              Toca un minuto para saltar
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-56 overflow-y-auto pr-0.5">
+            {chapters.map((chapter) => (
+              <button
+                key={`${chapter.seconds}-${chapter.timeText}`}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSeekToTime(chapter.seconds);
+                }}
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-[#F2F2F2] dark:hover:bg-[#2C2C2C] transition-colors cursor-pointer group"
+                title={`Ir a ${chapter.timeText} - ${chapter.title}`}
+              >
+                <span className="shrink-0 rounded bg-[#DEF1FF] dark:bg-[#263850] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#065FD4] dark:text-[#3EA6FF] group-hover:underline">
+                  {chapter.timeText}
+                </span>
+                <span className="truncate text-[#0F0F0F] dark:text-[#F1F1F1] font-medium">
+                  {chapter.title}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
-        const parts = line.split(urlRegex);
+      <div className="space-y-1.5">
+        {lines.map((line, lineIdx) => {
+          if (!line.trim()) {
+            return <div key={lineIdx} className="h-2" />;
+          }
 
-        return (
-          <p key={lineIdx} className="break-words">
-            {parts.map((part, partIdx) => {
-              if (part.match(urlRegex)) {
-                const href = part.startsWith('www.') ? `https://${part}` : part;
-                return (
-                  <a
-                    key={partIdx}
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#065FD4] dark:text-[#3EA6FF] font-normal hover:underline inline-flex items-center gap-0.5 mx-0.5 cursor-pointer"
-                  >
-                    <span>{part}</span>
-                    <ExternalLink className="h-2.5 w-2.5 inline-block opacity-70" />
-                  </a>
-                );
-              }
-
-              // Detectar timestamps como 02:15 o 1:20:45
-              const timestampRegex = /\b(\d{1,2}:\d{2}(?::\d{2})?)\b/g;
-              if (timestampRegex.test(part)) {
-                const subParts = part.split(timestampRegex);
-                return (
-                  <span key={partIdx}>
-                    {subParts.map((sub, sIdx) => {
-                      if (sub.match(timestampRegex)) {
-                        return (
-                          <span
-                            key={sIdx}
-                            className="text-[#065FD4] dark:text-[#3EA6FF] font-mono font-medium mx-0.5"
-                          >
-                            {sub}
-                          </span>
-                        );
-                      }
-                      return sub;
-                    })}
-                  </span>
-                );
-              }
-
-              return part;
-            })}
-          </p>
-        );
-      })}
+          return (
+            <p key={lineIdx} className="break-words">
+              <FormattedYouTubeText
+                text={line}
+                detectTimestamps
+                onTimestampClick={onSeekToTime}
+                showExternalIcon
+                linkClassName="text-[#065FD4] dark:text-[#3EA6FF] font-normal hover:underline break-all mx-0.5 cursor-pointer"
+              />
+            </p>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -390,6 +394,7 @@ export function YouTubeWatchViewer({
   const desktopPlayerWrapperRef = useRef<HTMLDivElement | null>(null);
   const desktopYtPlayerRef = useRef<YTPlayerInstance | null>(null);
   const desktopLoadedVideoIdRef = useRef<string | null>(null);
+  const pendingDesktopSeekRef = useRef<number | null>(null);
   const [desktopYtReady, setDesktopYtReady] = useState(false);
   const [isDefaultPlaying, setIsDefaultPlaying] = useState(true);
   const [relatedFilter, setRelatedFilter] = useState<'all' | 'channel'>('all');
@@ -400,7 +405,30 @@ export function YouTubeWatchViewer({
     setPrevMobileWatchVideoId(currentVideo.id);
     setIsMobilePauExpanded(false);
     setIsMobileCommentsExpanded(false);
+    pendingDesktopSeekRef.current = null;
   }
+
+  const handleSeekToTimestamp = (seconds: number) => {
+    const safeSec = Math.max(0, Math.floor(seconds));
+    pendingDesktopSeekRef.current = safeSec;
+    const player = desktopYtPlayerRef.current;
+    if (player && desktopYtReady && typeof player.seekTo === 'function') {
+      try {
+        player.seekTo(safeSec, true);
+        player.playVideo?.();
+        setIsDefaultPlaying(true);
+        pendingDesktopSeekRef.current = null;
+      } catch {
+        // se reintentará en onReady si aún está cargando
+      }
+    }
+    if (!isDefaultMobilePortraitExpanded && !isDefaultMobileFullscreen && desktopPlayerWrapperRef.current) {
+      const rect = desktopPlayerWrapperRef.current.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > window.innerHeight) {
+        desktopPlayerWrapperRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+  };
 
   const [defaultPipRect, setDefaultPipRect] = useState<FloatingPipRect | null>(null);
   const prevDefaultMinimizedRef = useRef(isDefaultMobileMinimized);
@@ -490,6 +518,17 @@ export function YouTubeWatchViewer({
               desktopLoadedVideoIdRef.current !== initialId
             ) {
               desktopYtPlayerRef.current?.loadVideoById?.(desktopLoadedVideoIdRef.current);
+            }
+            if (pendingDesktopSeekRef.current !== null) {
+              const target = pendingDesktopSeekRef.current;
+              pendingDesktopSeekRef.current = null;
+              try {
+                event.target?.seekTo?.(target, true);
+                event.target?.playVideo?.();
+                setIsDefaultPlaying(true);
+              } catch {
+                // ignore
+              }
             }
           },
           onStateChange: (event) => {
@@ -727,8 +766,13 @@ export function YouTubeWatchViewer({
         return 0;
       });
     }
-    // 'top': Principales / Destacados por número de 'me gusta'
-    return list.sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0));
+    // 'top': Comentario fijado primero, luego Principales / Destacados por número de 'me gusta'
+    return list.sort((a, b) => {
+      if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+        return a.isPinned ? -1 : 1;
+      }
+      return (b.likeCount || 0) - (a.likeCount || 0);
+    });
   }, [comments, commentsSortBy]);
 
   // Suma de hilos principales + respuestas anidadas y conteo oficial total de YouTube
@@ -2220,7 +2264,7 @@ export function YouTubeWatchViewer({
                   isDescExpanded ? 'max-h-none overflow-visible' : 'max-h-16 overflow-hidden'
                 }`}
               >
-                {renderFormattedDescription(descriptionText)}
+                {renderFormattedDescription(descriptionText, handleSeekToTimestamp)}
               </div>
             </div>
 
@@ -2698,7 +2742,13 @@ export function YouTubeWatchViewer({
                             </div>
 
                             <div className="flex-1 space-y-1 min-w-0">
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {comment.isPinned && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-black/[0.06] dark:bg-white/10 px-2 py-0.5 text-[10px] font-medium text-[#606060] dark:text-[#CCCCCC]">
+                                    <Pin className="h-2.5 w-2.5" />
+                                    <span>Fijado</span>
+                                  </span>
+                                )}
                                 <span className="text-[13px] font-medium text-[#0F0F0F] dark:text-[#F1F1F1] truncate">
                                   {comment.authorName}
                                 </span>
@@ -2707,8 +2757,13 @@ export function YouTubeWatchViewer({
                                 </span>
                               </div>
 
-                              <p className="text-[14px] text-[#0F0F0F] dark:text-[#F1F1F1] leading-[20px] whitespace-pre-wrap">
-                                {comment.text}
+                              <p className="text-[14px] text-[#0F0F0F] dark:text-[#F1F1F1] leading-[20px] whitespace-pre-wrap break-words">
+                                <FormattedYouTubeText
+                                  text={comment.text}
+                                  detectTimestamps
+                                  onTimestampClick={handleSeekToTimestamp}
+                                  showExternalIcon
+                                />
                               </p>
 
                               <div className="flex items-center gap-4 text-[12px] text-[#606060] dark:text-[#AAAAAA] pt-1">
@@ -2767,8 +2822,13 @@ export function YouTubeWatchViewer({
                                       </span>
                                     </div>
 
-                                    <p className="text-[13px] text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed whitespace-pre-wrap">
-                                      {reply.text}
+                                    <p className="text-[13px] text-[#0F0F0F] dark:text-[#F1F1F1] leading-relaxed whitespace-pre-wrap break-words">
+                                      <FormattedYouTubeText
+                                        text={reply.text}
+                                        detectTimestamps
+                                        onTimestampClick={handleSeekToTimestamp}
+                                        showExternalIcon
+                                      />
                                     </p>
 
                                     <div className="flex items-center gap-1.5 text-[11px] text-[#606060] dark:text-[#AAAAAA] pt-0.5">
