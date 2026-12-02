@@ -31,6 +31,15 @@ public class NativeYouTubeExtractor {
     private static volatile String cachedVisitorData = "";
     private static volatile long visitorFetchedAtMs = 0L;
 
+    private static final String[] PIPED_HOSTS = new String[] {
+        "https://pipedapi.kavin.rocks",
+        "https://api.piped.private.coffee",
+        "https://pipedapi.ducks.party",
+        "https://pipedapi.adminforge.de",
+        "https://pipedapi.leptons.xyz",
+        "https://pipedapi.owo.si"
+    };
+
     public static class TrackInfo {
         public final String trackId;
         public final String languageCode;
@@ -59,19 +68,22 @@ public class NativeYouTubeExtractor {
         public final String mimeType;
         public final String trackId;
         public final long contentLength;
+        public final boolean isHls;
 
         public ResolvedStream(
             String url,
             String userAgent,
             String mimeType,
             String trackId,
-            long contentLength
+            long contentLength,
+            boolean isHls
         ) {
             this.url = url;
             this.userAgent = userAgent;
             this.mimeType = mimeType;
             this.trackId = trackId;
             this.contentLength = contentLength;
+            this.isHls = isHls;
         }
     }
 
@@ -84,6 +96,7 @@ public class NativeYouTubeExtractor {
         final boolean isOriginal;
         final int bitrate;
         final boolean isMp4;
+        final boolean isHls;
         final long contentLength;
         final String userAgent;
 
@@ -96,6 +109,7 @@ public class NativeYouTubeExtractor {
             boolean isOriginal,
             int bitrate,
             boolean isMp4,
+            boolean isHls,
             long contentLength,
             String userAgent
         ) {
@@ -107,6 +121,7 @@ public class NativeYouTubeExtractor {
             this.isOriginal = isOriginal;
             this.bitrate = bitrate;
             this.isMp4 = isMp4;
+            this.isHls = isHls;
             this.contentLength = contentLength;
             this.userAgent = userAgent;
         }
@@ -217,6 +232,13 @@ public class NativeYouTubeExtractor {
         return Collections.emptyList();
     }
 
+    public static void prefetch(String videoId, String requestedTrackId) {
+        if (videoId == null || videoId.trim().isEmpty()) {
+            return;
+        }
+        resolveStream(videoId.trim(), requestedTrackId, false);
+    }
+
     public static ResolvedStream resolveStream(
         String videoId,
         String requestedTrackId,
@@ -256,13 +278,25 @@ public class NativeYouTubeExtractor {
 
         if (matched.isEmpty()) {
             if (hasSpecificReq) {
-                return null;
+                // Si se pidió idioma específico y solo hay HLS general, caer a los disponibles solo si no hay pista específica
+                for (CandidateFormat c : entry.candidates) {
+                    if (!c.isHls && c.isOriginal) {
+                        matched.add(c);
+                    }
+                }
+                if (matched.isEmpty()) {
+                    return null;
+                }
+            } else {
+                matched.addAll(entry.candidates);
             }
-            matched.addAll(entry.candidates);
         }
 
-        // Preferir audio/mp4 (AAC) por compatibilidad nativa de ExoPlayer y mayor bitrate
+        // Preferir audio directo no-HLS (audio/mp4 AAC primero, luego bitrate más alto), y HLS como respaldo sólido
         Collections.sort(matched, (a, b) -> {
+            if (a.isHls != b.isHls) {
+                return a.isHls ? 1 : -1;
+            }
             if (a.isMp4 != b.isMp4) {
                 return b.isMp4 ? 1 : -1;
             }
@@ -275,7 +309,8 @@ public class NativeYouTubeExtractor {
             best.userAgent,
             best.mimeType,
             best.trackId,
-            best.contentLength
+            best.contentLength,
+            best.isHls
         );
     }
 
@@ -320,13 +355,25 @@ public class NativeYouTubeExtractor {
         for (ClientSpec spec : order) {
             ExtractionCacheEntry fetched = fetchFromInnertubeClient(videoId, spec, visitorData);
             if (fetched != null && !fetched.candidates.isEmpty()) {
-                if (bestEntry == null || fetched.tracks.size() > bestEntry.tracks.size()) {
+                boolean bestOnlyHls = bestEntry != null && hasOnlyHls(bestEntry.candidates);
+                boolean fetchedOnlyHls = hasOnlyHls(fetched.candidates);
+
+                if (bestEntry == null
+                    || (bestOnlyHls && !fetchedOnlyHls)
+                    || (bestOnlyHls == fetchedOnlyHls && fetched.tracks.size() > bestEntry.tracks.size())) {
                     bestEntry = fetched;
                 }
-                // Si ya encontró múltiples pistas (ej. Original + Español + Inglés), usar de inmediato
-                if (bestEntry.tracks.size() > 1) {
+                // Si ya encontró audio directo (no solo HLS) con múltiples pistas, terminar de inmediato
+                if (!hasOnlyHls(bestEntry.candidates) && bestEntry.tracks.size() > 1) {
                     break;
                 }
+            }
+        }
+
+        if (bestEntry == null || bestEntry.candidates.isEmpty()) {
+            ExtractionCacheEntry pipedEntry = fetchFromPipedFallback(videoId);
+            if (pipedEntry != null && !pipedEntry.candidates.isEmpty()) {
+                bestEntry = pipedEntry;
             }
         }
 
@@ -334,6 +381,13 @@ public class NativeYouTubeExtractor {
             VIDEO_CACHE.put(videoId, bestEntry);
         }
         return bestEntry;
+    }
+
+    private static boolean hasOnlyHls(List<CandidateFormat> candidates) {
+        for (CandidateFormat c : candidates) {
+            if (!c.isHls) return false;
+        }
+        return true;
     }
 
     private static String ensureVisitorData() {
@@ -468,66 +522,85 @@ public class NativeYouTubeExtractor {
                 return null;
             }
 
-            JSONArray adaptiveFormats = streamingData.optJSONArray("adaptiveFormats");
-            if (adaptiveFormats == null || adaptiveFormats.length() == 0) {
-                return null;
-            }
-
             List<CandidateFormat> candidates = new ArrayList<>();
             boolean hasExplicitDefault = false;
 
-            for (int i = 0; i < adaptiveFormats.length(); i++) {
-                JSONObject fmt = adaptiveFormats.optJSONObject(i);
-                if (fmt == null) continue;
-                String mimeType = fmt.optString("mimeType", "");
-                if (!mimeType.startsWith("audio/")) continue;
+            JSONArray adaptiveFormats = streamingData.optJSONArray("adaptiveFormats");
+            if (adaptiveFormats != null) {
+                for (int i = 0; i < adaptiveFormats.length(); i++) {
+                    JSONObject fmt = adaptiveFormats.optJSONObject(i);
+                    if (fmt == null) continue;
+                    String mimeType = fmt.optString("mimeType", "");
+                    if (!mimeType.startsWith("audio/")) continue;
 
-                String streamUrl = fmt.optString("url", "");
-                if (streamUrl.isEmpty()) continue;
+                    String streamUrl = fmt.optString("url", "");
+                    if (streamUrl.isEmpty()) continue;
 
-                String xtags = fmt.optString("xtags", "");
-                if (xtags.contains("acont=descriptive")) continue;
+                    String xtags = fmt.optString("xtags", "");
+                    if (xtags.contains("acont=descriptive")) continue;
 
-                JSONObject audioTrack = fmt.optJSONObject("audioTrack");
-                String rawTrackId = audioTrack != null ? audioTrack.optString("id", "").trim() : "";
-                String rawDisplayName = audioTrack != null
-                    ? audioTrack.optString("displayName", "").trim()
-                    : "";
-                boolean audioIsDefault = audioTrack != null && audioTrack.optBoolean("audioIsDefault", false);
-                if (audioIsDefault) {
-                    hasExplicitDefault = true;
+                    JSONObject audioTrack = fmt.optJSONObject("audioTrack");
+                    String rawTrackId = audioTrack != null ? audioTrack.optString("id", "").trim() : "";
+                    String rawDisplayName = audioTrack != null
+                        ? audioTrack.optString("displayName", "").trim()
+                        : "";
+                    boolean audioIsDefault = audioTrack != null && audioTrack.optBoolean("audioIsDefault", false);
+                    if (audioIsDefault) {
+                        hasExplicitDefault = true;
+                    }
+
+                    String langCode = extractLangCode(rawTrackId, xtags);
+                    boolean isOriginal = audioIsDefault
+                        || xtags.contains("acont=original")
+                        || rawDisplayName.toLowerCase(Locale.ROOT).contains("original");
+
+                    String trackId = !rawTrackId.isEmpty()
+                        ? rawTrackId
+                        : (!langCode.isEmpty() ? langCode : "original");
+
+                    int bitrate = fmt.optInt("bitrate", 0);
+                    boolean isMp4 = mimeType.contains("audio/mp4");
+                    long contentLen = 0L;
+                    String clStr = fmt.optString("contentLength", "");
+                    if (!clStr.isEmpty()) {
+                        try {
+                            contentLen = Long.parseLong(clStr);
+                        } catch (NumberFormatException ignored) {}
+                    }
+
+                    candidates.add(
+                        new CandidateFormat(
+                            streamUrl,
+                            mimeType,
+                            trackId,
+                            langCode,
+                            rawDisplayName,
+                            isOriginal,
+                            bitrate,
+                            isMp4,
+                            false,
+                            contentLen,
+                            spec.userAgent
+                        )
+                    );
                 }
+            }
 
-                String langCode = extractLangCode(rawTrackId, xtags);
-                boolean isOriginal = audioIsDefault
-                    || xtags.contains("acont=original")
-                    || rawDisplayName.toLowerCase(Locale.ROOT).contains("original");
-
-                String trackId = !rawTrackId.isEmpty()
-                    ? rawTrackId
-                    : (!langCode.isEmpty() ? langCode : "original");
-
-                int bitrate = fmt.optInt("bitrate", 0);
-                boolean isMp4 = mimeType.contains("audio/mp4");
-                long contentLen = 0L;
-                String clStr = fmt.optString("contentLength", "");
-                if (!clStr.isEmpty()) {
-                    try {
-                        contentLen = Long.parseLong(clStr);
-                    } catch (NumberFormatException ignored) {}
-                }
-
+            // Respaldo HLS nativo (ej. cliente iOS o directos en vivo sin formatos progresivos directos)
+            String hlsManifestUrl = streamingData.optString("hlsManifestUrl", "").trim();
+            if (!hlsManifestUrl.isEmpty()) {
                 candidates.add(
                     new CandidateFormat(
-                        streamUrl,
-                        mimeType,
-                        trackId,
-                        langCode,
-                        rawDisplayName,
-                        isOriginal,
-                        bitrate,
-                        isMp4,
-                        contentLen,
+                        hlsManifestUrl,
+                        "application/x-mpegURL",
+                        "original",
+                        "",
+                        "Original (HLS)",
+                        true,
+                        128000,
+                        false,
+                        true,
+                        0L,
                         spec.userAgent
                     )
                 );
@@ -537,7 +610,7 @@ public class NativeYouTubeExtractor {
                 return null;
             }
 
-            // Si no había audioIsDefault explícito, marcar pistas sin "dubbed" o la primera como original
+            // Si no había audioIsDefault explícito, marcar primera pista como original
             if (!hasExplicitDefault) {
                 boolean marked = false;
                 for (CandidateFormat c : candidates) {
@@ -561,6 +634,7 @@ public class NativeYouTubeExtractor {
                                     true,
                                     c.bitrate,
                                     c.isMp4,
+                                    c.isHls,
                                     c.contentLength,
                                     c.userAgent
                                 )
@@ -573,53 +647,140 @@ public class NativeYouTubeExtractor {
                 }
             }
 
-            Map<String, TrackInfo> trackMap = new LinkedHashMap<>();
-            for (CandidateFormat c : candidates) {
-                TrackInfo existing = trackMap.get(c.trackId);
-                if (existing == null) {
-                    String formattedLabel = buildFriendlyLabel(c.languageCode, c.displayName, c.isOriginal);
-                    boolean spanish = isSpanishTrack(c.languageCode, formattedLabel);
-                    trackMap.put(
-                        c.trackId,
-                        new TrackInfo(
-                            c.trackId,
-                            c.languageCode.isEmpty() ? "und" : c.languageCode,
-                            formattedLabel,
-                            c.isOriginal,
-                            spanish
-                        )
-                    );
-                } else if (c.isOriginal && !existing.isOriginal) {
-                    String formattedLabel = buildFriendlyLabel(c.languageCode, existing.label, true);
-                    trackMap.put(
-                        c.trackId,
-                        new TrackInfo(
-                            existing.trackId,
-                            existing.languageCode,
-                            formattedLabel,
-                            true,
-                            existing.isSpanish
-                        )
-                    );
-                }
-            }
-
-            List<TrackInfo> trackList = new ArrayList<>(trackMap.values());
-            Collections.sort(trackList, new Comparator<TrackInfo>() {
-                @Override
-                public int compare(TrackInfo a, TrackInfo b) {
-                    if (a.isOriginal != b.isOriginal) return a.isOriginal ? -1 : 1;
-                    if (a.isSpanish != b.isSpanish) return a.isSpanish ? -1 : 1;
-                    return a.label.compareToIgnoreCase(b.label);
-                }
-            });
-
-            return new ExtractionCacheEntry(trackList, candidates);
+            return buildEntryFromCandidates(candidates);
         } catch (Exception ignored) {
             return null;
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    private static ExtractionCacheEntry fetchFromPipedFallback(String videoId) {
+        for (String host : PIPED_HOSTS) {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(host + "/streams/" + videoId);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(4500);
+                conn.setReadTimeout(4500);
+                conn.setRequestMethod("GET");
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+                int code = conn.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    continue;
+                }
+                String jsonText = readStream(conn.getInputStream());
+                JSONObject data = new JSONObject(jsonText);
+                JSONArray audioStreams = data.optJSONArray("audioStreams");
+                List<CandidateFormat> candidates = new ArrayList<>();
+
+                if (audioStreams != null) {
+                    for (int i = 0; i < audioStreams.length(); i++) {
+                        JSONObject s = audioStreams.optJSONObject(i);
+                        if (s == null) continue;
+                        String streamUrl = s.optString("url", "").trim();
+                        if (streamUrl.isEmpty()) continue;
+
+                        String mimeType = s.optString("mimeType", "audio/mp4");
+                        String trackId = s.optString("audioTrackId", "").trim();
+                        String locale = s.optString("audioTrackLocale", "").trim();
+                        String name = s.optString("audioTrackName", "").trim();
+                        String trackType = s.optString("audioTrackType", "").trim();
+                        boolean isOrig = "ORIGINAL".equalsIgnoreCase(trackType) || trackId.isEmpty();
+                        int bitrate = s.optInt("bitrate", 0);
+                        long cl = s.optLong("contentLength", 0L);
+
+                        candidates.add(
+                            new CandidateFormat(
+                                streamUrl,
+                                mimeType,
+                                !trackId.isEmpty() ? trackId : (!locale.isEmpty() ? locale : "original"),
+                                locale,
+                                name,
+                                isOrig,
+                                bitrate,
+                                mimeType.contains("mp4"),
+                                false,
+                                cl,
+                                "Mozilla/5.0"
+                            )
+                        );
+                    }
+                }
+
+                String hls = data.optString("hls", "").trim();
+                if (!hls.isEmpty()) {
+                    candidates.add(
+                        new CandidateFormat(
+                            hls,
+                            "application/x-mpegURL",
+                            "original",
+                            "",
+                            "Original (HLS)",
+                            true,
+                            128000,
+                            false,
+                            true,
+                            0L,
+                            "Mozilla/5.0"
+                        )
+                    );
+                }
+
+                if (!candidates.isEmpty()) {
+                    return buildEntryFromCandidates(candidates);
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        return null;
+    }
+
+    private static ExtractionCacheEntry buildEntryFromCandidates(List<CandidateFormat> candidates) {
+        Map<String, TrackInfo> trackMap = new LinkedHashMap<>();
+        for (CandidateFormat c : candidates) {
+            TrackInfo existing = trackMap.get(c.trackId);
+            if (existing == null) {
+                String formattedLabel = buildFriendlyLabel(c.languageCode, c.displayName, c.isOriginal);
+                boolean spanish = isSpanishTrack(c.languageCode, formattedLabel);
+                trackMap.put(
+                    c.trackId,
+                    new TrackInfo(
+                        c.trackId,
+                        c.languageCode.isEmpty() ? "und" : c.languageCode,
+                        formattedLabel,
+                        c.isOriginal,
+                        spanish
+                    )
+                );
+            } else if (c.isOriginal && !existing.isOriginal) {
+                String formattedLabel = buildFriendlyLabel(c.languageCode, existing.label, true);
+                trackMap.put(
+                    c.trackId,
+                    new TrackInfo(
+                        existing.trackId,
+                        existing.languageCode,
+                        formattedLabel,
+                        true,
+                        existing.isSpanish
+                    )
+                );
+            }
+        }
+
+        List<TrackInfo> trackList = new ArrayList<>(trackMap.values());
+        Collections.sort(trackList, new Comparator<TrackInfo>() {
+            @Override
+            public int compare(TrackInfo a, TrackInfo b) {
+                if (a.isOriginal != b.isOriginal) return a.isOriginal ? -1 : 1;
+                if (a.isSpanish != b.isSpanish) return a.isSpanish ? -1 : 1;
+                return a.label.compareToIgnoreCase(b.label);
+            }
+        });
+
+        return new ExtractionCacheEntry(trackList, candidates);
     }
 
     private static String extractLangCode(String rawTrackId, String xtags) {

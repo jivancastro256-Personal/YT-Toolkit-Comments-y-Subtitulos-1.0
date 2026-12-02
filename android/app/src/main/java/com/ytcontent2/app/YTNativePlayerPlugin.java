@@ -62,6 +62,7 @@ public class YTNativePlayerPlugin extends Plugin {
     private String dubTrackId = "";
     private String lastRequestedDubVideoId = "";
     private String lastRequestedDubTrackId = "";
+    private volatile String lastPrefetchedAudioKey = "";
     private final AtomicInteger dubLoadGen = new AtomicInteger(0);
     private boolean dubPrepared = false;
     private double dubPendingSeekSec = 0.0;
@@ -85,11 +86,13 @@ public class YTNativePlayerPlugin extends Plugin {
                 if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     screenOffAtMs = System.currentTimeMillis();
                     PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-                    if ("none".equals(holder.activeMode)
+                    if (holder.backgroundAudioEnabled
+                        && "none".equals(holder.activeMode)
                         && holder.hasActiveVideo
-                        && (holder.isPlaying || dubPendingPlaying)
+                        && (holder.isEffectivelyPlaying(2500L) || dubPendingPlaying)
                         && !holder.videoId.isEmpty()) {
-                        holder.isPlaying = true;
+                        acquireTransitionWakeLock();
+                        holder.markPlayingConfirmed();
                         handleEnterBackground(false);
                     }
                 }
@@ -135,6 +138,7 @@ public class YTNativePlayerPlugin extends Plugin {
         boolean hasPrev = Boolean.TRUE.equals(call.getBoolean("hasPrev", false));
         String audioTrackId = call.getString("audioTrackId", "");
         boolean floatingOverlayEnabled = Boolean.TRUE.equals(call.getBoolean("floatingOverlayEnabled", true));
+        boolean backgroundAudioEnabled = Boolean.TRUE.equals(call.getBoolean("backgroundAudioEnabled", true));
         boolean isMobileViewport = Boolean.TRUE.equals(call.getBoolean("isMobileViewport", false));
 
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
@@ -153,8 +157,19 @@ public class YTNativePlayerPlugin extends Plugin {
             hasPrev,
             audioTrackId,
             floatingOverlayEnabled,
+            backgroundAudioEnabled,
             isMobileViewport
         );
+
+        if (holder.hasActiveVideo && holder.isPlaying && holder.backgroundAudioEnabled && !holder.videoId.isEmpty()) {
+            String prefetchKey = holder.videoId + "|" + (holder.audioTrackId != null ? holder.audioTrackId : "");
+            if (!prefetchKey.equals(lastPrefetchedAudioKey)) {
+                lastPrefetchedAudioKey = prefetchKey;
+                final String targetVid = holder.videoId;
+                final String targetTrack = holder.audioTrackId;
+                bgExecutor.execute(() -> NativeYouTubeExtractor.prefetch(targetVid, targetTrack));
+            }
+        }
 
         if (stateChanged && "audio".equals(holder.activeMode)) {
             MediaPlaybackService.updateTrack(getContext());
@@ -416,10 +431,16 @@ public class YTNativePlayerPlugin extends Plugin {
         boolean notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
             || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
                 == PackageManager.PERMISSION_GRANTED;
+        boolean batteryUnrestricted = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            batteryUnrestricted = pm == null || pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+        }
 
         JSObject res = new JSObject();
         res.put("overlayGranted", overlayGranted);
         res.put("notificationsGranted", notificationsGranted);
+        res.put("batteryUnrestricted", batteryUnrestricted);
         res.put("androidSdk", Build.VERSION.SDK_INT);
         call.resolve(res);
     }
@@ -464,21 +485,46 @@ public class YTNativePlayerPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void openBatteryOptimizationSettings(PluginCall call) {
+    public void requestIgnoreBatteryOptimizations(PluginCall call) {
         Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(ctx.getPackageName())) {
+                try {
+                    Intent directIntent = new Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + ctx.getPackageName())
+                    );
+                    directIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(directIntent);
+                    call.resolve();
+                    return;
+                } catch (Exception ignored) {}
+            }
+        }
+        openBatterySettingsFallback(ctx);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openBatteryOptimizationSettings(PluginCall call) {
+        openBatterySettingsFallback(getContext());
+        call.resolve();
+    }
+
+    private void openBatterySettingsFallback(Context ctx) {
         try {
-            Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.parse("package:" + ctx.getPackageName()));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(intent);
         } catch (Exception e) {
             try {
-                Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                fallback.setData(Uri.parse("package:" + ctx.getPackageName()));
-                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(fallback);
+                Intent listIntent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                listIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(listIntent);
             } catch (Exception ignored) {}
         }
-        call.resolve();
     }
 
     @PluginMethod
@@ -542,8 +588,33 @@ public class YTNativePlayerPlugin extends Plugin {
         call.resolve();
     }
 
+    private void acquireTransitionWakeLock() {
+        try {
+            PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                PowerManager.WakeLock wl = pm.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK,
+                    "YTContent2:ScreenOffTransitionLock"
+                );
+                wl.setReferenceCounted(false);
+                wl.acquire(4500L);
+            }
+        } catch (Exception ignored) {}
+    }
+
     public void onAppPause() {
-        PlaybackStateHolder.getInstance().markBackgroundTransition();
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        holder.markBackgroundTransition();
+        if (!isScreenInteractive()
+            && holder.backgroundAudioEnabled
+            && "none".equals(holder.activeMode)
+            && holder.hasActiveVideo
+            && !holder.videoId.isEmpty()
+            && (holder.isEffectivelyPlaying(2500L) || dubPendingPlaying)) {
+            acquireTransitionWakeLock();
+            holder.markPlayingConfirmed();
+            handleEnterBackground(false);
+        }
     }
 
     public void onAppUserLeaveHint() {
@@ -557,7 +628,7 @@ public class YTNativePlayerPlugin extends Plugin {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         if (!appInBackground || "none".equals(holder.activeMode)) {
             appInBackground = true;
-            boolean recentlyTurnedScreenOff = (System.currentTimeMillis() - screenOffAtMs) < 2500L;
+            boolean recentlyTurnedScreenOff = (System.currentTimeMillis() - screenOffAtMs) < 3500L;
             boolean preferOverlay = userLeftApp && !recentlyTurnedScreenOff && isScreenInteractive();
             handleEnterBackground(preferOverlay);
         }
@@ -597,7 +668,9 @@ public class YTNativePlayerPlugin extends Plugin {
 
     private void handleEnterBackground(boolean preferOverlayForSkin1) {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-        if (!holder.hasActiveVideo || holder.videoId.isEmpty() || !holder.isPlaying) {
+        if (!holder.hasActiveVideo
+            || holder.videoId.isEmpty()
+            || (!holder.isEffectivelyPlaying(2500L) && !dubPendingPlaying)) {
             return;
         }
         if (!"none".equals(holder.activeMode)) {
@@ -620,8 +693,9 @@ public class YTNativePlayerPlugin extends Plugin {
             MediaPlaybackService.stop(ctx);
             holder.activeMode = "overlay";
             FloatingVideoService.start(ctx);
-        } else {
+        } else if (holder.backgroundAudioEnabled) {
             FloatingVideoService.stop(ctx);
+            holder.markPlayingConfirmed();
             holder.activeMode = "audio";
             MediaPlaybackService.start(ctx, false);
         }

@@ -30,7 +30,11 @@ import {
   X,
   Smartphone,
   Monitor,
+  BatteryCharging,
+  Volume2,
+  ShieldCheck,
 } from 'lucide-react';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   AppErrorLogRecord,
   CustomAiProviderPublicItem,
@@ -55,6 +59,7 @@ import {
   getNativePermissionStatus,
   requestNativeOverlayPermission,
   requestNativeNotificationPermission,
+  requestNativeBatteryUnrestricted,
   openNativeBatterySettings,
   openNativeFloatingWindow,
   type NativePermissionStatus,
@@ -189,12 +194,44 @@ export function SettingsDashboardView({
     const insideApk = isCapacitorAndroid();
     setIsAndroidApk(insideApk);
     if (!insideApk) return;
+    let mounted = true;
+    let removeAppState: (() => Promise<void>) | null = null;
     void refreshAndroidPermissions();
-    const onFocus = () => {
-      void refreshAndroidPermissions();
+
+    const onFocusOrVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void refreshAndroidPermissions();
+      }
     };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    void (async () => {
+      try {
+        const handle = await CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+          if (mounted && isActive) {
+            void refreshAndroidPermissions();
+          }
+        });
+        if (!mounted) {
+          void handle.remove();
+        } else {
+          removeAppState = () => handle.remove();
+        }
+      } catch {
+        // ignore outside Capacitor runtime
+      }
+    })();
+
+    return () => {
+      mounted = false;
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      if (removeAppState) {
+        void removeAppState();
+      }
+    };
   }, [refreshAndroidPermissions]);
 
   // Estado de Proveedores de IA (servidor)
@@ -258,6 +295,10 @@ export function SettingsDashboardView({
   const [mobileSkinFeedback, setMobileSkinFeedback] = useState<string | null>(null);
   const [defaultMobileFloatingPip, setDefaultMobileFloatingPip] = useSupabaseSettingBoolean(
     'yt_default_mobile_floating_pip',
+    true
+  );
+  const [defaultMobileScreenOffAudio, setDefaultMobileScreenOffAudio] = useSupabaseSettingBoolean(
+    'yt_default_mobile_screen_off_audio',
     true
   );
 
@@ -1862,6 +1903,191 @@ export function SettingsDashboardView({
               </button>
             </div>
 
+            {/* Switch: Audio continuo con pantalla apagada (Vista Original móvil) */}
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-neutral-200/80 dark:border-white/10 bg-neutral-50/70 dark:bg-[#121212] p-4">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5">
+                  <Volume2 className="h-3.5 w-3.5 text-[#FF0000]" />
+                  <span>Audio continuo con pantalla apagada (Vista Original móvil)</span>
+                </p>
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
+                  Mantiene reproduciendo solo el audio en segundo plano cuando apagas la pantalla con el botón de encendido, tanto desde el reproductor normal como desde la ventana flotante.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={defaultMobileScreenOffAudio}
+                aria-label="Activar audio continuo con pantalla apagada en vista móvil por defecto"
+                onClick={() => setDefaultMobileScreenOffAudio(!defaultMobileScreenOffAudio)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  defaultMobileScreenOffAudio
+                    ? 'bg-[#0F0F0F] dark:bg-[#CC0000]'
+                    : 'bg-neutral-300 dark:bg-[#303030]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    defaultMobileScreenOffAudio ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Switch: Batería Sin restricciones (Verificación global de Android) */}
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-neutral-200/80 dark:border-white/10 bg-neutral-50/70 dark:bg-[#121212] p-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] flex items-center gap-1.5">
+                    <BatteryCharging className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Batería: Sin restricciones (Segundo plano)</span>
+                  </p>
+                  {isAndroidApk && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                        androidPerms?.batteryUnrestricted
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {androidPerms?.batteryUnrestricted ? 'Sin restricciones activo' : 'Pendiente'}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
+                  Activa este interruptor para pedir a Android excluir YT Content 2 del ahorro de batería (<strong className="text-[#0F0F0F] dark:text-[#F1F1F1]">Sin restricciones</strong>) y evitar cortes tras apagar la pantalla.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(isAndroidApk && androidPerms?.batteryUnrestricted)}
+                aria-label="Activar batería sin restricciones en Android"
+                onClick={() => {
+                  if (!isAndroidApk) {
+                    setAndroidApkMessage('Disponible al abrir la app desde el APK Android YT Content 2.');
+                    setTimeout(() => setAndroidApkMessage(null), 4000);
+                    return;
+                  }
+                  if (androidPerms?.batteryUnrestricted) {
+                    void openNativeBatterySettings();
+                  } else {
+                    void requestNativeBatteryUnrestricted().then(() => {
+                      setTimeout(() => void refreshAndroidPermissions(), 700);
+                    });
+                  }
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  isAndroidApk && androidPerms?.batteryUnrestricted
+                    ? 'bg-[#0F0F0F] dark:bg-[#CC0000]'
+                    : 'bg-neutral-300 dark:bg-[#303030]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    isAndroidApk && androidPerms?.batteryUnrestricted
+                      ? 'translate-x-6'
+                      : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Verificación global de segundo plano y pantalla apagada */}
+            <div className="rounded-xl border border-neutral-200/80 dark:border-white/10 bg-white dark:bg-[#141414] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#0F0F0F] dark:text-[#F1F1F1]" />
+                  <p className="text-xs font-bold text-[#0F0F0F] dark:text-white">
+                    Verificación global · Audio con pantalla apagada
+                  </p>
+                </div>
+                <span className="text-[11px] font-medium text-[#606060] dark:text-[#AAAAAA]">
+                  {isAndroidApk
+                    ? 'Estado en tiempo real del dispositivo'
+                    : 'Vista previa de requisitos del APK'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-neutral-50 dark:bg-[#1C1C1C] px-3 py-2">
+                  <span className="text-[#0F0F0F] dark:text-[#E5E5E5] font-medium">
+                    1. Audio con pantalla apagada
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      defaultMobileScreenOffAudio
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
+                    }`}
+                  >
+                    {defaultMobileScreenOffAudio ? 'Activado' : 'Desactivado'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-neutral-50 dark:bg-[#1C1C1C] px-3 py-2">
+                  <span className="text-[#0F0F0F] dark:text-[#E5E5E5] font-medium">
+                    2. Vista móvil por defecto
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      mobileSkins.length === 0 ||
+                      mobileSkins.find((s) => s.isActive)?.id === 'default'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
+                    }`}
+                  >
+                    {mobileSkins.length === 0 ||
+                    mobileSkins.find((s) => s.isActive)?.id === 'default'
+                      ? 'Vista Original'
+                      : 'Usando Skin'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-neutral-50 dark:bg-[#1C1C1C] px-3 py-2">
+                  <span className="text-[#0F0F0F] dark:text-[#E5E5E5] font-medium">
+                    3. Batería Sin restricciones
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      isAndroidApk && androidPerms?.batteryUnrestricted
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
+                    }`}
+                  >
+                    {!isAndroidApk
+                      ? 'Requiere APK'
+                      : androidPerms?.batteryUnrestricted
+                      ? 'Sin restricciones'
+                      : 'Pendiente'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-neutral-50 dark:bg-[#1C1C1C] px-3 py-2">
+                  <span className="text-[#0F0F0F] dark:text-[#E5E5E5] font-medium">
+                    4. Notificaciones y Flotante
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      isAndroidApk &&
+                      androidPerms?.notificationsGranted &&
+                      androidPerms?.overlayGranted
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
+                    }`}
+                  >
+                    {!isAndroidApk
+                      ? 'Requiere APK'
+                      : androidPerms?.notificationsGranted && androidPerms?.overlayGranted
+                      ? 'Listo'
+                      : 'Revisar permisos'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
             {isAndroidApk ? (
               <div className="divide-y divide-neutral-100 dark:divide-white/10 pt-1">
                 <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1921,10 +2147,10 @@ export function SettingsDashboardView({
                 <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
-                      Optimización de batería y prueba rápida
+                      Ajustes del sistema (Batería) y prueba flotante
                     </p>
                     <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
-                      Evita que Android cierre el audio tras varios minutos con pantalla apagada.
+                      Si el sistema no aplica &ldquo;Sin restricciones&rdquo; automático, abre Información de app &gt; Batería &gt; Sin restricciones.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1933,7 +2159,7 @@ export function SettingsDashboardView({
                       onClick={() => void openNativeBatterySettings()}
                       className="rounded-full bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:border dark:border-white/10 dark:bg-[#272727] dark:hover:bg-[#3F3F3F] px-3.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
                     >
-                      Ajustar batería
+                      Ajustar batería manual
                     </button>
                     <button
                       type="button"
@@ -1963,8 +2189,15 @@ export function SettingsDashboardView({
                 )}
               </div>
             ) : (
-              <div className="rounded-xl border border-neutral-200 dark:border-white/10 bg-[#F9F9F9] dark:bg-[#121212] p-3.5 text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
-                Cuando instales el APK <strong className="text-[#0F0F0F] dark:text-white">YT Content 2</strong> en tu celular (generado desde GitHub Actions), aquí podrás activar con un toque el permiso de ventana flotante libre, notificaciones en segundo plano y exclusión de ahorro de batería.
+              <div className="rounded-xl border border-neutral-200 dark:border-white/10 bg-[#F9F9F9] dark:bg-[#121212] p-3.5 text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed space-y-1.5">
+                <p>
+                  Cuando instales el APK <strong className="text-[#0F0F0F] dark:text-white">YT Content 2</strong> en tu celular (generado desde GitHub Actions), aquí podrás activar con un toque el permiso de ventana flotante libre, notificaciones en segundo plano y batería en modo <strong className="text-[#0F0F0F] dark:text-white">Sin restricciones</strong>.
+                </p>
+                {androidApkMessage && (
+                  <p className="text-xs font-medium text-[#0F0F0F] dark:text-[#F1F1F1]">
+                    {androidApkMessage}
+                  </p>
+                )}
               </div>
             )}
           </section>

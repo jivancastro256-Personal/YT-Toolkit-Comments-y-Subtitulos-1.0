@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -32,6 +33,7 @@ import androidx.media.session.MediaButtonReceiver;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
@@ -72,6 +74,7 @@ public class MediaPlaybackService extends Service {
     private ExecutorService artExecutor;
     private ExecutorService streamExecutor;
     private PowerManager.WakeLock partialWakeLock;
+    private WifiManager.WifiLock wifiLock;
     private Bitmap cachedArtwork;
     private String cachedArtworkUrl = "";
     private String loadedVideoId = "";
@@ -137,6 +140,14 @@ public class MediaPlaybackService extends Service {
             );
             partialWakeLock.setReferenceCounted(false);
         }
+        WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wm != null) {
+            int wifiMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+            wifiLock = wm.createWifiLock(wifiMode, "YTContent2:MediaWifiLock");
+            wifiLock.setReferenceCounted(false);
+        }
         createNotificationChannel();
         initMediaSession();
         initPlayer();
@@ -149,12 +160,22 @@ public class MediaPlaybackService extends Service {
                 partialWakeLock.acquire(4L * 60L * 60L * 1000L);
             }
         } catch (Exception ignored) {}
+        try {
+            if (wifiLock != null && !wifiLock.isHeld()) {
+                wifiLock.acquire();
+            }
+        } catch (Exception ignored) {}
     }
 
     private void releaseWakeLock() {
         try {
             if (partialWakeLock != null && partialWakeLock.isHeld()) {
                 partialWakeLock.release();
+            }
+        } catch (Exception ignored) {}
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) {
+                wifiLock.release();
             }
         } catch (Exception ignored) {}
     }
@@ -249,9 +270,12 @@ public class MediaPlaybackService extends Service {
     private class DynamicAudioDataSource implements DataSource {
         @Nullable
         private DataSource delegate;
+        @Nullable
+        private TransferListener pendingTransferListener;
 
         @Override
         public void addTransferListener(@NonNull TransferListener transferListener) {
+            this.pendingTransferListener = transferListener;
             if (delegate != null) {
                 delegate.addTransferListener(transferListener);
             }
@@ -272,6 +296,9 @@ public class MediaPlaybackService extends Service {
                     factory.setUserAgent(ua);
                 }
                 delegate = factory.createDataSource();
+            }
+            if (pendingTransferListener != null) {
+                delegate.addTransferListener(pendingTransferListener);
             }
             return delegate.open(dataSpec);
         }
@@ -357,7 +384,7 @@ public class MediaPlaybackService extends Service {
             @Override
             public void onPlayerError(PlaybackException error) {
                 PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-                if (retryCount < 2 && "audio".equals(holder.activeMode) && !holder.videoId.isEmpty()) {
+                if (retryCount < 3 && "audio".equals(holder.activeMode) && !holder.videoId.isEmpty()) {
                     retryCount++;
                     long posMs = player != null ? player.getCurrentPosition() : 0L;
                     if (posMs > 0) {
@@ -466,6 +493,7 @@ public class MediaPlaybackService extends Service {
             final String resolvedUa = (resolved != null && resolved.userAgent != null)
                 ? resolved.userAgent
                 : "";
+            final boolean isHlsStream = resolved != null && resolved.isHls;
 
             if (mainHandler == null) return;
             mainHandler.post(() -> {
@@ -486,15 +514,21 @@ public class MediaPlaybackService extends Service {
                 loadedVideoId = targetVideoId;
                 loadedAudioTrackId = targetTrackId;
                 activeStreamUserAgent = resolvedUa;
-                MediaItem item = MediaItem.fromUri(resolvedUrl);
+                MediaItem.Builder itemBuilder = new MediaItem.Builder().setUri(resolvedUrl);
+                if (isHlsStream || resolvedUrl.contains(".m3u8")) {
+                    itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8);
+                }
+                MediaItem item = itemBuilder.build();
                 player.setMediaItem(item);
                 long seekMs = Math.max(0L, Math.round(startSec * 1000.0));
-                if (seekMs > 0) {
+                if (seekMs > 0 && !isHlsStream) {
+                    player.seekTo(seekMs);
+                } else if (seekMs > 0) {
                     player.seekTo(seekMs);
                 }
                 player.prepare();
                 player.setPlayWhenReady(true);
-                PlaybackStateHolder.getInstance().isPlaying = true;
+                PlaybackStateHolder.getInstance().markPlayingConfirmed();
                 updateMediaMetadata();
                 updateMediaSessionState();
                 refreshNotification();

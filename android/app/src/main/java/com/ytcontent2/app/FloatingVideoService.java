@@ -24,6 +24,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -147,7 +148,7 @@ public class FloatingVideoService extends Service {
                 if (intent == null) return;
                 if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-                    boolean wasPlaying = holder.isPlaying;
+                    boolean wasPlaying = holder.isEffectivelyPlaying(2500L);
                     if (dubPlayer != null && dubPrepared) {
                         long posMs = dubPlayer.getCurrentPosition();
                         if (posMs > 0) {
@@ -158,14 +159,43 @@ public class FloatingVideoService extends Service {
                     if (webView != null) {
                         webView.evaluateJavascript("if(window.__ytFloatPause){window.__ytFloatPause();}", null);
                     }
-                    if (wasPlaying && holder.hasActiveVideo && !holder.videoId.isEmpty()) {
+                    if (wasPlaying
+                        && holder.backgroundAudioEnabled
+                        && holder.hasActiveVideo
+                        && !holder.videoId.isEmpty()) {
+                        try {
+                            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                            if (pm != null) {
+                                PowerManager.WakeLock wl = pm.newWakeLock(
+                                    PowerManager.PARTIAL_WAKE_LOCK,
+                                    "YTContent2:OverlayToAudioLock"
+                                );
+                                wl.setReferenceCounted(false);
+                                wl.acquire(4000L);
+                            }
+                        } catch (Exception ignored) {}
+
                         holder.handoffFromOverlay = true;
+                        holder.markPlayingConfirmed();
                         holder.activeMode = "audio";
-                        hideCloseDropZone();
-                        removeOverlayView();
-                        stopForegroundCompat();
-                        stopSelf();
+                        // Iniciar el servicio de audio mientras FloatingVideoService sigue activo en primer plano
                         MediaPlaybackService.start(context, true);
+
+                        if (mainHandler != null) {
+                            mainHandler.postDelayed(() -> {
+                                if ("audio".equals(PlaybackStateHolder.getInstance().activeMode)) {
+                                    hideCloseDropZone();
+                                    removeOverlayView();
+                                    stopForegroundCompat();
+                                    stopSelf();
+                                }
+                            }, 220L);
+                        } else {
+                            hideCloseDropZone();
+                            removeOverlayView();
+                            stopForegroundCompat();
+                            stopSelf();
+                        }
                     }
                 }
             }
@@ -494,7 +524,11 @@ public class FloatingVideoService extends Service {
     private void handleOverlayTogglePlayPause() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         boolean nextPlaying = !holder.isPlaying;
-        holder.isPlaying = nextPlaying;
+        if (nextPlaying) {
+            holder.markPlayingConfirmed();
+        } else {
+            holder.markExplicitPause();
+        }
         syncPlayPauseIcon(nextPlaying);
         if (dubPlayer != null && dubPrepared) {
             dubPlayer.setPlayWhenReady(nextPlaying);
@@ -840,11 +874,22 @@ public class FloatingVideoService extends Service {
             if (sec >= 0) {
                 holder.currentTimeSec = sec;
             }
-            if (holder.handoffFromOverlay) {
+            if (holder.handoffFromOverlay || !"overlay".equals(holder.activeMode)) {
+                return;
+            }
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            boolean screenInteractive = pm == null
+                || Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT_WATCH
+                || pm.isInteractive();
+            if (!playing && !screenInteractive) {
                 return;
             }
             boolean changed = holder.isPlaying != playing;
-            holder.isPlaying = playing;
+            if (playing) {
+                holder.markPlayingConfirmed();
+            } else {
+                holder.isPlaying = false;
+            }
             if (mainHandler != null) {
                 mainHandler.post(() -> {
                     if (changed) {

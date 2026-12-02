@@ -245,6 +245,10 @@ export function YouTubeWatchViewer({
     'yt_default_mobile_floating_pip',
     true
   );
+  const [defaultMobileScreenOffAudio] = useSupabaseSettingBoolean(
+    'yt_default_mobile_screen_off_audio',
+    true
+  );
 
   const [relatedVideos, setRelatedVideos] = useState<YouTubeSearchResultItem[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState<boolean>(false);
@@ -400,6 +404,7 @@ export function YouTubeWatchViewer({
   const desktopYtPlayerRef = useRef<YTPlayerInstance | null>(null);
   const desktopLoadedVideoIdRef = useRef<string | null>(null);
   const pendingDesktopSeekRef = useRef<number | null>(null);
+  const pendingDefaultPauseTimerRef = useRef<number | null>(null);
   const [desktopYtReady, setDesktopYtReady] = useState(false);
   const [isDefaultPlaying, setIsDefaultPlaying] = useState(true);
   const [relatedFilter, setRelatedFilter] = useState<'all' | 'channel'>('all');
@@ -549,8 +554,40 @@ export function YouTubeWatchViewer({
               return;
             }
             if (event.data === 1 || event.data === 3) {
+              if (pendingDefaultPauseTimerRef.current !== null) {
+                window.clearTimeout(pendingDefaultPauseTimerRef.current);
+                pendingDefaultPauseTimerRef.current = null;
+              }
               setIsDefaultPlaying(true);
-            } else if (event.data === 2 || event.data === 0) {
+            } else if (event.data === 2) {
+              const isHiddenOrUnfocused =
+                typeof document !== 'undefined' &&
+                (document.visibilityState === 'hidden' ||
+                  (typeof document.hasFocus === 'function' && !document.hasFocus()));
+              if (isHiddenOrUnfocused) {
+                if (pendingDefaultPauseTimerRef.current !== null) {
+                  window.clearTimeout(pendingDefaultPauseTimerRef.current);
+                }
+                pendingDefaultPauseTimerRef.current = window.setTimeout(() => {
+                  pendingDefaultPauseTimerRef.current = null;
+                  if (
+                    active &&
+                    typeof document !== 'undefined' &&
+                    document.visibilityState === 'visible' &&
+                    (typeof document.hasFocus !== 'function' || document.hasFocus()) &&
+                    desktopYtPlayerRef.current?.getPlayerState?.() === 2
+                  ) {
+                    setIsDefaultPlaying(false);
+                  }
+                }, 350);
+              } else {
+                setIsDefaultPlaying(false);
+              }
+            } else if (event.data === 0) {
+              if (pendingDefaultPauseTimerRef.current !== null) {
+                window.clearTimeout(pendingDefaultPauseTimerRef.current);
+                pendingDefaultPauseTimerRef.current = null;
+              }
               setIsDefaultPlaying(false);
             }
             if (event.data === 0) {
@@ -580,6 +617,10 @@ export function YouTubeWatchViewer({
 
     return () => {
       active = false;
+      if (pendingDefaultPauseTimerRef.current !== null) {
+        window.clearTimeout(pendingDefaultPauseTimerRef.current);
+        pendingDefaultPauseTimerRef.current = null;
+      }
       setDesktopYtReady(false);
       if (desktopYtPlayerRef.current?.destroy) {
         try {
@@ -630,6 +671,7 @@ export function YouTubeWatchViewer({
     isPlaying: isDefaultPlaying,
     skinId: 'default',
     floatingOverlayEnabled: isDefaultMobileView && defaultMobileFloatingPip,
+    backgroundAudioEnabled: isDefaultMobileView ? defaultMobileScreenOffAudio : true,
     isMobileViewport,
     hasNext: Boolean(
       (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) ||

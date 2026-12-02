@@ -24,6 +24,7 @@ interface UseNativeAndroidPlaybackSyncParams {
   isPlaying: boolean;
   skinId: 'skin_reproductor' | 'youtube_mobile' | 'default';
   floatingOverlayEnabled?: boolean;
+  backgroundAudioEnabled?: boolean;
   isMobileViewport?: boolean;
   hasNext?: boolean;
   hasPrev?: boolean;
@@ -46,6 +47,7 @@ export function useNativeAndroidPlaybackSync({
   isPlaying,
   skinId,
   floatingOverlayEnabled = true,
+  backgroundAudioEnabled = true,
   isMobileViewport = false,
   hasNext = false,
   hasPrev = false,
@@ -86,6 +88,7 @@ export function useNativeAndroidPlaybackSync({
     isPlaying,
     skinId,
     floatingOverlayEnabled,
+    backgroundAudioEnabled,
     isMobileViewport,
     hasNext,
     hasPrev,
@@ -101,12 +104,13 @@ export function useNativeAndroidPlaybackSync({
     isPlaying,
     skinId,
     floatingOverlayEnabled,
+    backgroundAudioEnabled,
     isMobileViewport,
     hasNext,
     hasPrev,
   };
 
-  // Sincronizar estado del reproductor con la capa nativa Android (cada cambio + pulso de 1s)
+  // Sincronizar estado del reproductor con la capa nativa Android (cada cambio + pulso de 500ms)
   useEffect(() => {
     if (!enabled || !videoId || !isCapacitorAndroid()) {
       return;
@@ -115,10 +119,19 @@ export function useNativeAndroidPlaybackSync({
     const pushState = (forceWhenVideoChanged = false) => {
       const isHidden =
         typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      const hasFocus =
+        typeof document !== 'undefined' && typeof document.hasFocus === 'function'
+          ? document.hasFocus()
+          : true;
       const p = latestPayloadRef.current;
       const videoChanged = p.videoId !== lastSyncedVideoIdRef.current;
 
       if (isHidden && !(forceWhenVideoChanged && videoChanged)) {
+        return;
+      }
+
+      // Al pulsar encendido/Home, el Activity pierde foco antes de visibilitychange; no sobrescribir a paused
+      if (!hasFocus && !p.isPlaying && !(forceWhenVideoChanged && videoChanged)) {
         return;
       }
 
@@ -148,6 +161,7 @@ export function useNativeAndroidPlaybackSync({
         isPlaying: isHidden && videoChanged ? true : p.isPlaying,
         skinId: p.skinId,
         floatingOverlayEnabled: p.floatingOverlayEnabled,
+        backgroundAudioEnabled: p.backgroundAudioEnabled,
         isMobileViewport: p.isMobileViewport,
         hasNext: p.hasNext,
         hasPrev: p.hasPrev,
@@ -155,7 +169,7 @@ export function useNativeAndroidPlaybackSync({
     };
 
     pushState(true);
-    const timer = setInterval(() => pushState(false), 1000);
+    const timer = setInterval(() => pushState(false), 500);
     return () => {
       clearInterval(timer);
     };
@@ -170,6 +184,7 @@ export function useNativeAndroidPlaybackSync({
     isPlaying,
     skinId,
     floatingOverlayEnabled,
+    backgroundAudioEnabled,
     isMobileViewport,
     hasNext,
     hasPrev,
@@ -221,6 +236,16 @@ export function useNativeAndroidPlaybackSync({
                 // ignore
               }
             }, 550);
+            setTimeout(() => {
+              if (!mounted) return;
+              try {
+                if (ytPlayerRef.current?.getPlayerState?.() !== 1) {
+                  ytPlayerRef.current?.playVideo?.();
+                }
+              } catch {
+                // ignore
+              }
+            }, 950);
           } else {
             player.pauseVideo?.();
           }

@@ -19,7 +19,11 @@ public class PlaybackStateHolder {
     public volatile boolean hasNext = false;
     public volatile boolean hasPrev = false;
     public volatile boolean floatingOverlayEnabled = true;
+    public volatile boolean backgroundAudioEnabled = true;
     public volatile boolean isMobileViewport = false;
+
+    // Marca de tiempo de reproducción confirmada para resistir falsas pausas del WebView al apagar pantalla
+    public volatile long lastActivePlayingAtMs = 0L;
 
     // "none" | "overlay" | "audio"
     public volatile String activeMode = "none";
@@ -62,11 +66,29 @@ public class PlaybackStateHolder {
     }
 
     public void markBackgroundTransition() {
-        this.transitionLockUntilMs = System.currentTimeMillis() + 2500L;
+        this.transitionLockUntilMs = System.currentTimeMillis() + 3000L;
     }
 
     public void clearBackgroundTransition() {
         this.transitionLockUntilMs = 0L;
+    }
+
+    public synchronized void markPlayingConfirmed() {
+        this.isPlaying = true;
+        this.lastActivePlayingAtMs = System.currentTimeMillis();
+    }
+
+    public synchronized void markExplicitPause() {
+        this.isPlaying = false;
+        this.lastActivePlayingAtMs = 0L;
+    }
+
+    public boolean isEffectivelyPlaying(long graceWindowMs) {
+        if (this.isPlaying) {
+            return true;
+        }
+        long last = this.lastActivePlayingAtMs;
+        return last > 0L && (System.currentTimeMillis() - last) <= graceWindowMs;
     }
 
     public synchronized boolean updateFromJs(
@@ -84,6 +106,7 @@ public class PlaybackStateHolder {
         boolean hasPrev,
         String audioTrackId,
         boolean floatingOverlayEnabled,
+        boolean backgroundAudioEnabled,
         boolean isMobileViewport
     ) {
         String safeVideoId = videoId != null ? videoId : "";
@@ -102,18 +125,28 @@ public class PlaybackStateHolder {
         this.hasNext = hasNext;
         this.hasPrev = hasPrev;
         this.floatingOverlayEnabled = floatingOverlayEnabled;
+        this.backgroundAudioEnabled = backgroundAudioEnabled;
         this.isMobileViewport = isMobileViewport;
         if (durationSec > 0) {
             this.durationSec = durationSec;
         }
 
+        if (videoChanged) {
+            this.lastActivePlayingAtMs = 0L;
+        }
+
         boolean inTransition = System.currentTimeMillis() < this.transitionLockUntilMs;
 
         if ("none".equals(this.activeMode) || videoChanged) {
-            this.currentTimeSec = Math.max(0.0, currentTimeSec);
-            // Durante onPause/onUserLeaveHint evitamos que WebView sobrescriba isPlaying a false
-            if (!inTransition || isPlaying || videoChanged) {
-                this.isPlaying = isPlaying;
+            if (currentTimeSec > 0.0 || videoChanged || this.currentTimeSec <= 0.0) {
+                this.currentTimeSec = Math.max(0.0, currentTimeSec);
+            }
+            // Durante onPause/onUserLeaveHint o apagado de pantalla evitamos que WebView sobrescriba isPlaying a false
+            if (isPlaying) {
+                this.isPlaying = true;
+                this.lastActivePlayingAtMs = System.currentTimeMillis();
+            } else if (!inTransition) {
+                this.isPlaying = false;
             }
         }
         return videoChanged || trackChanged;
@@ -129,6 +162,7 @@ public class PlaybackStateHolder {
         this.currentTimeSec = 0.0;
         this.durationSec = 0.0;
         this.isPlaying = false;
+        this.lastActivePlayingAtMs = 0L;
         this.audioTrackId = "";
         this.hasNext = false;
         this.hasPrev = false;

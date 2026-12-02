@@ -23,12 +23,14 @@ export interface NativePlaybackSyncPayload {
   hasNext: boolean;
   hasPrev: boolean;
   floatingOverlayEnabled?: boolean;
+  backgroundAudioEnabled?: boolean;
   isMobileViewport?: boolean;
 }
 
 export interface NativePermissionStatus {
   overlayGranted: boolean;
   notificationsGranted: boolean;
+  batteryUnrestricted?: boolean;
   androidSdk: number;
 }
 
@@ -73,6 +75,7 @@ export interface YTNativePlayerPluginInterface {
   getPermissionStatus(): Promise<NativePermissionStatus>;
   requestOverlayPermission(): Promise<void>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
+  requestIgnoreBatteryOptimizations(): Promise<void>;
   openBatteryOptimizationSettings(): Promise<void>;
   openFloatingWindowNow(): Promise<{ started: boolean; reason?: string }>;
   closeFloatingWindow(): Promise<void>;
@@ -188,6 +191,7 @@ export async function getNativePermissionStatus(): Promise<NativePermissionStatu
     return {
       overlayGranted: false,
       notificationsGranted: false,
+      batteryUnrestricted: false,
       androidSdk: 0,
     };
   }
@@ -197,6 +201,7 @@ export async function getNativePermissionStatus(): Promise<NativePermissionStatu
     return {
       overlayGranted: false,
       notificationsGranted: false,
+      batteryUnrestricted: false,
       androidSdk: 0,
     };
   }
@@ -218,6 +223,15 @@ export async function requestNativeNotificationPermission(): Promise<boolean> {
     return Boolean(res?.granted);
   } catch {
     return false;
+  }
+}
+
+export async function requestNativeBatteryUnrestricted(): Promise<void> {
+  if (!isCapacitorAndroid()) return;
+  try {
+    await YTNativePlayer.requestIgnoreBatteryOptimizations();
+  } catch {
+    await openNativeBatterySettings();
   }
 }
 
