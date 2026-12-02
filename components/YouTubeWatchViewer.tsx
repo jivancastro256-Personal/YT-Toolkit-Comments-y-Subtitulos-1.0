@@ -115,7 +115,8 @@ function playlistItemToSearchResult(item: PlaylistItem): YouTubeSearchResultItem
 // Función auxiliar para formatear texto de descripción con enlaces interactivos completos y capítulos clicables
 function renderFormattedDescription(
   text: string,
-  onSeekToTime?: (seconds: number) => void
+  onSeekToTime?: (seconds: number) => void,
+  compactMobile = false
 ) {
   if (!text) return 'Sin descripción detallada disponible para este video.';
 
@@ -123,15 +124,27 @@ function renderFormattedDescription(
   const chapters = extractChaptersFromDescription(text);
 
   return (
-    <div className="space-y-3 font-sans leading-relaxed text-[14px] text-[#0F0F0F] dark:text-[#F1F1F1] select-text">
+    <div
+      className={`space-y-3 font-sans leading-relaxed text-[#0F0F0F] dark:text-[#F1F1F1] select-text ${
+        compactMobile ? 'text-[13px]' : 'text-[14px]'
+      }`}
+    >
       {chapters.length > 0 && onSeekToTime && (
         <div className="rounded-lg border border-black/[0.08] dark:border-white/10 bg-white/80 dark:bg-[#1F1F1F] p-2.5 space-y-1.5">
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#606060] dark:text-[#AAAAAA]">
+            <span
+              className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#606060] dark:text-[#AAAAAA] ${
+                compactMobile ? 'text-[10px]' : 'text-[11px]'
+              }`}
+            >
               <Clock className="h-3 w-3 text-[#065FD4] dark:text-[#3EA6FF]" />
               <span>Capítulos ({chapters.length})</span>
             </span>
-            <span className="text-[10px] text-[#606060] dark:text-[#888888]">
+            <span
+              className={`text-[#606060] dark:text-[#888888] ${
+                compactMobile ? 'text-[9px]' : 'text-[10px]'
+              }`}
+            >
               Toca un minuto para saltar
             </span>
           </div>
@@ -144,10 +157,16 @@ function renderFormattedDescription(
                   e.stopPropagation();
                   onSeekToTime(chapter.seconds);
                 }}
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-[#F2F2F2] dark:hover:bg-[#2C2C2C] transition-colors cursor-pointer group"
+                className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#F2F2F2] dark:hover:bg-[#2C2C2C] transition-colors cursor-pointer group ${
+                  compactMobile ? 'text-[11px]' : 'text-xs'
+                }`}
                 title={`Ir a ${chapter.timeText} - ${chapter.title}`}
               >
-                <span className="shrink-0 rounded bg-[#DEF1FF] dark:bg-[#263850] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#065FD4] dark:text-[#3EA6FF] group-hover:underline">
+                <span
+                  className={`shrink-0 rounded bg-[#DEF1FF] dark:bg-[#263850] px-1.5 py-0.5 font-mono font-semibold text-[#065FD4] dark:text-[#3EA6FF] group-hover:underline ${
+                    compactMobile ? 'text-[10px]' : 'text-[11px]'
+                  }`}
+                >
                   {chapter.timeText}
                 </span>
                 <span className="truncate text-[#0F0F0F] dark:text-[#F1F1F1] font-medium">
@@ -2213,7 +2232,7 @@ export function YouTubeWatchViewer({
               <h1
                 className={
                   isDefaultMobileView
-                    ? 'text-[18px] font-bold text-[#0F0F0F] dark:text-white font-heading leading-[1.3] tracking-tight'
+                    ? 'text-[20px] font-bold text-[#0F0F0F] dark:text-white font-heading leading-[1.3] tracking-tight'
                     : 'text-[18px] sm:text-[20px] font-bold text-[#0F0F0F] dark:text-white font-heading leading-[28px]'
                 }
               >
@@ -2420,7 +2439,11 @@ export function YouTubeWatchViewer({
           {/* 4. DESCRIPCIÓN Y METADATOS COMPACTOS ESTILO YOUTUBE (#F2F2F2 / #272727) */}
           <div className="rounded-xl bg-[#F2F2F2] hover:bg-[#E5E5E5]/65 dark:bg-[#272727] dark:hover:bg-[#333333] p-3.5 space-y-2 transition-colors">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-medium text-[#0F0F0F] dark:text-[#F1F1F1] tabular-nums">
+              <div
+                className={`flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-[#0F0F0F] dark:text-[#F1F1F1] tabular-nums ${
+                  isDefaultMobileView ? 'text-[13px]' : 'text-[14px]'
+                }`}
+              >
                 {(fullMetadata?.viewCount ||
                   (currentVideo.viewCountText &&
                     currentVideo.viewCountText !== 'Vistas no disponibles')) && (
@@ -2447,7 +2470,11 @@ export function YouTubeWatchViewer({
                 )}
 
                 {isLoadingMetadata && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-normal text-[#606060] dark:text-[#AAAAAA]">
+                  <span
+                    className={`inline-flex items-center gap-1 font-normal text-[#606060] dark:text-[#AAAAAA] ${
+                      isDefaultMobileView ? 'text-[10px]' : 'text-[11px]'
+                    }`}
+                  >
                     <Loader2 className="h-3 w-3 animate-spin text-[#0F0F0F] dark:text-[#F1F1F1]" />
                     <span>Cargando detalles...</span>
                   </span>
@@ -2457,7 +2484,9 @@ export function YouTubeWatchViewer({
               <button
                 type="button"
                 onClick={() => setIsDescExpanded(!isDescExpanded)}
-                className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0F0F0F] dark:text-white hover:underline cursor-pointer"
+                className={`inline-flex items-center gap-1 font-semibold text-[#0F0F0F] dark:text-white hover:underline cursor-pointer ${
+                  isDefaultMobileView ? 'text-[12px]' : 'text-[13px]'
+                }`}
               >
                 <span>{isDescExpanded ? 'Mostrar menos' : '...más'}</span>
               </button>
@@ -2469,7 +2498,11 @@ export function YouTubeWatchViewer({
                   isDescExpanded ? 'max-h-none overflow-visible' : 'max-h-16 overflow-hidden'
                 }`}
               >
-                {renderFormattedDescription(descriptionText, handleSeekToTimestamp)}
+                {renderFormattedDescription(
+                  descriptionText,
+                  handleSeekToTimestamp,
+                  isDefaultMobileView
+                )}
               </div>
             </div>
 
@@ -2477,14 +2510,20 @@ export function YouTubeWatchViewer({
             {displayTags.length > 0 && (
               <div className="pt-2 border-t border-black/[0.06] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  <span className="text-[11px] font-semibold text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1 mr-1 shrink-0">
+                  <span
+                    className={`font-semibold text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1 mr-1 shrink-0 ${
+                      isDefaultMobileView ? 'text-[10px]' : 'text-[11px]'
+                    }`}
+                  >
                     <Tag className="h-3 w-3 text-[#606060] dark:text-[#AAAAAA]" />
                     <span>Etiquetas:</span>
                   </span>
                   {displayTags.slice(0, isDescExpanded ? displayTags.length : 6).map((t, idx) => (
                     <span
                       key={`${t}-${idx}`}
-                      className="rounded-md bg-white dark:bg-[#181818] px-2 py-0.5 text-[11px] font-medium text-[#065FD4] dark:text-[#3EA6FF]"
+                      className={`rounded-md bg-white dark:bg-[#181818] px-2 py-0.5 font-medium text-[#065FD4] dark:text-[#3EA6FF] ${
+                        isDefaultMobileView ? 'text-[10px]' : 'text-[11px]'
+                      }`}
                     >
                       #{t}
                     </span>
@@ -2494,7 +2533,9 @@ export function YouTubeWatchViewer({
                 <button
                   type="button"
                   onClick={handleCopyTags}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-neutral-50 dark:bg-[#181818] dark:hover:bg-[#3F3F3F] text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] shrink-0 cursor-pointer"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-neutral-50 dark:bg-[#181818] dark:hover:bg-[#3F3F3F] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] shrink-0 cursor-pointer ${
+                    isDefaultMobileView ? 'text-[10px]' : 'text-[11px]'
+                  }`}
                 >
                   {copiedTags ? <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-3 w-3" />}
                   <span>{copiedTags ? 'Copiadas' : 'Copiar etiquetas'}</span>
