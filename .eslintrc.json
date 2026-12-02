@@ -1,4 +1,4 @@
 {
   "extends": "next",
-  "ignorePatterns": ["android/", "capacitor-web/"]
+  "ignorePatterns": ["android/"]
 }

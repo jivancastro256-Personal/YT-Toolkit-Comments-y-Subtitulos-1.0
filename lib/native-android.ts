@@ -22,6 +22,8 @@ export interface NativePlaybackSyncPayload {
   skinId: string;
   hasNext: boolean;
   hasPrev: boolean;
+  floatingOverlayEnabled?: boolean;
+  isMobileViewport?: boolean;
 }
 
 export interface NativePermissionStatus {

@@ -134,6 +134,8 @@ public class YTNativePlayerPlugin extends Plugin {
         boolean hasNext = Boolean.TRUE.equals(call.getBoolean("hasNext", false));
         boolean hasPrev = Boolean.TRUE.equals(call.getBoolean("hasPrev", false));
         String audioTrackId = call.getString("audioTrackId", "");
+        boolean floatingOverlayEnabled = Boolean.TRUE.equals(call.getBoolean("floatingOverlayEnabled", true));
+        boolean isMobileViewport = Boolean.TRUE.equals(call.getBoolean("isMobileViewport", false));
 
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         boolean stateChanged = holder.updateFromJs(
@@ -149,7 +151,9 @@ public class YTNativePlayerPlugin extends Plugin {
             skinId,
             hasNext,
             hasPrev,
-            audioTrackId
+            audioTrackId,
+            floatingOverlayEnabled,
+            isMobileViewport
         );
 
         if (stateChanged && "audio".equals(holder.activeMode)) {

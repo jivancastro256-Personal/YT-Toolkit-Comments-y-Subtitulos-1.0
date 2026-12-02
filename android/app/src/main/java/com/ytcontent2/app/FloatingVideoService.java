@@ -203,6 +203,18 @@ public class FloatingVideoService extends Service {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    private int getStatusBarHeight() {
+        int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (resId > 0) {
+            return getResources().getDimensionPixelSize(resId);
+        }
+        return dp(28);
+    }
+
+    private int getMinTopY() {
+        return Math.max(dp(10), getStatusBarHeight() + dp(8));
+    }
+
     private void refreshScreenMetrics() {
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         screenWidth = Math.max(dp(240), metrics.widthPixels);
@@ -215,7 +227,7 @@ public class FloatingVideoService extends Service {
 
     private int getMinOverlayWidth() {
         int maxW = getMaxOverlayWidth();
-        return Math.min(maxW, Math.max(dp(160), Math.round(screenWidth * 0.55f)));
+        return Math.min(maxW, Math.max(dp(150), Math.round(screenWidth * 0.50f)));
     }
 
     @Override
@@ -238,14 +250,16 @@ public class FloatingVideoService extends Service {
         layoutParams.width = clampedW;
         layoutParams.height = clampedH;
 
-        int maxX = Math.max(0, screenWidth - clampedW);
-        int maxY = Math.max(0, screenHeight - clampedH);
+        int minX = Math.min(dp(SIDE_MARGIN_DP), Math.max(0, (screenWidth - clampedW) / 2));
+        int maxX = Math.max(minX, screenWidth - clampedW - minX);
+        int minY = getMinTopY();
+        int maxY = Math.max(minY, screenHeight - clampedH - dp(SIDE_MARGIN_DP));
         if (wasExpanded) {
             layoutParams.x = Math.max(0, (screenWidth - clampedW) / 2);
         } else {
-            layoutParams.x = Math.max(0, Math.min(maxX, layoutParams.x));
+            layoutParams.x = Math.max(minX, Math.min(maxX, layoutParams.x));
         }
-        layoutParams.y = Math.max(0, Math.min(maxY, layoutParams.y));
+        layoutParams.y = Math.max(minY, Math.min(maxY, layoutParams.y));
 
         try {
             windowManager.updateViewLayout(rootContainer, layoutParams);
@@ -260,7 +274,7 @@ public class FloatingVideoService extends Service {
         refreshScreenMetrics();
         int minW = getMinOverlayWidth();
         int maxW = getMaxOverlayWidth();
-        int initialWidth = Math.max(minW, Math.min(maxW, Math.round(screenWidth * 0.58f)));
+        int initialWidth = Math.max(minW, Math.min(maxW, Math.round(screenWidth * 0.60f)));
         int initialHeight = Math.round(initialWidth * 9f / 16f);
         lastCompactWidth = initialWidth;
 
@@ -278,7 +292,9 @@ public class FloatingVideoService extends Service {
         );
         layoutParams.gravity = Gravity.TOP | Gravity.START;
         layoutParams.x = Math.max(dp(SIDE_MARGIN_DP), screenWidth - initialWidth - dp(SIDE_MARGIN_DP));
-        layoutParams.y = Math.max(dp(40), screenHeight - initialHeight - dp(86));
+        int minTopY = getMinTopY();
+        int maxBottomY = Math.max(minTopY, screenHeight - initialHeight - dp(SIDE_MARGIN_DP));
+        layoutParams.y = Math.min(maxBottomY, minTopY);
 
         // Contenedor 100% limpio por defecto con bordes redondeados y proporción 16:9
         rootContainer = new FrameLayout(this);
@@ -525,7 +541,7 @@ public class FloatingVideoService extends Service {
             targetW = maxW;
             targetX = Math.max(0, (screenWidth - targetW) / 2);
         } else {
-            int fallbackCompact = Math.max(minW, Math.min(maxW - dp(12), Math.round(screenWidth * 0.58f)));
+            int fallbackCompact = Math.max(minW, Math.min(maxW - dp(12), Math.round(screenWidth * 0.60f)));
             targetW = (lastCompactWidth >= minW && lastCompactWidth < maxW - dp(12))
                 ? lastCompactWidth
                 : fallbackCompact;
@@ -533,13 +549,15 @@ public class FloatingVideoService extends Service {
         }
 
         int targetH = Math.round(targetW * 9f / 16f);
-        int maxX = Math.max(0, screenWidth - targetW);
-        int maxY = Math.max(0, screenHeight - targetH);
+        int minX = Math.min(dp(SIDE_MARGIN_DP), Math.max(0, (screenWidth - targetW) / 2));
+        int maxX = Math.max(minX, screenWidth - targetW - minX);
+        int minY = getMinTopY();
+        int maxY = Math.max(minY, screenHeight - targetH - dp(SIDE_MARGIN_DP));
 
         layoutParams.width = targetW;
         layoutParams.height = targetH;
-        layoutParams.x = Math.max(0, Math.min(maxX, targetX));
-        layoutParams.y = Math.max(0, Math.min(maxY, layoutParams.y));
+        layoutParams.x = Math.max(minX, Math.min(maxX, targetX));
+        layoutParams.y = Math.max(minY, Math.min(maxY, layoutParams.y));
 
         try {
             windowManager.updateViewLayout(rootContainer, layoutParams);
@@ -822,6 +840,9 @@ public class FloatingVideoService extends Service {
             if (sec >= 0) {
                 holder.currentTimeSec = sec;
             }
+            if (holder.handoffFromOverlay) {
+                return;
+            }
             boolean changed = holder.isPlaying != playing;
             holder.isPlaying = playing;
             if (mainHandler != null) {
@@ -972,13 +993,15 @@ public class FloatingVideoService extends Service {
                             ? Math.max(0, (screenWidth - newW) / 2)
                             : Math.round(midX - anchorRatioX * newW);
                         int targetY = Math.round(midY - anchorRatioY * newH);
-                        int maxX = Math.max(0, screenWidth - newW);
-                        int maxY = Math.max(0, screenHeight - newH);
+                        int minX = Math.min(dp(SIDE_MARGIN_DP), Math.max(0, (screenWidth - newW) / 2));
+                        int maxX = Math.max(minX, screenWidth - newW - minX);
+                        int minY = getMinTopY();
+                        int maxY = Math.max(minY, screenHeight - newH - dp(SIDE_MARGIN_DP));
 
                         layoutParams.width = newW;
                         layoutParams.height = newH;
-                        layoutParams.x = Math.max(0, Math.min(maxX, targetX));
-                        layoutParams.y = Math.max(0, Math.min(maxY, targetY));
+                        layoutParams.x = Math.max(minX, Math.min(maxX, targetX));
+                        layoutParams.y = Math.max(minY, Math.min(maxY, targetY));
                         windowManager.updateViewLayout(rootContainer, layoutParams);
                         return true;
                     }
@@ -995,10 +1018,12 @@ public class FloatingVideoService extends Service {
                             showCloseDropZone();
                         }
                         if (hasMoved) {
-                            int maxX = Math.max(0, screenWidth - layoutParams.width);
-                            int maxY = Math.max(0, screenHeight - layoutParams.height);
-                            layoutParams.x = Math.max(0, Math.min(maxX, startWinX + Math.round(dx)));
-                            layoutParams.y = Math.max(0, Math.min(maxY, startWinY + Math.round(dy)));
+                            int minX = Math.min(dp(SIDE_MARGIN_DP), Math.max(0, (screenWidth - layoutParams.width) / 2));
+                            int maxX = Math.max(minX, screenWidth - layoutParams.width - minX);
+                            int minY = getMinTopY();
+                            int maxY = Math.max(minY, screenHeight - layoutParams.height - dp(SIDE_MARGIN_DP));
+                            layoutParams.x = Math.max(minX, Math.min(maxX, startWinX + Math.round(dx)));
+                            layoutParams.y = Math.max(minY, Math.min(maxY, startWinY + Math.round(dy)));
                             windowManager.updateViewLayout(rootContainer, layoutParams);
 
                             float rawX = event.getRawX();
@@ -1226,9 +1251,21 @@ public class FloatingVideoService extends Service {
 
     private void maximizeIntoApp() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        boolean wasPlaying = holder.isPlaying;
+        if (dubPlayer != null && dubPrepared) {
+            long posMs = dubPlayer.getCurrentPosition();
+            if (posMs > 0) {
+                holder.currentTimeSec = posMs / 1000.0;
+            }
+        }
         holder.handoffFromOverlay = true;
+        holder.isPlaying = wasPlaying;
+        stopFloatingDubAudio();
         if (webView != null) {
-            webView.evaluateJavascript("if(window.__ytFloatPause){window.__ytFloatPause();}", null);
+            webView.evaluateJavascript(
+                "if(window.__ytFloatSetMuted){window.__ytFloatSetMuted(true);}if(window.__ytFloatPause){window.__ytFloatPause();}",
+                null
+            );
         }
 
         Intent openIntent = new Intent(this, MainActivity.class);

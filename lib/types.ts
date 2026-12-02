@@ -49,6 +49,27 @@ export interface FavoriteChannel {
   addedAt: number;
 }
 
+export interface ChannelExternalLink {
+  title: string;
+  url: string;
+}
+
+export interface ChannelPlaylistItem {
+  id: string;
+  title: string;
+  thumbnailUrl: string;
+  videoCountText?: string;
+  videoCount?: number;
+  url: string;
+}
+
+export interface ChannelHomeSection {
+  title: string;
+  items: YouTubeSearchResultItem[];
+}
+
+export type ChannelTabKey = 'home' | 'videos' | 'shorts' | 'live' | 'playlists';
+
 export interface ChannelDetails {
   channelId: string;
   title: string;
@@ -64,7 +85,19 @@ export interface ChannelDetails {
   viewCount?: string;
   joinedDate?: string;
   country?: string;
+  links?: ChannelExternalLink[];
+  availableTabs?: {
+    home: boolean;
+    videos: boolean;
+    shorts: boolean;
+    live: boolean;
+    playlists: boolean;
+  };
   videos: YouTubeSearchResultItem[];
+  homeSections?: ChannelHomeSection[];
+  shorts?: YouTubeSearchResultItem[];
+  liveStreams?: YouTubeSearchResultItem[];
+  playlists?: ChannelPlaylistItem[];
 }
 
 export interface AvailableCaptionTrack {

@@ -18,6 +18,8 @@ public class PlaybackStateHolder {
     public volatile String audioTrackId = "";
     public volatile boolean hasNext = false;
     public volatile boolean hasPrev = false;
+    public volatile boolean floatingOverlayEnabled = true;
+    public volatile boolean isMobileViewport = false;
 
     // "none" | "overlay" | "audio"
     public volatile String activeMode = "none";
@@ -48,11 +50,15 @@ public class PlaybackStateHolder {
     }
 
     /**
-     * Skin #1 ("Vista YouTube Móvil" -> id: "youtube_mobile") abre la ventana
-     * flotante libre al 60% en la esquina inferior derecha al pulsar Home.
+     * Habilita la ventana flotante nativa al pulsar Home para:
+     * - Vista Original móvil ("default") cuando está activada en Preferencias.
+     * - Skin #1 ("youtube_mobile").
      */
     public boolean isFloatingOverlaySkin() {
-        return "youtube_mobile".equals(skinId);
+        if ("youtube_mobile".equals(skinId)) {
+            return true;
+        }
+        return "default".equals(skinId) && floatingOverlayEnabled && isMobileViewport;
     }
 
     public void markBackgroundTransition() {
@@ -76,7 +82,9 @@ public class PlaybackStateHolder {
         String skinId,
         boolean hasNext,
         boolean hasPrev,
-        String audioTrackId
+        String audioTrackId,
+        boolean floatingOverlayEnabled,
+        boolean isMobileViewport
     ) {
         String safeVideoId = videoId != null ? videoId : "";
         String safeTrackId = audioTrackId != null ? audioTrackId.trim() : "";
@@ -93,6 +101,8 @@ public class PlaybackStateHolder {
         this.audioTrackId = safeTrackId;
         this.hasNext = hasNext;
         this.hasPrev = hasPrev;
+        this.floatingOverlayEnabled = floatingOverlayEnabled;
+        this.isMobileViewport = isMobileViewport;
         if (durationSec > 0) {
             this.durationSec = durationSec;
         }

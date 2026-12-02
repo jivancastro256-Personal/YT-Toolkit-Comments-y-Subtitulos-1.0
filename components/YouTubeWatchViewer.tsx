@@ -80,6 +80,7 @@ import { useNativeAndroidPlaybackSync } from '@/lib/useNativeAndroidPlaybackSync
 import { DefaultMobileBottomFabs, DefaultMobilePipOverlay } from './DefaultMobileWatchControls';
 import { FloatingPipRect, clampPipRect, getDefaultPipRect } from '@/lib/floating-pip';
 import { setNativeAndroidFullscreen } from '@/lib/native-android';
+import { useSupabaseSettingBoolean } from '@/lib/useSupabaseSettings';
 
 interface YouTubeWatchViewerProps {
   video: YouTubeSearchResultItem;
@@ -240,6 +241,10 @@ export function YouTubeWatchViewer({
   const isDefaultMobileFullscreen = isDefaultMobileView && isLandscape && !isMinimized;
   const isDefaultMobilePortraitExpanded =
     isDefaultMobileView && !isMinimized && !isLandscape;
+  const [defaultMobileFloatingPip] = useSupabaseSettingBoolean(
+    'yt_default_mobile_floating_pip',
+    true
+  );
 
   const [relatedVideos, setRelatedVideos] = useState<YouTubeSearchResultItem[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState<boolean>(false);
@@ -533,6 +538,16 @@ export function YouTubeWatchViewer({
           },
           onStateChange: (event) => {
             // YT.PlayerState.ENDED === 0, PLAYING === 1, PAUSED === 2, BUFFERING === 3
+            const isHidden =
+              typeof document !== 'undefined' && document.visibilityState === 'hidden';
+            if (isHidden && (event.data === 1 || event.data === 3)) {
+              try {
+                event.target?.pauseVideo?.();
+              } catch {
+                // ignore
+              }
+              return;
+            }
             if (event.data === 1 || event.data === 3) {
               setIsDefaultPlaying(true);
             } else if (event.data === 2 || event.data === 0) {
@@ -614,6 +629,8 @@ export function YouTubeWatchViewer({
     durationSec: parseDurationTextToSeconds(currentVideo.durationText) || 0,
     isPlaying: isDefaultPlaying,
     skinId: 'default',
+    floatingOverlayEnabled: isDefaultMobileView && defaultMobileFloatingPip,
+    isMobileViewport,
     hasNext: Boolean(
       (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) ||
         relatedVideos.length > 0
@@ -626,8 +643,8 @@ export function YouTubeWatchViewer({
     onNextTrack: () => {
       if (activePlaylistRef.current && activePlaylistRef.current.items.length > 1) {
         handlePlaylistNext();
-      } else if (relatedVideos[0]) {
-        setCurrentVideo(relatedVideos[0]);
+      } else if (relatedVideosRef.current[0]) {
+        setCurrentVideo(relatedVideosRef.current[0]);
       }
     },
     onPrevTrack: () => {
@@ -654,7 +671,16 @@ export function YouTubeWatchViewer({
     if (desktopLoadedVideoIdRef.current === currentVideo.id) return;
     desktopLoadedVideoIdRef.current = currentVideo.id;
     if (desktopYtReady && desktopYtPlayerRef.current?.loadVideoById) {
+      const isHidden =
+        typeof document !== 'undefined' && document.visibilityState === 'hidden';
       desktopYtPlayerRef.current.loadVideoById(currentVideo.id);
+      if (isHidden) {
+        try {
+          desktopYtPlayerRef.current.pauseVideo?.();
+        } catch {
+          // ignore
+        }
+      }
     }
   }, [
     currentVideo.id,

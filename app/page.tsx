@@ -654,7 +654,9 @@ export default function HomePage() {
                       onBack={() => {
                         setActiveChannel(null);
                       }}
-                      onSelectVideoForWatch={(video) => handleOpenWatchVideo(video)}
+                      onSelectVideoForWatch={(video, playlistContext) =>
+                        handleOpenWatchVideo(video, playlistContext)
+                      }
                       onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
                       apiKey={apiKey}
                       onChannelFavoriteChanged={refreshLibraryData}

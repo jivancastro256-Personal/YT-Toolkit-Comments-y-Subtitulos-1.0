@@ -23,6 +23,8 @@ interface UseNativeAndroidPlaybackSyncParams {
   durationSec?: number;
   isPlaying: boolean;
   skinId: 'skin_reproductor' | 'youtube_mobile' | 'default';
+  floatingOverlayEnabled?: boolean;
+  isMobileViewport?: boolean;
   hasNext?: boolean;
   hasPrev?: boolean;
   ytPlayerRef: React.MutableRefObject<YTPlayerInstance | null>;
@@ -43,6 +45,8 @@ export function useNativeAndroidPlaybackSync({
   durationSec = 0,
   isPlaying,
   skinId,
+  floatingOverlayEnabled = true,
+  isMobileViewport = false,
   hasNext = false,
   hasPrev = false,
   ytPlayerRef,
@@ -81,6 +85,8 @@ export function useNativeAndroidPlaybackSync({
     durationSec,
     isPlaying,
     skinId,
+    floatingOverlayEnabled,
+    isMobileViewport,
     hasNext,
     hasPrev,
   });
@@ -94,6 +100,8 @@ export function useNativeAndroidPlaybackSync({
     durationSec,
     isPlaying,
     skinId,
+    floatingOverlayEnabled,
+    isMobileViewport,
     hasNext,
     hasPrev,
   };
@@ -139,6 +147,8 @@ export function useNativeAndroidPlaybackSync({
         duration,
         isPlaying: isHidden && videoChanged ? true : p.isPlaying,
         skinId: p.skinId,
+        floatingOverlayEnabled: p.floatingOverlayEnabled,
+        isMobileViewport: p.isMobileViewport,
         hasNext: p.hasNext,
         hasPrev: p.hasPrev,
       });
@@ -159,6 +169,8 @@ export function useNativeAndroidPlaybackSync({
     durationSec,
     isPlaying,
     skinId,
+    floatingOverlayEnabled,
+    isMobileViewport,
     hasNext,
     hasPrev,
     ytPlayerRef,
@@ -192,11 +204,23 @@ export function useNativeAndroidPlaybackSync({
             setTimeout(() => {
               if (!mounted) return;
               try {
-                ytPlayerRef.current?.playVideo?.();
+                if (ytPlayerRef.current?.getPlayerState?.() !== 1) {
+                  ytPlayerRef.current?.playVideo?.();
+                }
               } catch {
                 // ignore
               }
             }, 220);
+            setTimeout(() => {
+              if (!mounted) return;
+              try {
+                if (ytPlayerRef.current?.getPlayerState?.() !== 1) {
+                  ytPlayerRef.current?.playVideo?.();
+                }
+              } catch {
+                // ignore
+              }
+            }, 550);
           } else {
             player.pauseVideo?.();
           }

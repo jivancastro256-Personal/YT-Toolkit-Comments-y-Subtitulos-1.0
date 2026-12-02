@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ChannelDetails, YouTubeSearchResultItem } from '@/lib/types';
+import {
+  ChannelDetails,
+  ChannelExternalLink,
+  ChannelHomeSection,
+  ChannelPlaylistItem,
+  YouTubeSearchResultItem,
+} from '@/lib/types';
 import { configureYoutubei, getSharedInnertube } from '@/lib/youtubei';
 import { getResolvedServerSecrets } from '@/lib/server-script-config';
 
@@ -223,15 +229,62 @@ function normalizeTextForMatch(str: string): string {
     .trim();
 }
 
+function normalizeExternalUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  let candidate = trimmed;
+  if (!/^https?:\/\//i.test(candidate)) {
+    candidate = `https://${candidate.replace(/^\/+/, '')}`;
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (
+      /youtube\.com$/i.test(parsed.hostname) &&
+      parsed.pathname === '/redirect'
+    ) {
+      const q = parsed.searchParams.get('q');
+      if (q && /^https?:\/\//i.test(q)) {
+        return q;
+      }
+    }
+    return parsed.toString();
+  } catch {
+    return /^https?:\/\//i.test(candidate) ? candidate : '';
+  }
+}
+
+function extractFallbackLinksFromDescription(description: string): ChannelExternalLink[] {
+  if (!description) return [];
+  const matches = description.match(/https?:\/\/[^\s<>"')\]}]+/gi) || [];
+  const seen = new Set<string>();
+  const out: ChannelExternalLink[] = [];
+  for (const raw of matches) {
+    const clean = raw.replace(/[.,;:!?]+$/, '');
+    const normalized = normalizeExternalUrl(clean);
+    if (!normalized || seen.has(normalized.toLowerCase())) continue;
+    seen.add(normalized.toLowerCase());
+    try {
+      const host = new URL(normalized).hostname.replace(/^www\./, '');
+      out.push({ title: host, url: normalized });
+    } catch {
+      out.push({ title: clean, url: normalized });
+    }
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
 function normalizeInnertubeChannelVideo(
   node: any,
   channelTitle: string,
   channelId: string,
   nowMs: number,
-  forceShort = false
+  options?: { forceShort?: boolean; forceLive?: boolean }
 ): ChannelVideoItem | null {
   if (!node) return null;
 
+  const forceShort = Boolean(options?.forceShort);
+  const forceLive = Boolean(options?.forceLive);
   const item = node.type === 'RichItem' && node.content ? node.content : node;
 
   // Caso A: ShortsLockupView / ReelItem
@@ -282,8 +335,16 @@ function normalizeInnertubeChannelVideo(
 
   // Caso B: Formato moderno LockupView
   if (item.type === 'LockupView' || item.content_id) {
+    if (
+      item.content_type &&
+      item.content_type !== 'VIDEO' &&
+      item.content_type !== 'SHORT' &&
+      item.content_type !== 'UNSPECIFIED'
+    ) {
+      return null;
+    }
     const vId = item.content_id;
-    if (!vId || typeof vId !== 'string') return null;
+    if (!vId || typeof vId !== 'string' || !/^[a-zA-Z0-9_-]{11}$/.test(vId)) return null;
 
     const vTitle = item.metadata?.title?.text || item.metadata?.title?.toString?.() || 'Video';
     const rows = item.metadata?.metadata?.metadata_rows || [];
@@ -299,11 +360,22 @@ function normalizeInnertubeChannelVideo(
     let publishedAt = '';
     for (const part of parts) {
       const low = part.toLowerCase();
-      if (low.includes('hace ') || low.includes('ago') || low.includes('emitido') || low.includes('streamed')) {
+      if (
+        low.includes('hace ') ||
+        low.includes('ago') ||
+        low.includes('emitido') ||
+        low.includes('streamed') ||
+        low.includes('transmitido')
+      ) {
         publishedAt = part;
       } else if (
         /\d/.test(part) &&
-        (low.includes('vista') || low.includes('visualiz') || low.includes('view') || /^[\d.,]+\s*[km]?$/i.test(part))
+        (low.includes('vista') ||
+          low.includes('visualiz') ||
+          low.includes('view') ||
+          low.includes('viendo') ||
+          low.includes('watching') ||
+          /^[\d.,]+\s*[km]?$/i.test(part))
       ) {
         rawViews = part;
       }
@@ -312,8 +384,9 @@ function normalizeInnertubeChannelVideo(
     if (!publishedAt && parts[1]) publishedAt = parts[1];
 
     const viewsNum = parseViewsToNumber(rawViews);
+    const isCurrentlyLiveText = /viendo|watching|en vivo|live now/i.test(rawViews);
     const viewCountText = rawViews
-      ? /\bvista|\bvisual|\bview/i.test(rawViews)
+      ? /\bvista|\bvisual|\bview|\bviendo|\bwatching/i.test(rawViews)
         ? rawViews
         : formatViewsCompact(viewsNum)
       : '0 vistas';
@@ -323,11 +396,13 @@ function normalizeInnertubeChannelVideo(
     for (const ov of overlays) {
       const badges = ov?.badges || [];
       for (const b of badges) {
-        if (b?.text && /\d+:\d+/.test(b.text)) {
-          durationText = b.text;
+        const bText = String(b?.text || '').trim();
+        if (!bText) continue;
+        if (/\d+:\d+/.test(bText)) {
+          durationText = bText;
           break;
         }
-        if (b?.text && (b.text.toUpperCase() === 'LIVE' || b.text.toUpperCase() === 'EN VIVO')) {
+        if (bText.toUpperCase() === 'LIVE' || bText.toUpperCase() === 'EN VIVO') {
           durationText = 'EN VIVO';
         }
       }
@@ -338,7 +413,23 @@ function normalizeInnertubeChannelVideo(
     const thumbs = item.content_image?.image || [];
     const thumbUrl = thumbs[0]?.url || `https://i.ytimg.com/vi/${vId}/hqdefault.jpg`;
     const isShort =
-      forceShort || (durSec > 0 && durSec <= 60) || vTitle.toLowerCase().includes('#shorts');
+      forceShort ||
+      item.content_type === 'SHORT' ||
+      (durSec > 0 && durSec <= 60) ||
+      vTitle.toLowerCase().includes('#shorts');
+    const isLiveNow = durationText === 'EN VIVO' || isCurrentlyLiveText;
+    const isRecordedStream =
+      forceLive ||
+      /emitido|streamed|transmitido/i.test(publishedAt);
+
+    const badges: string[] = [];
+    if (isLiveNow) {
+      badges.push('EN VIVO');
+    } else if (isRecordedStream) {
+      badges.push('Directo');
+    } else if (isShort) {
+      badges.push('Shorts');
+    }
 
     return {
       id: vId,
@@ -346,25 +437,29 @@ function normalizeInnertubeChannelVideo(
       description: '',
       channelTitle,
       channelId,
-      publishedAt: publishedAt || 'Reciente',
-      publishedTimestamp: parseRelativeTimeToTimestamp(publishedAt, nowMs),
+      publishedAt: publishedAt || (isLiveNow ? 'Transmitiendo ahora' : 'Reciente'),
+      publishedTimestamp: isLiveNow ? nowMs : parseRelativeTimeToTimestamp(publishedAt, nowMs),
       thumbnailUrl: thumbUrl.startsWith('//') ? `https:${thumbUrl}` : thumbUrl,
       itemType: 'video',
-      durationText: durationText || '0:00',
+      durationText: isLiveNow ? 'EN VIVO' : durationText || '0:00',
       durationSeconds: durSec,
       viewCountText,
       viewsNumber: viewsNum,
-      badges: isShort ? ['Shorts'] : [],
+      badges,
     };
   }
 
-  // Caso C: Formato clásico Video / GridVideo / CompactVideo
+  // Caso C: Formato clásico Video / GridVideo / CompactVideo / PlaylistVideo / ChannelVideoPlayer
   const vId = item.video_id || item.id;
-  if (!vId || typeof vId !== 'string') return null;
+  if (!vId || typeof vId !== 'string' || !/^[a-zA-Z0-9_-]{11}$/.test(vId)) return null;
 
   const vTitle = item.title?.text || item.title?.toString?.() || 'Video';
   const rawViews = item.view_count?.text || item.short_view_count?.text || '';
-  const publishedAt = item.published?.text || item.published?.toString?.() || '';
+  const publishedAt =
+    item.published?.text ||
+    item.published?.toString?.() ||
+    item.published_time?.text ||
+    '';
   const durationText = item.duration?.text || item.length_text?.text || '';
   const durSec =
     typeof item.duration?.seconds === 'number'
@@ -373,23 +468,146 @@ function normalizeInnertubeChannelVideo(
   const viewsNum = parseViewsToNumber(rawViews);
   const thumbs = item.thumbnails || [];
   const thumbUrl = thumbs[0]?.url || `https://i.ytimg.com/vi/${vId}/hqdefault.jpg`;
-  const isShort = forceShort || (durSec > 0 && durSec <= 60) || vTitle.toLowerCase().includes('#shorts');
+  const isShort =
+    forceShort || (durSec > 0 && durSec <= 60) || vTitle.toLowerCase().includes('#shorts');
+
+  const nodeBadges: string[] = Array.isArray(item.badges)
+    ? item.badges.map((b: any) => String(b?.label || b?.text || '')).filter(Boolean)
+    : [];
+  const isLiveNow =
+    item.is_live === true ||
+    /en vivo|live/i.test(durationText) ||
+    nodeBadges.some((b) => /en vivo|live/i.test(b)) ||
+    /viendo|watching/i.test(rawViews);
+  const isRecordedStream =
+    forceLive || /emitido|streamed|transmitido/i.test(publishedAt);
+
+  const badges: string[] = [];
+  if (isLiveNow) {
+    badges.push('EN VIVO');
+  } else if (isRecordedStream) {
+    badges.push('Directo');
+  } else if (isShort) {
+    badges.push('Shorts');
+  }
 
   return {
     id: vId,
     title: vTitle,
-    description: item.description_snippet?.toString?.() || '',
+    description: item.description_snippet?.toString?.() || item.description?.text || '',
     channelTitle,
     channelId,
-    publishedAt: publishedAt || 'Reciente',
-    publishedTimestamp: parseRelativeTimeToTimestamp(publishedAt, nowMs),
+    publishedAt: publishedAt || (isLiveNow ? 'Transmitiendo ahora' : 'Reciente'),
+    publishedTimestamp: isLiveNow ? nowMs : parseRelativeTimeToTimestamp(publishedAt, nowMs),
     thumbnailUrl: thumbUrl.startsWith('//') ? `https:${thumbUrl}` : thumbUrl,
     itemType: 'video',
-    durationText: durationText || '0:00',
+    durationText: isLiveNow ? 'EN VIVO' : durationText || '0:00',
     durationSeconds: durSec,
-    viewCountText: rawViews ? formatViewsCompact(viewsNum || rawViews) : '0 vistas',
+    viewCountText: rawViews
+      ? /\bviendo|\bwatching/i.test(rawViews)
+        ? rawViews
+        : formatViewsCompact(viewsNum || rawViews)
+      : '0 vistas',
     viewsNumber: viewsNum,
-    badges: isShort ? ['Shorts'] : [],
+    badges,
+  };
+}
+
+function normalizeInnertubePlaylist(node: any): ChannelPlaylistItem | null {
+  if (!node) return null;
+  const item = node.type === 'RichItem' && node.content ? node.content : node;
+
+  // LockupView de tipo PLAYLIST
+  if (item.type === 'LockupView' || item.content_id) {
+    const id = String(item.content_id || '');
+    if (!id) return null;
+    if (
+      item.content_type &&
+      item.content_type !== 'PLAYLIST' &&
+      item.content_type !== 'COURSE' &&
+      item.content_type !== 'PODCAST' &&
+      item.content_type !== 'ALBUM' &&
+      !/^(PL|OL|UU|LL|FL|RD)/.test(id)
+    ) {
+      return null;
+    }
+
+    const title =
+      item.metadata?.title?.text || item.metadata?.title?.toString?.() || 'Lista de reproducción';
+
+    const thumbUrl =
+      item.content_image?.primary_thumbnail?.image?.[0]?.url ||
+      item.content_image?.image?.[0]?.url ||
+      `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+
+    let videoCountText = '';
+    const overlays = item.content_image?.primary_thumbnail?.overlays || item.content_image?.overlays || [];
+    for (const ov of overlays) {
+      for (const b of ov?.badges || []) {
+        const t = String(b?.text || '').trim();
+        if (t && /\d/.test(t)) {
+          videoCountText = t;
+          break;
+        }
+      }
+      if (videoCountText) break;
+    }
+
+    if (!videoCountText) {
+      const rows = item.metadata?.metadata?.metadata_rows || [];
+      for (const row of rows) {
+        for (const p of row?.metadata_parts || []) {
+          const t = String(p?.text?.text || p?.text?.toString?.() || '').trim();
+          if (/\d+\s*(?:v[ií]deo|episodio|pista)/i.test(t)) {
+            videoCountText = t;
+            break;
+          }
+        }
+        if (videoCountText) break;
+      }
+    }
+
+    const countMatch = videoCountText.match(/\d+/);
+    const videoCount = countMatch ? parseInt(countMatch[0], 10) : undefined;
+
+    return {
+      id,
+      title,
+      thumbnailUrl: thumbUrl.startsWith('//') ? `https:${thumbUrl}` : thumbUrl,
+      videoCountText: videoCountText || (videoCount ? `${videoCount} videos` : 'Lista'),
+      videoCount,
+      url: `https://www.youtube.com/playlist?list=${id}`,
+    };
+  }
+
+  // GridPlaylist / Playlist clásico
+  const id = String(item.id || item.playlist_id || '');
+  if (!id) return null;
+  const title = item.title?.text || item.title?.toString?.() || 'Lista de reproducción';
+  const thumbUrl =
+    item.thumbnails?.[0]?.url ||
+    item.thumbnail_renderer?.thumbnails?.[0]?.url ||
+    item.sidebar_thumbnails?.[0]?.url ||
+    '';
+  const rawCount =
+    item.video_count?.text ||
+    item.video_count_short?.text ||
+    item.video_count?.toString?.() ||
+    '';
+  const countNum = parseInt(String(rawCount).replace(/[^0-9]/g, ''), 10);
+
+  return {
+    id,
+    title,
+    thumbnailUrl: thumbUrl.startsWith('//') ? `https:${thumbUrl}` : thumbUrl,
+    videoCountText:
+      rawCount && /\d/.test(rawCount)
+        ? /video/i.test(rawCount)
+          ? rawCount
+          : `${countNum} videos`
+        : 'Lista',
+    videoCount: Number.isFinite(countNum) && countNum > 0 ? countNum : undefined,
+    url: `https://www.youtube.com/playlist?list=${id}`,
   };
 }
 
@@ -416,8 +634,331 @@ async function resolveChannelIdFromHtmlPage(urlPath: string): Promise<string> {
   }
 }
 
+interface InnertubeChannelTabsBundle {
+  links: ChannelExternalLink[];
+  extraViewCount?: string;
+  extraJoinedDate?: string;
+  extraCountry?: string;
+  availableTabs: {
+    home: boolean;
+    videos: boolean;
+    shorts: boolean;
+    live: boolean;
+    playlists: boolean;
+  };
+  videos: ChannelVideoItem[];
+  shorts: ChannelVideoItem[];
+  liveStreams: ChannelVideoItem[];
+  playlists: ChannelPlaylistItem[];
+  homeSections: ChannelHomeSection[];
+}
+
+function extractAboutInfo(aboutData: any): {
+  links: ChannelExternalLink[];
+  viewCount?: string;
+  joinedDate?: string;
+  country?: string;
+  description?: string;
+} {
+  if (!aboutData) return { links: [] };
+  const links: ChannelExternalLink[] = [];
+  const seenUrls = new Set<string>();
+
+  const pushLink = (title: string, rawUrl: string) => {
+    const cleanUrl = normalizeExternalUrl(rawUrl);
+    if (!cleanUrl || seenUrls.has(cleanUrl.toLowerCase())) return;
+    seenUrls.add(cleanUrl.toLowerCase());
+    let fallbackTitle = title.trim();
+    if (!fallbackTitle) {
+      try {
+        fallbackTitle = new URL(cleanUrl).hostname.replace(/^www\./, '');
+      } catch {
+        fallbackTitle = cleanUrl;
+      }
+    }
+    links.push({ title: fallbackTitle, url: cleanUrl });
+  };
+
+  // Formato moderno: AboutChannel -> metadata (AboutChannelView)
+  const aboutView = aboutData?.metadata || aboutData;
+  if (aboutView) {
+    const viewLinks = aboutView.links;
+    if (Array.isArray(viewLinks)) {
+      for (const l of viewLinks) {
+        const lTitle = l?.title?.text || l?.title?.toString?.() || '';
+        const lUrl =
+          l?.link?.runs?.[0]?.endpoint?.payload?.url ||
+          l?.link?.endpoint?.payload?.url ||
+          l?.link?.text ||
+          l?.link?.toString?.() ||
+          '';
+        pushLink(lTitle, lUrl);
+      }
+    }
+
+    // Formato clásico: ChannelAboutFullMetadata -> primary_links
+    const primaryLinks = aboutView.primary_links;
+    if (Array.isArray(primaryLinks)) {
+      for (const l of primaryLinks) {
+        const lTitle = l?.title?.text || l?.title?.toString?.() || '';
+        const lUrl =
+          l?.endpoint?.payload?.url ||
+          l?.endpoint?.metadata?.url ||
+          '';
+        pushLink(lTitle, lUrl);
+      }
+    }
+
+    const joinedRaw =
+      aboutView.joined_date?.text ||
+      aboutView.joined_date?.toString?.() ||
+      '';
+    const joinedDate = joinedRaw
+      ? joinedRaw.replace(/^Se unió el\s+/i, '').replace(/^Joined\s+/i, '').trim()
+      : undefined;
+
+    const viewCount =
+      (typeof aboutView.view_count === 'string'
+        ? aboutView.view_count
+        : aboutView.view_count?.text || aboutView.view_count?.toString?.()) || undefined;
+
+    const country =
+      (typeof aboutView.country === 'string'
+        ? aboutView.country
+        : aboutView.country?.text || aboutView.country?.toString?.()) || undefined;
+
+    const description =
+      (typeof aboutView.description === 'string'
+        ? aboutView.description
+        : aboutView.description?.text || aboutView.description?.toString?.()) || undefined;
+
+    return { links, viewCount, joinedDate, country, description };
+  }
+
+  return { links };
+}
+
+function extractHomeSectionsFromChannel(
+  chObj: any,
+  channelTitle: string,
+  channelId: string,
+  nowMs: number
+): ChannelHomeSection[] {
+  if (!chObj) return [];
+  const sections: ChannelHomeSection[] = [];
+  const globalSeen = new Set<string>();
+
+  try {
+    const featuredPlayers = chObj.memo?.getType?.('ChannelVideoPlayer') || [];
+    if (Array.isArray(featuredPlayers) && featuredPlayers.length > 0) {
+      const featuredItems: ChannelVideoItem[] = [];
+      for (const fp of featuredPlayers) {
+        const norm = normalizeInnertubeChannelVideo(fp, channelTitle, channelId, nowMs);
+        if (norm && !globalSeen.has(norm.id)) {
+          globalSeen.add(norm.id);
+          featuredItems.push(norm);
+        }
+      }
+      if (featuredItems.length > 0) {
+        sections.push({ title: 'Video destacado', items: featuredItems });
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  const shelves = chObj.shelves || [];
+  for (const shelf of shelves) {
+    const shelfTitle =
+      shelf?.title?.text ||
+      shelf?.title?.toString?.() ||
+      shelf?.header?.title?.text ||
+      'Destacados del canal';
+    const rawItems =
+      shelf?.items ||
+      shelf?.content?.items ||
+      shelf?.contents ||
+      [];
+    if (!Array.isArray(rawItems) || rawItems.length === 0) continue;
+
+    const isShortsShelf =
+      shelf?.type === 'ReelShelf' || /shorts/i.test(shelfTitle);
+    const isLiveShelf = /directo|en vivo|live/i.test(shelfTitle);
+    const items: ChannelVideoItem[] = [];
+    for (const raw of rawItems) {
+      const norm = normalizeInnertubeChannelVideo(raw, channelTitle, channelId, nowMs, {
+        forceShort: isShortsShelf,
+        forceLive: isLiveShelf,
+      });
+      if (norm && !globalSeen.has(norm.id)) {
+        globalSeen.add(norm.id);
+        items.push(norm);
+      }
+    }
+    if (items.length > 0) {
+      sections.push({ title: shelfTitle, items });
+    }
+  }
+
+  return sections;
+}
+
+async function fetchPaginatedChannelVideos(
+  starter: () => Promise<any>,
+  channelTitle: string,
+  channelId: string,
+  nowMs: number,
+  options: { forceShort?: boolean; forceLive?: boolean; maxItems: number; maxPages: number; maxMs: number }
+): Promise<ChannelVideoItem[]> {
+  const map = new Map<string, ChannelVideoItem>();
+  const startedAt = Date.now();
+  try {
+    let feed = await Promise.race([
+      starter(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), options.maxMs)),
+    ]);
+
+    const ingest = (f: any) => {
+      const list = f?.videos || f?.contents || [];
+      for (const node of list) {
+        const norm = normalizeInnertubeChannelVideo(node, channelTitle, channelId, nowMs, {
+          forceShort: options.forceShort,
+          forceLive: options.forceLive,
+        });
+        if (norm && !map.has(norm.id)) {
+          map.set(norm.id, norm);
+        }
+      }
+    };
+
+    ingest(feed);
+    let page = 1;
+    while (
+      feed?.has_continuation &&
+      map.size < options.maxItems &&
+      page < options.maxPages &&
+      Date.now() - startedAt < options.maxMs
+    ) {
+      try {
+        feed = await feed.getContinuation();
+        const before = map.size;
+        ingest(feed);
+        if (map.size === before) break;
+        page++;
+      } catch {
+        break;
+      }
+    }
+  } catch {
+    // Pestaña no disponible en este canal
+  }
+  return Array.from(map.values());
+}
+
+async function fetchChannelTabsBundle(
+  ch: any,
+  channelTitle: string,
+  channelId: string,
+  description: string,
+  nowMs: number,
+  options: { includeVideos: boolean }
+): Promise<InnertubeChannelTabsBundle> {
+  const initialHomeSections = extractHomeSectionsFromChannel(ch, channelTitle, channelId, nowMs);
+
+  const [aboutRes, videosRes, shortsRes, liveRes, playlistsRes, homeRes] =
+    await Promise.allSettled([
+      ch.getAbout(),
+      options.includeVideos
+        ? fetchPaginatedChannelVideos(() => ch.getVideos(), channelTitle, channelId, nowMs, {
+            maxItems: 120,
+            maxPages: 4,
+            maxMs: 4500,
+          })
+        : Promise.resolve([]),
+      ch.has_shorts !== false
+        ? fetchPaginatedChannelVideos(() => ch.getShorts(), channelTitle, channelId, nowMs, {
+            forceShort: true,
+            maxItems: 60,
+            maxPages: 2,
+            maxMs: 3800,
+          })
+        : Promise.resolve([]),
+      ch.has_live_streams !== false
+        ? fetchPaginatedChannelVideos(() => ch.getLiveStreams(), channelTitle, channelId, nowMs, {
+            forceLive: true,
+            maxItems: 90,
+            maxPages: 3,
+            maxMs: 4200,
+          })
+        : Promise.resolve([]),
+      ch.has_playlists !== false
+        ? Promise.race([
+            ch.getPlaylists(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3800)),
+          ])
+        : Promise.resolve(null),
+      initialHomeSections.length === 0 && ch.has_home
+        ? Promise.race([
+            ch.getHome(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3500)),
+          ])
+        : Promise.resolve(null),
+    ]);
+
+  const aboutInfo =
+    aboutRes.status === 'fulfilled' ? extractAboutInfo(aboutRes.value) : { links: [] };
+  const mergedDescription = aboutInfo.description || description;
+  const links =
+    aboutInfo.links.length > 0
+      ? aboutInfo.links
+      : extractFallbackLinksFromDescription(mergedDescription);
+
+  const videos = videosRes.status === 'fulfilled' ? videosRes.value : [];
+  const shorts = shortsRes.status === 'fulfilled' ? shortsRes.value : [];
+  const liveStreams = liveRes.status === 'fulfilled' ? liveRes.value : [];
+
+  const playlistMap = new Map<string, ChannelPlaylistItem>();
+  if (playlistsRes.status === 'fulfilled' && playlistsRes.value) {
+    const pFeed: any = playlistsRes.value;
+    const rawLists = [...(pFeed?.playlists || []), ...(pFeed?.contents || [])];
+    for (const node of rawLists) {
+      const pl = normalizeInnertubePlaylist(node);
+      if (pl && !playlistMap.has(pl.id)) {
+        playlistMap.set(pl.id, pl);
+      }
+    }
+  }
+
+  let homeSections = initialHomeSections;
+  if (homeSections.length === 0 && homeRes.status === 'fulfilled' && homeRes.value) {
+    homeSections = extractHomeSectionsFromChannel(homeRes.value, channelTitle, channelId, nowMs);
+  }
+
+  const playlists = Array.from(playlistMap.values());
+
+  return {
+    links,
+    extraViewCount: aboutInfo.viewCount,
+    extraJoinedDate: aboutInfo.joinedDate,
+    extraCountry: aboutInfo.country,
+    availableTabs: {
+      home: Boolean(ch?.has_home) || homeSections.length > 0,
+      videos: Boolean(ch?.has_videos) || videos.length > 0,
+      shorts: Boolean(ch?.has_shorts) || shorts.length > 0,
+      live: Boolean(ch?.has_live_streams) || liveStreams.length > 0,
+      playlists: Boolean(ch?.has_playlists) || playlists.length > 0,
+    },
+    videos,
+    shorts,
+    liveStreams,
+    playlists,
+    homeSections,
+  };
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
+  const playlistIdParam = searchParams.get('playlistId')?.trim() || '';
   const input =
     searchParams.get('channel') ||
     searchParams.get('handle') ||
@@ -431,6 +972,84 @@ export async function GET(req: NextRequest) {
     searchParams.get('apiKey') ||
     req.headers.get('x-youtube-api-key') ||
     resolvedSecrets.youtubeApiKey;
+
+  // 0. Carga puntual de videos dentro de una Lista de Reproducción del canal
+  if (playlistIdParam) {
+    try {
+      configureYoutubei();
+      const yt = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
+      const pl: any = await yt.getPlaylist(playlistIdParam);
+      const nowMs = Date.now();
+      const chTitle = pl?.info?.author?.name || '';
+      const chId = pl?.info?.author?.id || '';
+      const rawItems = [...(pl?.items || []), ...(pl?.videos || [])];
+      const videoMap = new Map<string, ChannelVideoItem>();
+      for (const node of rawItems) {
+        const norm = normalizeInnertubeChannelVideo(node, chTitle, chId, nowMs);
+        if (norm && !videoMap.has(norm.id)) {
+          videoMap.set(norm.id, norm);
+        }
+      }
+      return NextResponse.json(
+        {
+          playlistId: playlistIdParam,
+          title: pl?.info?.title || 'Lista de reproducción',
+          videos: Array.from(videoMap.values()),
+        },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
+    } catch {
+      if (apiKey) {
+        try {
+          const plUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${encodeURIComponent(
+            playlistIdParam
+          )}&maxResults=50&key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(plUrl, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+          if (res.ok) {
+            const data = await res.json();
+            const videos: ChannelVideoItem[] = (data.items || [])
+              .map((it: any) => {
+                const sn = it.snippet || {};
+                const vid = sn.resourceId?.videoId || '';
+                if (!vid) return null;
+                return {
+                  id: vid,
+                  title: sn.title || 'Video',
+                  description: sn.description || '',
+                  channelTitle: sn.videoOwnerChannelTitle || sn.channelTitle || 'YouTube',
+                  channelId: sn.videoOwnerChannelId || sn.channelId || '',
+                  publishedAt: sn.publishedAt
+                    ? new Date(sn.publishedAt).toLocaleDateString('es-ES')
+                    : 'Reciente',
+                  publishedTimestamp: sn.publishedAt ? new Date(sn.publishedAt).getTime() : 0,
+                  thumbnailUrl:
+                    sn.thumbnails?.high?.url ||
+                    sn.thumbnails?.medium?.url ||
+                    `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+                  itemType: 'video' as const,
+                  durationText: '0:00',
+                  durationSeconds: 0,
+                  viewCountText: '',
+                  viewsNumber: 0,
+                  badges: [],
+                };
+              })
+              .filter(Boolean);
+            return NextResponse.json(
+              { playlistId: playlistIdParam, title: 'Lista de reproducción', videos },
+              { headers: { 'Cache-Control': 'no-store' } }
+            );
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return NextResponse.json(
+        { error: 'No se pudo cargar los videos de esta lista de reproducción.' },
+        { status: 404 }
+      );
+    }
+  }
 
   if (!input.trim()) {
     return NextResponse.json(
@@ -635,7 +1254,35 @@ export async function GET(req: NextRequest) {
             .filter((v: any) => Boolean(v.id));
         }
 
+        // Enriquecer con enlaces, pestañas (Inicio, Shorts, En directo, Listas) vía Innertube
+        let bundle: InnertubeChannelTabsBundle | null = null;
+        try {
+          configureYoutubei();
+          const yt = await getSharedInnertube({ lang: 'es', location: 'ES', retrievePlayer: false });
+          const ch: any = await yt.getChannel(channelId);
+          bundle = await fetchChannelTabsBundle(ch, title, channelId, description, Date.now(), {
+            includeVideos: videos.length === 0,
+          });
+        } catch {
+          // Respaldo con links de descripción si Innertube falla
+        }
+
+        if (bundle && videos.length === 0 && bundle.videos.length > 0) {
+          videos = bundle.videos;
+        }
         sortVideos(videos, sortBy);
+
+        const shorts =
+          bundle && bundle.shorts.length > 0
+            ? bundle.shorts
+            : videos.filter((v) => v.badges?.includes('Shorts'));
+        const liveStreams = bundle ? bundle.liveStreams : [];
+        sortVideos(liveStreams, 'date_desc');
+        const playlists = bundle ? bundle.playlists : [];
+        const links =
+          bundle && bundle.links.length > 0
+            ? bundle.links
+            : extractFallbackLinksFromDescription(description);
 
         const channelData: ChannelDetails = {
           channelId,
@@ -655,9 +1302,21 @@ export async function GET(req: NextRequest) {
                 month: 'long',
                 year: 'numeric',
               })
-            : undefined,
-          country: snippet.country || undefined,
+            : bundle?.extraJoinedDate,
+          country: snippet.country || bundle?.extraCountry || undefined,
+          links,
+          availableTabs: bundle?.availableTabs ?? {
+            home: true,
+            videos: videos.length > 0,
+            shorts: shorts.length > 0,
+            live: liveStreams.length > 0,
+            playlists: playlists.length > 0,
+          },
           videos,
+          homeSections: bundle?.homeSections || [],
+          shorts,
+          liveStreams,
+          playlists,
         };
 
         return NextResponse.json(channelData, { headers: { 'Cache-Control': 'no-store' } });
@@ -808,67 +1467,14 @@ export async function GET(req: NextRequest) {
         '';
 
       const nowMs = Date.now();
-      const videoMap = new Map<string, ChannelVideoItem>();
-      const startedAt = Date.now();
+      const bundle = await fetchChannelTabsBundle(ch, title, channelId, description, nowMs, {
+        includeVideos: true,
+      });
 
-      const ingestFeed = (feed: any, forceShort = false) => {
-        const list = feed?.videos || feed?.contents || [];
-        for (const node of list) {
-          const norm = normalizeInnertubeChannelVideo(node, title, channelId, nowMs, forceShort);
-          if (norm && !videoMap.has(norm.id)) {
-            videoMap.set(norm.id, norm);
-          }
-        }
-      };
-
-      // 2C. Cargar múltiples páginas de Videos reales del canal (hasta ~150 videos o 6s)
-      try {
-        let vidsFeed: any = await ch.getVideos();
-        ingestFeed(vidsFeed, false);
-
-        let page = 1;
-        while (
-          vidsFeed?.has_continuation &&
-          videoMap.size < 150 &&
-          page < 5 &&
-          Date.now() - startedAt < 5500
-        ) {
-          try {
-            vidsFeed = await vidsFeed.getContinuation();
-            const before = videoMap.size;
-            ingestFeed(vidsFeed, false);
-            if (videoMap.size === before) break;
-            page++;
-          } catch {
-            break;
-          }
-        }
-      } catch {
-        // El canal puede no tener pestaña Videos (p. ej. solo Shorts o Directos)
-      }
-
-      // 2D. Complementar con Shorts si tiene pocos videos largos o ninguno
-      if (videoMap.size < 30 && Date.now() - startedAt < 6500) {
-        try {
-          const shortsFeed: any = await ch.getShorts();
-          ingestFeed(shortsFeed, true);
-        } catch {
-          // Canal sin pestaña Shorts
-        }
-      }
-
-      // 2E. Complementar con Directos si aún no hay videos encontrados
-      if (videoMap.size === 0 && Date.now() - startedAt < 7000) {
-        try {
-          const streamsFeed: any = await ch.getLiveStreams();
-          ingestFeed(streamsFeed, false);
-        } catch {
-          // Canal sin pestaña En Vivo
-        }
-      }
-
-      const videos = Array.from(videoMap.values());
+      const videos = [...bundle.videos];
       sortVideos(videos, sortBy);
+      const liveStreams = [...bundle.liveStreams];
+      sortVideos(liveStreams, 'date_desc');
 
       const channelData: ChannelDetails = {
         channelId,
@@ -882,7 +1488,16 @@ export async function GET(req: NextRequest) {
         subscriberCountNumber: parseViewsToNumber(subscriberText),
         videoCount: videoCountText || `${videos.length} ${videos.length === 1 ? 'video' : 'videos'}`,
         videoCountNumber: parseViewsToNumber(videoCountText) || videos.length,
+        viewCount: bundle.extraViewCount,
+        joinedDate: bundle.extraJoinedDate,
+        country: bundle.extraCountry,
+        links: bundle.links,
+        availableTabs: bundle.availableTabs,
         videos,
+        homeSections: bundle.homeSections,
+        shorts: bundle.shorts,
+        liveStreams,
+        playlists: bundle.playlists,
       };
 
       return NextResponse.json(channelData, { headers: { 'Cache-Control': 'no-store' } });

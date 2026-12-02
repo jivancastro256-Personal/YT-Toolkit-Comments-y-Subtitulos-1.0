@@ -39,7 +39,10 @@ import {
   ScriptIntelligencePublicConfig,
 } from '@/lib/types';
 import { getContentRepository } from '@/lib/repository';
-import { refreshSupabaseSettingsCache } from '@/lib/useSupabaseSettings';
+import {
+  refreshSupabaseSettingsCache,
+  useSupabaseSettingBoolean,
+} from '@/lib/useSupabaseSettings';
 import { emitMobileSkinChanged } from '@/lib/useMobilePlayerSkin';
 import { APP_ERROR_EVENT } from '@/lib/error-logger';
 import { readApiJson } from '@/lib/safe-fetch-json';
@@ -253,6 +256,10 @@ export function SettingsDashboardView({
   const [isLoadingMobileSkins, setIsLoadingMobileSkins] = useState(true);
   const [isSavingMobileSkin, setIsSavingMobileSkin] = useState(false);
   const [mobileSkinFeedback, setMobileSkinFeedback] = useState<string | null>(null);
+  const [defaultMobileFloatingPip, setDefaultMobileFloatingPip] = useSupabaseSettingBoolean(
+    'yt_default_mobile_floating_pip',
+    true
+  );
 
   const loadServerConfig = useCallback(async (showSpinner = false) => {
     if (showSpinner) {
@@ -1796,7 +1803,7 @@ export function SettingsDashboardView({
                   </h2>
                   <p className="text-xs text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
                     {isAndroidApk
-                      ? 'Audio continuo con pantalla apagada y ventana flotante limpia (55%–100% en Skin #1 · Vista YouTube Móvil).'
+                      ? 'Ventana flotante limpia (60%–100% en esquina superior derecha) y audio continuo en la Vista Original móvil.'
                       : 'Disponible al abrir la aplicación instalada desde el APK Android YT Content 2.'}
                   </p>
                 </div>
@@ -1818,15 +1825,52 @@ export function SettingsDashboardView({
               </span>
             </div>
 
+            {/* Preferencia persistente para Vista Original móvil al pulsar Home del teléfono */}
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-neutral-200/80 dark:border-white/10 bg-neutral-50/70 dark:bg-[#121212] p-4">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
+                  Ventana flotante al pulsar Home (Vista Original móvil)
+                </p>
+                <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] leading-relaxed">
+                  Al reproducir en la vista móvil por defecto y pulsar Home en el teléfono, abre la pantallita limpia arriba a la derecha (60%). Muévela con 1 dedo, estírala con 2 dedos hasta el ancho completo y tócala 1 vez para ver controles.
+                </p>
+                {mobileSkins.length > 0 &&
+                  mobileSkins.find((s) => s.isActive)?.id !== 'default' && (
+                    <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 pt-0.5">
+                      Nota: Tienes activa &ldquo;{mobileSkins.find((s) => s.isActive)?.name}&rdquo;. Selecciona &ldquo;Vista Original del Software&rdquo; arriba para usar la vista móvil por defecto.
+                    </p>
+                  )}
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={defaultMobileFloatingPip}
+                aria-label="Activar ventana flotante al pulsar Home en vista móvil por defecto"
+                onClick={() => setDefaultMobileFloatingPip(!defaultMobileFloatingPip)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  defaultMobileFloatingPip
+                    ? 'bg-[#0F0F0F] dark:bg-[#CC0000]'
+                    : 'bg-neutral-300 dark:bg-[#303030]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    defaultMobileFloatingPip ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
             {isAndroidApk ? (
               <div className="divide-y divide-neutral-100 dark:divide-white/10 pt-1">
                 <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
-                      Mostrar sobre otras apps (Ventana flotante Skin #1)
+                      Mostrar sobre otras apps (Ventana flotante)
                     </p>
                     <p className="text-[11px] text-[#606060] dark:text-[#AAAAAA] mt-0.5">
-                      Al pulsar Home viendo un video en Skin #1 (Vista YouTube Móvil) se abre limpia sobre otras apps, movible y redimensionable (55%–100%).
+                      Permiso obligatorio de Android para que la ventana flotante aparezca sobre otras apps al pulsar Home (60% arriba a la derecha, movible y redimensionable hasta el ancho).
                     </p>
                   </div>
                   {androidPerms?.overlayGranted ? (
