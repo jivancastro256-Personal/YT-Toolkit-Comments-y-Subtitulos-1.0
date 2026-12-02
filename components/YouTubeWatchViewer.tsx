@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   Calendar,
@@ -44,6 +45,8 @@ import {
   MoreVertical,
   RefreshCw,
   Pin,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import {
   YouTubeSearchResultItem,
@@ -249,6 +252,14 @@ export function YouTubeWatchViewer({
     'yt_default_mobile_screen_off_audio',
     true
   );
+
+  // Bloqueo táctil de pantalla completa ("modo bolsillo") solo para vista móvil por defecto
+  const [isScreenTouchLocked, setIsScreenTouchLocked] = useState(false);
+  const [unlockTapPrompt, setUnlockTapPrompt] = useState(false);
+  const [lockedSwitchTop, setLockedSwitchTop] = useState<number | null>(null);
+  const lastUnlockTapAtRef = useRef<number>(0);
+  const unlockHintTimerRef = useRef<number | null>(null);
+  const lockSwitchBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [relatedVideos, setRelatedVideos] = useState<YouTubeSearchResultItem[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState<boolean>(false);
@@ -472,6 +483,95 @@ export function YouTubeWatchViewer({
       }
     };
   }, [isDefaultMobileView, isDefaultMobileFullscreen]);
+
+  const effectiveScreenTouchLocked =
+    isScreenTouchLocked &&
+    isDefaultMobileView &&
+    !isDefaultMobileMinimized &&
+    !isViewingPauResults;
+
+  useEffect(() => {
+    if (!isScreenTouchLocked) return;
+    if (!isDefaultMobileView || isDefaultMobileMinimized || isViewingPauResults) {
+      setIsScreenTouchLocked(false);
+      setUnlockTapPrompt(false);
+      lastUnlockTapAtRef.current = 0;
+    }
+  }, [isScreenTouchLocked, isDefaultMobileView, isDefaultMobileMinimized, isViewingPauResults]);
+
+  useEffect(() => {
+    if (!effectiveScreenTouchLocked || typeof document === 'undefined') return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyTouchAction = document.body.style.touchAction;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.touchAction = 'none';
+
+    const handleResize = () => {
+      setLockedSwitchTop((prev) =>
+        prev === null ? null : Math.max(16, Math.min(window.innerHeight - 76, prev))
+      );
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.touchAction = prevBodyTouchAction;
+    };
+  }, [effectiveScreenTouchLocked]);
+
+  useEffect(() => {
+    return () => {
+      if (unlockHintTimerRef.current !== null) {
+        window.clearTimeout(unlockHintTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleActivateScreenTouchLock = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isDefaultMobileView || isDefaultMobileMinimized) return;
+    const rect = lockSwitchBtnRef.current?.getBoundingClientRect();
+    if (rect && typeof window !== 'undefined') {
+      const clampedTop = Math.max(16, Math.min(window.innerHeight - 76, Math.round(rect.top)));
+      setLockedSwitchTop(clampedTop);
+    } else {
+      setLockedSwitchTop(null);
+    }
+    lastUnlockTapAtRef.current = 0;
+    setUnlockTapPrompt(false);
+    setIsScreenTouchLocked(true);
+  };
+
+  const handleUnlockScreenTap = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const now = Date.now();
+    if (now - lastUnlockTapAtRef.current <= 1400) {
+      if (unlockHintTimerRef.current !== null) {
+        window.clearTimeout(unlockHintTimerRef.current);
+        unlockHintTimerRef.current = null;
+      }
+      lastUnlockTapAtRef.current = 0;
+      setUnlockTapPrompt(false);
+      setIsScreenTouchLocked(false);
+      return;
+    }
+    lastUnlockTapAtRef.current = now;
+    setUnlockTapPrompt(true);
+    if (unlockHintTimerRef.current !== null) {
+      window.clearTimeout(unlockHintTimerRef.current);
+    }
+    unlockHintTimerRef.current = window.setTimeout(() => {
+      unlockHintTimerRef.current = null;
+      lastUnlockTapAtRef.current = 0;
+      setUnlockTapPrompt(false);
+    }, 1400);
+  };
 
   const handlePlaylistEndedNextRef = useRef(handlePlaylistEndedNext);
   handlePlaylistEndedNextRef.current = handlePlaylistEndedNext;
@@ -2127,55 +2227,92 @@ export function YouTubeWatchViewer({
                     : 'flex flex-wrap items-center justify-between gap-3'
                 }
               >
-                {/* Fila única de usuario / canal */}
+                {/* Fila única de usuario / canal + interruptor de bloqueo táctil en vista móvil por defecto */}
                 <div
-                  onClick={() => {
-                    if (!onOpenChannel) return;
-                    const target =
-                      fullMetadata?.channelUrl ||
-                      fullMetadata?.channelId ||
-                      currentVideo.channelUrl ||
-                      currentVideo.channelId ||
-                      activeChannelName;
-                    onOpenChannel(target);
-                  }}
-                  className={`flex items-center gap-2.5 sm:gap-3 min-w-0 ${onOpenChannel ? 'cursor-pointer group' : ''}`}
-                  title={onOpenChannel ? `Ver canal de ${activeChannelName}` : undefined}
+                  className={
+                    isDefaultMobileView
+                      ? 'flex items-center justify-between gap-2.5 min-w-0 w-full'
+                      : 'min-w-0'
+                  }
                 >
                   <div
-                    className={`flex items-center justify-center rounded-full bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1] font-bold text-sm shrink-0 group-hover:bg-[#D9D9D9] dark:group-hover:bg-[#3F3F3F] transition-colors ${
-                      isDefaultMobileView ? 'h-9 w-9' : 'h-10 w-10'
-                    }`}
+                    onClick={() => {
+                      if (!onOpenChannel) return;
+                      const target =
+                        fullMetadata?.channelUrl ||
+                        fullMetadata?.channelId ||
+                        currentVideo.channelUrl ||
+                        currentVideo.channelId ||
+                        activeChannelName;
+                      onOpenChannel(target);
+                    }}
+                    className={`flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 ${onOpenChannel ? 'cursor-pointer group' : ''}`}
+                    title={onOpenChannel ? `Ver canal de ${activeChannelName}` : undefined}
                   >
-                    <User
-                      className={`${
-                        isDefaultMobileView ? 'h-4 w-4' : 'h-5 w-5'
-                      } text-[#606060] dark:text-[#F1F1F1]`}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <span
-                      className={`font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] block truncate leading-tight ${
-                        isDefaultMobileView ? 'text-sm' : 'text-[16px]'
+                    <div
+                      className={`flex items-center justify-center rounded-full bg-[#E5E5E5] text-[#0F0F0F] dark:bg-[#272727] dark:text-[#F1F1F1] font-bold text-sm shrink-0 group-hover:bg-[#D9D9D9] dark:group-hover:bg-[#3F3F3F] transition-colors ${
+                        isDefaultMobileView ? 'h-9 w-9' : 'h-10 w-10'
                       }`}
                     >
-                      {activeChannelName}
-                    </span>
-                    <span className="text-[11px] sm:text-[12px] text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1 mt-0.5">
-                      {isDefaultMobileView && onOpenChannel ? (
-                        <span>Toca para ver videos del canal</span>
-                      ) : (
-                        <>
-                          <span>Canal de YouTube</span>
-                          {onOpenChannel && (
-                            <span className="text-[12px] text-[#606060] group-hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:group-hover:text-white font-medium">
-                              · Ver canal
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </span>
+                      <User
+                        className={`${
+                          isDefaultMobileView ? 'h-4 w-4' : 'h-5 w-5'
+                        } text-[#606060] dark:text-[#F1F1F1]`}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <span
+                        className={`font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] block truncate leading-tight ${
+                          isDefaultMobileView ? 'text-sm' : 'text-[16px]'
+                        }`}
+                      >
+                        {activeChannelName}
+                      </span>
+                      <span className="text-[11px] sm:text-[12px] text-[#606060] dark:text-[#AAAAAA] flex items-center gap-1 mt-0.5 truncate">
+                        {isDefaultMobileView && onOpenChannel ? (
+                          <span>Toca para ver videos del canal</span>
+                        ) : (
+                          <>
+                            <span>Canal de YouTube</span>
+                            {onOpenChannel && (
+                              <span className="text-[12px] text-[#606060] group-hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:group-hover:text-white font-medium">
+                                · Ver canal
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </span>
+                    </div>
                   </div>
+
+                  {isDefaultMobileView && (
+                    <button
+                      ref={lockSwitchBtnRef}
+                      type="button"
+                      role="switch"
+                      aria-checked={effectiveScreenTouchLocked}
+                      aria-label="Bloquear toda la pantalla táctil (modo bolsillo)"
+                      onClick={handleActivateScreenTouchLock}
+                      className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-black/10 dark:border-white/15 bg-[#F2F2F2] hover:bg-[#E5E5E5] dark:bg-[#272727] dark:hover:bg-[#333333] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] transition-colors cursor-pointer"
+                    >
+                      <Lock className="h-3.5 w-3.5 text-[#606060] dark:text-[#AAAAAA] shrink-0" />
+                      <span>Bloquear</span>
+                      <span
+                        aria-hidden="true"
+                        className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                          effectiveScreenTouchLocked
+                            ? 'bg-[#CC0000]'
+                            : 'bg-neutral-300 dark:bg-white/20'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-2xs transition-transform ${
+                            effectiveScreenTouchLocked ? 'translate-x-3.5' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Acciones propias del Toolkit: compactas al ancho en móvil, píldoras estándar en PC */}
@@ -3523,6 +3660,80 @@ export function YouTubeWatchViewer({
         videoTitle={fullMetadata?.title || currentVideo.title}
         videoId={currentVideo.id}
       />
+
+      {/* Capa bloqueadora total para vista móvil por defecto (oscurecido suave + desbloqueo por doble toque) */}
+      {effectiveScreenTouchLocked &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9998] bg-black/50 touch-none select-none overscroll-none"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+            }}
+            onTouchStart={(e) => {
+              e.stopPropagation();
+            }}
+            onTouchMove={(e) => {
+              e.stopPropagation();
+            }}
+            onTouchEnd={(e) => {
+              e.stopPropagation();
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            aria-label="Pantalla bloqueada al tacto"
+          >
+            <div
+              className={`fixed right-3.5 z-[9999] flex flex-col items-end gap-1.5 ${
+                lockedSwitchTop === null ? 'top-24' : ''
+              }`}
+              style={lockedSwitchTop !== null ? { top: `${lockedSwitchTop}px` } : undefined}
+            >
+              <button
+                type="button"
+                role="switch"
+                aria-checked={true}
+                aria-label="Toca dos veces para desbloquear la pantalla"
+                onClick={handleUnlockScreenTap}
+                onTouchMove={(e) => {
+                  e.stopPropagation();
+                }}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold shadow-2xl backdrop-blur-md transition-all cursor-pointer ${
+                  unlockTapPrompt
+                    ? 'border-amber-400/80 bg-[#181818]/95 text-amber-300 ring-2 ring-amber-400/40'
+                    : 'border-white/25 bg-[#121212]/90 text-white hover:bg-[#1F1F1F]/95'
+                }`}
+              >
+                {unlockTapPrompt ? (
+                  <Unlock className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5 text-white shrink-0" />
+                )}
+                <span>
+                  {unlockTapPrompt ? 'Toca otra vez para desbloquear' : 'Pantalla bloqueada'}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="relative inline-flex h-4 w-7 items-center rounded-full bg-[#CC0000] shrink-0"
+                >
+                  <span className="inline-block h-3 w-3 translate-x-3.5 transform rounded-full bg-white shadow-2xs" />
+                </span>
+              </button>
+              {!unlockTapPrompt && (
+                <span className="rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white/85 pointer-events-none">
+                  Doble toque en el interruptor para desbloquear
+                </span>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
