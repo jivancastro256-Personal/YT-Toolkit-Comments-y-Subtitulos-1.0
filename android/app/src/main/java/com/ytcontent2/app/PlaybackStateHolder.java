@@ -30,6 +30,15 @@ public class PlaybackStateHolder {
     public volatile boolean handoffFromOverlay = false;
     public volatile long transitionLockUntilMs = 0L;
 
+    // Modo Solo Audio (Skin #3) y respaldo automático si falla la extracción directa
+    public volatile boolean audioOnlyMode = false;
+    public volatile boolean audioFallbackActive = false;
+
+    // Protección temporal del segundo exacto al volver a la app para evitar que el IFrame al despertar lo pise con 0:00
+    public volatile long resumeSeekLockUntilMs = 0L;
+    public volatile double resumeProtectedTimeSec = 0.0;
+    public volatile String resumeProtectedVideoId = "";
+
     private volatile WeakReference<YTNativePlayerPlugin> pluginRef = new WeakReference<>(null);
 
     private PlaybackStateHolder() {}
@@ -56,9 +65,13 @@ public class PlaybackStateHolder {
     /**
      * Habilita la ventana flotante nativa al pulsar Home para:
      * - Vista Original móvil ("default") cuando está activada en Preferencias.
-     * - Skin #1 ("youtube_mobile") y Skin #3 ("skin_spotify").
+     * - Skin #1 ("youtube_mobile") y Skin #3 ("skin_spotify") en modo Video.
+     * En modo Solo Audio nunca se abre ventana flotante.
      */
     public boolean isFloatingOverlaySkin() {
+        if (audioOnlyMode) {
+            return false;
+        }
         if ("youtube_mobile".equals(skinId) || "skin_spotify".equals(skinId)) {
             return true;
         }
@@ -71,6 +84,18 @@ public class PlaybackStateHolder {
 
     public void clearBackgroundTransition() {
         this.transitionLockUntilMs = 0L;
+    }
+
+    public synchronized void markResumeProtection(String videoId, double timeSec) {
+        this.resumeProtectedVideoId = videoId != null ? videoId : "";
+        this.resumeProtectedTimeSec = Math.max(0.0, timeSec);
+        this.resumeSeekLockUntilMs = System.currentTimeMillis() + 4000L;
+    }
+
+    public synchronized void clearResumeProtection() {
+        this.resumeSeekLockUntilMs = 0L;
+        this.resumeProtectedTimeSec = 0.0;
+        this.resumeProtectedVideoId = "";
     }
 
     public synchronized void markPlayingConfirmed() {
@@ -107,7 +132,8 @@ public class PlaybackStateHolder {
         String audioTrackId,
         boolean floatingOverlayEnabled,
         boolean backgroundAudioEnabled,
-        boolean isMobileViewport
+        boolean isMobileViewport,
+        boolean audioOnlyMode
     ) {
         String safeVideoId = videoId != null ? videoId : "";
         String safeTrackId = audioTrackId != null ? audioTrackId.trim() : "";
@@ -127,20 +153,35 @@ public class PlaybackStateHolder {
         this.floatingOverlayEnabled = floatingOverlayEnabled;
         this.backgroundAudioEnabled = backgroundAudioEnabled;
         this.isMobileViewport = isMobileViewport;
+        this.audioOnlyMode = audioOnlyMode;
         if (durationSec > 0) {
             this.durationSec = durationSec;
         }
 
         if (videoChanged) {
             this.lastActivePlayingAtMs = 0L;
+            this.audioFallbackActive = false;
+            clearResumeProtection();
         }
 
         boolean inTransition = System.currentTimeMillis() < this.transitionLockUntilMs;
 
         if ("none".equals(this.activeMode) || videoChanged) {
-            if (currentTimeSec > 0.0 || videoChanged || this.currentTimeSec <= 0.0) {
+            boolean resumeProtected =
+                !videoChanged
+                    && System.currentTimeMillis() < this.resumeSeekLockUntilMs
+                    && safeVideoId.equals(this.resumeProtectedVideoId)
+                    && this.resumeProtectedTimeSec > 2.0;
+
+            if (resumeProtected && currentTimeSec < Math.max(1.5, this.resumeProtectedTimeSec - 2.5)) {
+                // El IFrame está despertando desde 0:00: no pisar el segundo real recuperado
+            } else if (currentTimeSec > 0.0 || videoChanged || this.currentTimeSec <= 0.0) {
                 this.currentTimeSec = Math.max(0.0, currentTimeSec);
+                if (resumeProtected && currentTimeSec >= Math.max(1.5, this.resumeProtectedTimeSec - 2.0)) {
+                    clearResumeProtection();
+                }
             }
+
             // Durante onPause/onUserLeaveHint o apagado de pantalla evitamos que WebView sobrescriba isPlaying a false
             if (isPlaying) {
                 this.isPlaying = true;
@@ -169,6 +210,9 @@ public class PlaybackStateHolder {
         this.activeMode = "none";
         this.handoffFromOverlay = false;
         this.transitionLockUntilMs = 0L;
+        this.audioOnlyMode = false;
+        this.audioFallbackActive = false;
+        clearResumeProtection();
     }
 
     public void notifySeekSync(String videoId, double currentTime, boolean isPlaying) {
@@ -182,6 +226,13 @@ public class PlaybackStateHolder {
         YTNativePlayerPlugin plugin = getPlugin();
         if (plugin != null) {
             plugin.emitTransportAction(action, videoId, currentTime);
+        }
+    }
+
+    public void notifyAudioFallback(String videoId, double currentTime, boolean shouldPlay) {
+        YTNativePlayerPlugin plugin = getPlugin();
+        if (plugin != null) {
+            plugin.emitAudioFallback(videoId, currentTime, shouldPlay);
         }
     }
 }

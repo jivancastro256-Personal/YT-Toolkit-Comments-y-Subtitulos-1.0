@@ -106,6 +106,8 @@ public class FloatingVideoService extends Service {
     private boolean screenOffRegistered = false;
     private boolean viewAttached = false;
 
+    private static volatile FloatingVideoService activeInstance = null;
+
     // Pista de audio doblada nativa cuando el video usa un idioma distinto al original
     private ExoPlayer dubPlayer;
     private ExecutorService dubExecutor;
@@ -114,6 +116,10 @@ public class FloatingVideoService extends Service {
     private boolean dubPrepared = false;
     private String loadedDubVideoId = "";
     private String loadedDubTrackId = "";
+
+    private volatile double initialStartSec = 0.0;
+    private volatile boolean overlayPlaybackReady = false;
+    private volatile String overlayVideoId = "";
 
     private final Runnable hideControlsRunnable = this::hideControls;
     private final Runnable pendingSingleTapRunnable = this::toggleControlsVisibility;
@@ -132,9 +138,31 @@ public class FloatingVideoService extends Service {
         context.stopService(intent);
     }
 
+    public static void syncLivePositionNow() {
+        FloatingVideoService svc = activeInstance;
+        if (svc != null) {
+            svc.captureLivePositionBeforeStop();
+        }
+    }
+
+    private void captureLivePositionBeforeStop() {
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        holder.handoffFromOverlay = true;
+        if (dubPlayer != null && dubPrepared) {
+            try {
+                long posMs = dubPlayer.getCurrentPosition();
+                double dubSec = posMs / 1000.0;
+                if (posMs > 0 && (initialStartSec <= 1.5 || dubSec >= Math.max(0.5, initialStartSec - 2.5))) {
+                    holder.currentTimeSec = dubSec;
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        activeInstance = this;
         mainHandler = new Handler(Looper.getMainLooper());
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         createNotificationChannel();
@@ -817,9 +845,14 @@ public class FloatingVideoService extends Service {
 
     private void loadVideoHtml(String videoId, double startSec, boolean autoplay, boolean muteIframe) {
         if (webView == null || videoId == null || videoId.isEmpty()) return;
-        int start = Math.max(0, (int) Math.floor(startSec));
+        this.overlayVideoId = videoId;
+        this.initialStartSec = Math.max(0.0, startSec);
+        this.overlayPlaybackReady = (this.initialStartSec <= 1.5);
+
+        int start = Math.max(0, (int) Math.floor(this.initialStartSec));
         int auto = autoplay ? 1 : 0;
         String safeId = JSONObject.quote(videoId);
+        String exactStartJs = String.format(java.util.Locale.US, "%.2f", this.initialStartSec);
 
         String html = "<!DOCTYPE html><html><head>"
             + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no\"/>"
@@ -827,7 +860,7 @@ public class FloatingVideoService extends Service {
             + "</head><body><div id=\"player\"></div>"
             + "<script src=\"https://www.youtube.com/iframe_api\"></script>"
             + "<script>"
-            + "var p=null,isPlaying=" + (autoplay ? "true" : "false") + ",shouldMute=" + (muteIframe ? "true" : "false") + ";"
+            + "var p=null,isPlaying=" + (autoplay ? "true" : "false") + ",shouldMute=" + (muteIframe ? "true" : "false") + ",targetStart=" + exactStartJs + ",hasReachedTarget=(targetStart<=1.5),seekVerifyCount=0;"
             + "function clearCC(t){try{if(!t)return;if(t.setOption)t.setOption('captions','track',{});if(t.unloadModule){t.unloadModule('captions');t.unloadModule('cc');}}catch(_){}}"
             + "function syncMute(t){try{if(!t)return;if(shouldMute&&t.mute)t.mute();else if(!shouldMute&&t.unMute)t.unMute();}catch(_){}}"
             + "function onYouTubeIframeAPIReady(){"
@@ -836,25 +869,34 @@ public class FloatingVideoService extends Service {
             + "    width:'100%',height:'100%',"
             + "    playerVars:{autoplay:" + auto + ",controls:0,cc_load_policy:0,fs:0,disablekb:1,iv_load_policy:3,start:" + start + ",playsinline:1,rel:0,modestbranding:1,enablejsapi:1,origin:'https://yt-toolkit-gamma.vercel.app'},"
             + "    events:{"
-            + "      onReady:function(e){clearCC(e.target);syncMute(e.target);setTimeout(function(){clearCC(e.target);syncMute(e.target);},350);if(" + auto + "){try{e.target.playVideo();}catch(_){}}},"
+            + "      onReady:function(e){clearCC(e.target);syncMute(e.target);setTimeout(function(){clearCC(e.target);syncMute(e.target);},350);if(targetStart>1.5&&e.target.seekTo){try{e.target.seekTo(targetStart,true);}catch(_){}}if(" + auto + "){try{e.target.playVideo();}catch(_){}}},"
             + "      onApiChange:function(e){clearCC(e.target);},"
             + "      onStateChange:function(e){"
-            + "        if(e.data===1||e.data===3){isPlaying=true;syncMute(e.target);if(e.data===1)clearCC(e.target);}"
+            + "        if(e.data===1||e.data===3){isPlaying=true;syncMute(e.target);if(e.data===1){clearCC(e.target);var ct=(p&&p.getCurrentTime)?(p.getCurrentTime()||0):0;if(!hasReachedTarget){if(ct>=Math.max(0,targetStart-2.5)){hasReachedTarget=true;}else if(targetStart>1.5&&seekVerifyCount<4){seekVerifyCount++;try{p.seekTo(targetStart,true);}catch(_){}}}}}"
             + "        else if(e.data===2){isPlaying=false;}"
             + "        else if(e.data===0){isPlaying=false;if(window.AndroidOverlay){AndroidOverlay.onEnded();}}"
-            + "        if(window.AndroidOverlay && p && p.getCurrentTime){AndroidOverlay.onTimeUpdate(p.getCurrentTime()||0,isPlaying);}"
+            + "        if(window.AndroidOverlay && p && p.getCurrentTime && hasReachedTarget){var cur=p.getCurrentTime()||0;if(cur>0||targetStart<=0.5){AndroidOverlay.onTimeUpdate(cur,isPlaying);}}"
             + "      }"
             + "    }"
             + "  });"
             + "}"
             + "setInterval(function(){"
             + "  if(p && p.getCurrentTime && window.AndroidOverlay){"
-            + "    try{AndroidOverlay.onTimeUpdate(p.getCurrentTime()||0,isPlaying);}catch(_){}"
+            + "    try{"
+            + "      var cur=p.getCurrentTime()||0;"
+            + "      if(!hasReachedTarget){"
+            + "        if(cur>=Math.max(0,targetStart-2.5)){hasReachedTarget=true;}"
+            + "        else if(targetStart>1.5&&isPlaying&&seekVerifyCount<4){seekVerifyCount++;if(p.seekTo){p.seekTo(targetStart,true);}}"
+            + "      }"
+            + "      if(hasReachedTarget && (cur>0 || targetStart<=0.5)){"
+            + "        AndroidOverlay.onTimeUpdate(cur,isPlaying);"
+            + "      }"
+            + "    }catch(_){}"
             + "  }"
             + "},300);"
             + "window.__ytFloatToggle=function(){if(!p)return;if(isPlaying){p.pauseVideo();}else{p.playVideo();}};"
             + "window.__ytFloatPause=function(){if(p&&p.pauseVideo){try{p.pauseVideo();}catch(_){}}};"
-            + "window.__ytFloatSeekZero=function(){if(p&&p.seekTo){try{p.seekTo(0,true);if(p.playVideo)p.playVideo();}catch(_){}}};"
+            + "window.__ytFloatSeekZero=function(){hasReachedTarget=true;targetStart=0;if(p&&p.seekTo){try{p.seekTo(0,true);if(p.playVideo)p.playVideo();}catch(_){}}};"
             + "window.__ytFloatSetMuted=function(m){shouldMute=!!m;syncMute(p);};"
             + "</script></body></html>";
 
@@ -871,11 +913,21 @@ public class FloatingVideoService extends Service {
         @JavascriptInterface
         public void onTimeUpdate(double sec, boolean playing) {
             PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-            if (sec >= 0) {
-                holder.currentTimeSec = sec;
-            }
             if (holder.handoffFromOverlay || !"overlay".equals(holder.activeMode)) {
                 return;
+            }
+            if (!overlayVideoId.equals(holder.videoId)) {
+                return;
+            }
+            if (!overlayPlaybackReady) {
+                if (playing && (initialStartSec <= 1.5 || sec >= Math.max(0.5, initialStartSec - 2.5))) {
+                    overlayPlaybackReady = true;
+                } else {
+                    return;
+                }
+            }
+            if (sec > 0 || initialStartSec <= 0.5) {
+                holder.currentTimeSec = sec;
             }
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             boolean screenInteractive = pm == null
@@ -1297,14 +1349,11 @@ public class FloatingVideoService extends Service {
     private void maximizeIntoApp() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         boolean wasPlaying = holder.isPlaying;
-        if (dubPlayer != null && dubPrepared) {
-            long posMs = dubPlayer.getCurrentPosition();
-            if (posMs > 0) {
-                holder.currentTimeSec = posMs / 1000.0;
-            }
-        }
-        holder.handoffFromOverlay = true;
+        captureLivePositionBeforeStop();
         holder.isPlaying = wasPlaying;
+        if (holder.hasActiveVideo && !holder.videoId.isEmpty() && holder.currentTimeSec > 0.0) {
+            holder.markResumeProtection(holder.videoId, holder.currentTimeSec);
+        }
         stopFloatingDubAudio();
         if (webView != null) {
             webView.evaluateJavascript(
@@ -1334,6 +1383,7 @@ public class FloatingVideoService extends Service {
 
     private void closeOverlayAndSync() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        captureLivePositionBeforeStop();
         holder.isPlaying = false;
         holder.activeMode = "none";
         holder.handoffFromOverlay = false;
@@ -1452,6 +1502,10 @@ public class FloatingVideoService extends Service {
 
     @Override
     public void onDestroy() {
+        captureLivePositionBeforeStop();
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
         if (screenOffRegistered && screenOffReceiver != null) {
             try {
                 unregisterReceiver(screenOffReceiver);

@@ -25,6 +25,7 @@ export interface NativePlaybackSyncPayload {
   floatingOverlayEnabled?: boolean;
   backgroundAudioEnabled?: boolean;
   isMobileViewport?: boolean;
+  audioOnlyMode?: boolean;
 }
 
 export interface NativePermissionStatus {
@@ -38,11 +39,20 @@ export interface NativePlaybackPosition {
   active: boolean;
   videoId: string;
   currentTime: number;
+  duration?: number;
   isPlaying: boolean;
   mode: 'none' | 'overlay' | 'audio';
+  audioOnly?: boolean;
+  audioFallback?: boolean;
 }
 
 export interface NativeSeekSyncEvent {
+  videoId: string;
+  currentTime: number;
+  isPlaying: boolean;
+}
+
+export interface NativeAudioFallbackEvent {
   videoId: string;
   currentTime: number;
   isPlaying: boolean;
@@ -72,6 +82,30 @@ export interface YTNativePlayerPluginInterface {
     forceSeek?: boolean;
   }): Promise<void>;
   stopDubAudio(): Promise<void>;
+  setAudioOnlyMode(payload: {
+    enabled: boolean;
+    videoId?: string;
+    title?: string;
+    channelTitle?: string;
+    thumbnailUrl?: string;
+    audioStreamUrl?: string;
+    audioTrackId?: string;
+    currentTime?: number;
+    duration?: number;
+    isPlaying?: boolean;
+    hasNext?: boolean;
+    hasPrev?: boolean;
+  }): Promise<{
+    active: boolean;
+    mode?: string;
+    currentTime?: number;
+    isPlaying?: boolean;
+    videoId?: string;
+  }>;
+  controlNativeAudio(payload: {
+    action: 'play' | 'pause' | 'seek';
+    currentTime?: number;
+  }): Promise<{ currentTime: number; isPlaying: boolean }>;
   getPermissionStatus(): Promise<NativePermissionStatus>;
   requestOverlayPermission(): Promise<void>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
@@ -89,6 +123,10 @@ export interface YTNativePlayerPluginInterface {
   addListener(
     eventName: 'nativeTransportAction',
     listenerFunc: (event: NativeTransportActionEvent) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'nativeAudioFallback',
+    listenerFunc: (event: NativeAudioFallbackEvent) => void
   ): Promise<PluginListenerHandle>;
 }
 
@@ -294,6 +332,46 @@ export async function setNativeAndroidFullscreen(fullscreen: boolean): Promise<v
   }
 }
 
+export async function setNativeAudioOnlyMode(payload: {
+  enabled: boolean;
+  videoId?: string;
+  title?: string;
+  channelTitle?: string;
+  thumbnailUrl?: string;
+  audioStreamUrl?: string;
+  audioTrackId?: string;
+  currentTime?: number;
+  duration?: number;
+  isPlaying?: boolean;
+  hasNext?: boolean;
+  hasPrev?: boolean;
+}): Promise<{
+  active: boolean;
+  mode?: string;
+  currentTime?: number;
+  isPlaying?: boolean;
+  videoId?: string;
+} | null> {
+  if (!isCapacitorAndroid()) return null;
+  try {
+    return await YTNativePlayer.setAudioOnlyMode(payload);
+  } catch {
+    return null;
+  }
+}
+
+export async function controlNativeAudio(payload: {
+  action: 'play' | 'pause' | 'seek';
+  currentTime?: number;
+}): Promise<{ currentTime: number; isPlaying: boolean } | null> {
+  if (!isCapacitorAndroid()) return null;
+  try {
+    return await YTNativePlayer.controlNativeAudio(payload);
+  } catch {
+    return null;
+  }
+}
+
 export async function subscribeNativeSeekSync(
   handler: (ev: NativeSeekSyncEvent) => void
 ): Promise<() => void> {
@@ -314,6 +392,20 @@ export async function subscribeNativeTransportAction(
   if (!isCapacitorAndroid()) return () => {};
   try {
     const handle = await YTNativePlayer.addListener('nativeTransportAction', handler);
+    return () => {
+      void handle.remove();
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+export async function subscribeNativeAudioFallback(
+  handler: (ev: NativeAudioFallbackEvent) => void
+): Promise<() => void> {
+  if (!isCapacitorAndroid()) return () => {};
+  try {
+    const handle = await YTNativePlayer.addListener('nativeAudioFallback', handler);
     return () => {
       void handle.remove();
     };

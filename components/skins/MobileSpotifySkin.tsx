@@ -15,6 +15,7 @@ import {
   Maximize2,
   Minimize2,
   MoreVertical,
+  Music,
   Palette,
   Pause,
   Play,
@@ -40,6 +41,13 @@ import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-a
 import { parseDurationTextToSeconds } from '@/lib/youtube';
 import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
 import { useNativeAndroidPlaybackSync } from '@/lib/useNativeAndroidPlaybackSync';
+import {
+  buildAudioStreamUrl,
+  controlNativeAudio,
+  getNativePlaybackPosition,
+  isCapacitorAndroid,
+  setNativeAudioOnlyMode,
+} from '@/lib/native-android';
 import { useSupabaseSettingString } from '@/lib/useSupabaseSettings';
 import { getContentRepository } from '@/lib/repository';
 
@@ -261,6 +269,26 @@ export function MobileSpotifySkin({
     return parseDurationTextToSeconds(rawDur) || 0;
   });
 
+  // Modo Solo Audio (Portada): conserva preferencia al cambiar de canción en la cola
+  const [isAudioOnlyMode, setIsAudioOnlyMode] = useState(false);
+  const [isAudioFallbackIframe, setIsAudioFallbackIframe] = useState(false);
+  const isAndroidNative = useMemo(() => isCapacitorAndroid(), []);
+  const isNativeAudioOnlyActive = isAndroidNative && isAudioOnlyMode && !isAudioFallbackIframe;
+  const isNativeAudioOnlyActiveRef = useRef(isNativeAudioOnlyActive);
+  isNativeAudioOnlyActiveRef.current = isNativeAudioOnlyActive;
+
+  const resumeGuardRef = useRef<{
+    videoId: string;
+    targetSec: number;
+    expiresAt: number;
+  } | null>(null);
+  const pendingStartSecRef = useRef<{
+    videoId: string;
+    sec: number;
+    shouldPlay: boolean;
+  } | null>(null);
+  const verifySeekTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
   const [uncontrolledMinimized, setUncontrolledMinimized] = useState(false);
   const isMinimized =
     controlledMinimized !== undefined ? controlledMinimized : uncontrolledMinimized;
@@ -356,6 +384,8 @@ export function MobileSpotifySkin({
   if (video.id !== prevVideoId) {
     setPrevVideoId(video.id);
     setCurrentTimeSec(0);
+    setIsAudioFallbackIframe(false);
+    resumeGuardRef.current = null;
     setSeekFeedbackText(null);
     seekStateRef.current = { targetTime: 0, expiresAt: 0, totalDelta: 0 };
     setTranslatedTexts(null);
@@ -458,13 +488,89 @@ export function MobileSpotifySkin({
     return 0;
   }, [displayQueue, video.id, playlistQueueItems, playlistIndex]);
 
+  const clearVerifySeekTimers = () => {
+    for (const t of verifySeekTimersRef.current) clearTimeout(t);
+    verifySeekTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => {
+      clearVerifySeekTimers();
+    };
+  }, []);
+
+  const verifyIframeSeek = (targetVideoId: string, targetSec: number, shouldPlay: boolean) => {
+    clearVerifySeekTimers();
+    const safeSec = Math.max(0, Number.isFinite(targetSec) ? targetSec : 0);
+    resumeGuardRef.current = {
+      videoId: targetVideoId,
+      targetSec: safeSec,
+      expiresAt: Date.now() + 3500,
+    };
+    setCurrentTimeSec(safeSec);
+    setIsPlaying(shouldPlay);
+
+    for (const delayMs of [180, 450, 850, 1400, 2100]) {
+      const timer = setTimeout(() => {
+        if (loadedVideoIdRef.current !== targetVideoId || isNativeAudioOnlyActiveRef.current) {
+          return;
+        }
+        const player = ytPlayerRef.current;
+        if (!player) return;
+        try {
+          const cur = player.getCurrentTime?.();
+          const state = player.getPlayerState?.();
+          const curValid = typeof cur === 'number' && Number.isFinite(cur);
+          const fellBackToZero = safeSec > 1.5 && (!curValid || cur < safeSec - 1.8);
+          if (fellBackToZero) {
+            player.seekTo?.(safeSec, true);
+          }
+          if (shouldPlay && state !== 1) {
+            player.playVideo?.();
+          } else if (!shouldPlay && state === 1) {
+            player.pauseVideo?.();
+          }
+          if (!fellBackToZero && (!shouldPlay || state === 1) && delayMs >= 850) {
+            resumeGuardRef.current = null;
+          }
+        } catch {
+          // ignore
+        }
+      }, delayMs);
+      verifySeekTimersRef.current.push(timer);
+    }
+  };
+
+  const seekPlaybackTo = (targetSeconds: number, shouldPlay?: boolean) => {
+    const clamped = Math.max(0, Number.isFinite(targetSeconds) ? targetSeconds : 0);
+    setCurrentTimeSec(clamped);
+    if (isNativeAudioOnlyActiveRef.current) {
+      void controlNativeAudio({ action: 'seek', currentTime: clamped });
+      if (shouldPlay === true) {
+        setIsPlaying(true);
+        void controlNativeAudio({ action: 'play' });
+      } else if (shouldPlay === false) {
+        setIsPlaying(false);
+        void controlNativeAudio({ action: 'pause' });
+      }
+      return;
+    }
+
+    const player = ytPlayerRef.current;
+    player?.seekTo?.(clamped, true);
+    if (shouldPlay === true) {
+      player?.playVideo?.();
+      setIsPlaying(true);
+    } else if (shouldPlay === false) {
+      player?.pauseVideo?.();
+      setIsPlaying(false);
+    }
+  };
+
   const selectQueueVideo = (nextItem: YouTubeSearchResultItem) => {
     if (!nextItem) return;
     if (nextItem.id === video.id) {
-      ytPlayerRef.current?.seekTo?.(0, true);
-      ytPlayerRef.current?.playVideo?.();
-      setCurrentTimeSec(0);
-      setIsPlaying(true);
+      seekPlaybackTo(0, true);
       return;
     }
     internalQueueChangeIdRef.current = nextItem.id;
@@ -479,15 +585,15 @@ export function MobileSpotifySkin({
   };
 
   const handlePrevTrack = () => {
-    const actualTime = ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeSec;
+    const actualTime = isNativeAudioOnlyActiveRef.current
+      ? currentTimeSec
+      : (ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeSec);
     if (actualTime > 4) {
-      ytPlayerRef.current?.seekTo?.(0, true);
-      setCurrentTimeSec(0);
+      seekPlaybackTo(0);
       return;
     }
     if (displayQueue.length <= 1) {
-      ytPlayerRef.current?.seekTo?.(0, true);
-      setCurrentTimeSec(0);
+      seekPlaybackTo(0);
       return;
     }
     const prevIdx = currentQueueIndex <= 0 ? displayQueue.length - 1 : currentQueueIndex - 1;
@@ -725,7 +831,11 @@ export function MobileSpotifySkin({
         setSleepTimerEndsAt(null);
         setSleepRemainingText(null);
         setSelectedSleepKey('off');
-        ytPlayerRef.current?.pauseVideo?.();
+        if (isNativeAudioOnlyActiveRef.current) {
+          void controlNativeAudio({ action: 'pause' });
+        } else {
+          ytPlayerRef.current?.pauseVideo?.();
+        }
         setIsPlaying(false);
         return;
       }
@@ -887,12 +997,30 @@ export function MobileSpotifySkin({
             if (typeof dur === 'number' && dur > 0) {
               setDurationSec(dur);
             }
-            if (loadedVideoIdRef.current && loadedVideoIdRef.current !== initialId) {
-              ytPlayerRef.current?.loadVideoById?.(loadedVideoIdRef.current);
+            if (isNativeAudioOnlyActiveRef.current) {
+              try {
+                event.target?.pauseVideo?.();
+              } catch {
+                // ignore
+              }
+              return;
+            }
+            const targetId = loadedVideoIdRef.current;
+            const pending = pendingStartSecRef.current;
+            if (targetId && pending && pending.videoId === targetId) {
+              pendingStartSecRef.current = null;
+              const startSec = Math.max(0, pending.sec);
+              ytPlayerRef.current?.loadVideoById?.({
+                videoId: targetId,
+                startSeconds: Math.floor(startSec),
+              });
+              verifyIframeSeek(targetId, startSec, pending.shouldPlay);
+            } else if (targetId && targetId !== initialId) {
+              ytPlayerRef.current?.loadVideoById?.(targetId);
             }
           },
           onStateChange: (event) => {
-            if (!active) return;
+            if (!active || isNativeAudioOnlyActiveRef.current) return;
             if (event.data === 1 || event.data === 3) {
               setIsPlaying(true);
               const dur = event.target?.getDuration?.();
@@ -939,18 +1067,51 @@ export function MobileSpotifySkin({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Load new video without unmounting YT.Player
+  // Load new video without unmounting YT.Player (en Solo Audio nativo no cargamos el video IFrame innecesariamente)
   useEffect(() => {
+    if (isNativeAudioOnlyActive) return;
     if (loadedVideoIdRef.current === video.id) return;
     loadedVideoIdRef.current = video.id;
     if (ytReady && ytPlayerRef.current?.loadVideoById) {
-      ytPlayerRef.current.loadVideoById(video.id);
-      setIsPlaying(true);
+      const pending = pendingStartSecRef.current;
+      if (pending && pending.videoId === video.id) {
+        pendingStartSecRef.current = null;
+        const startSec = Math.max(0, pending.sec);
+        ytPlayerRef.current.loadVideoById({
+          videoId: video.id,
+          startSeconds: Math.floor(startSec),
+        });
+        verifyIframeSeek(video.id, startSec, pending.shouldPlay);
+      } else {
+        ytPlayerRef.current.loadVideoById(video.id);
+        setIsPlaying(true);
+      }
     }
-  }, [video.id, ytReady]);
+  }, [video.id, ytReady, isNativeAudioOnlyActive]);
 
-  // Poll player time & state smoothly
+  // Poll player time & state smoothly (desde ExoPlayer en Solo Audio nativo o desde YT IFrame en Video/Respaldo)
   useEffect(() => {
+    if (isNativeAudioOnlyActive) {
+      const pollNative = async () => {
+        if (isScrubbing) return;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        const pos = await getNativePlaybackPosition();
+        if (!pos || pos.videoId !== video.id) return;
+        if (typeof pos.currentTime === 'number' && Number.isFinite(pos.currentTime) && pos.currentTime >= 0) {
+          setCurrentTimeSec(pos.currentTime);
+        }
+        if (typeof pos.duration === 'number' && Number.isFinite(pos.duration) && pos.duration > 0) {
+          setDurationSec(pos.duration);
+        }
+        setIsPlaying(Boolean(pos.isPlaying));
+      };
+      void pollNative();
+      const timer = setInterval(() => {
+        void pollNative();
+      }, 250);
+      return () => clearInterval(timer);
+    }
+
     if (!ytReady) return;
     const timer = setInterval(() => {
       if (isScrubbing) return;
@@ -960,7 +1121,19 @@ export function MobileSpotifySkin({
       const d = player.getDuration?.();
       const state = player.getPlayerState?.();
       if (typeof t === 'number' && Number.isFinite(t) && t >= 0) {
-        setCurrentTimeSec(t);
+        const guard = resumeGuardRef.current;
+        const blockedZero =
+          guard &&
+          guard.videoId === video.id &&
+          Date.now() < guard.expiresAt &&
+          guard.targetSec > 2.0 &&
+          t < Math.max(1.5, guard.targetSec - 2.5);
+        if (!blockedZero) {
+          setCurrentTimeSec(t);
+          if (guard && guard.videoId === video.id && t >= guard.targetSec - 1.5) {
+            resumeGuardRef.current = null;
+          }
+        }
       }
       if (typeof d === 'number' && Number.isFinite(d) && d > 0) {
         setDurationSec(d);
@@ -971,10 +1144,15 @@ export function MobileSpotifySkin({
       }
     }, 300);
     return () => clearInterval(timer);
-  }, [ytReady, isScrubbing]);
+  }, [ytReady, isScrubbing, isNativeAudioOnlyActive, video.id]);
 
   const title = fullMetadata?.title || video.title;
   const channelTitle = fullMetadata?.channelTitle || video.channelTitle || 'Canal de YouTube';
+  const coverArtUrl =
+    fullMetadata?.thumbnails?.maxres?.url ||
+    fullMetadata?.thumbnails?.hq?.url ||
+    video.thumbnailUrl ||
+    (video.id ? `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg` : '');
   const effectiveDurationSec = durationSec > 0 ? durationSec : 0;
   const progressPercent =
     effectiveDurationSec > 0
@@ -984,10 +1162,11 @@ export function MobileSpotifySkin({
 
   // Media Session + Native Android Floating Overlay / Background Audio
   useMediaSessionMetadata({
+    enabled: !isNativeAudioOnlyActive,
     videoId: video.id,
     title,
     channelTitle,
-    thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url,
+    thumbnailUrl: coverArtUrl,
     ytPlayerRef,
     isPlaying,
     onNextTrack: handleNextTrack,
@@ -999,21 +1178,51 @@ export function MobileSpotifySkin({
     videoId: video.id,
     title,
     channelTitle,
-    thumbnailUrl: video.thumbnailUrl || fullMetadata?.thumbnails?.hq?.url,
+    thumbnailUrl: coverArtUrl,
     durationSec: effectiveDurationSec,
+    currentTimeSec,
     isPlaying,
     skinId: 'skin_spotify',
     floatingOverlayEnabled: true,
     backgroundAudioEnabled: true,
     isMobileViewport: true,
+    audioOnlyMode: isAudioOnlyMode,
+    audioFallbackActive: isAudioFallbackIframe,
     hasNext: displayQueue.length > 1 || relatedVideos.length > 0,
     hasPrev: displayQueue.length > 1,
     ytPlayerRef,
     onSyncTimeFromNative: (sec, playing) => {
       if (typeof sec === 'number' && Number.isFinite(sec) && sec >= 0) {
+        if (!isNativeAudioOnlyActiveRef.current && sec > 1.5) {
+          resumeGuardRef.current = {
+            videoId: video.id,
+            targetSec: sec,
+            expiresAt: Date.now() + 3500,
+          };
+        }
         setCurrentTimeSec(sec);
       }
       setIsPlaying(playing);
+    },
+    onAudioFallback: (ev) => {
+      // Respaldo automático: si el video tiene restricción extrema para flujo directo, mantener el audio detrás de la portada
+      const targetSec =
+        typeof ev.currentTime === 'number' && Number.isFinite(ev.currentTime)
+          ? Math.max(0, ev.currentTime)
+          : currentTimeSec;
+      const shouldPlay = Boolean(ev.isPlaying);
+      setIsAudioFallbackIframe(true);
+      setCurrentTimeSec(targetSec);
+      setIsPlaying(shouldPlay);
+      if (loadedVideoIdRef.current !== video.id) {
+        pendingStartSecRef.current = { videoId: video.id, sec: targetSec, shouldPlay };
+      } else {
+        ytPlayerRef.current?.unMute?.();
+        ytPlayerRef.current?.seekTo?.(targetSec, true);
+        if (shouldPlay) ytPlayerRef.current?.playVideo?.();
+        else ytPlayerRef.current?.pauseVideo?.();
+        verifyIframeSeek(video.id, targetSec, shouldPlay);
+      }
     },
     onNextTrack: handleNextTrack,
     onPrevTrack: handlePrevTrack,
@@ -1029,7 +1238,86 @@ export function MobileSpotifySkin({
     },
   });
 
+  const handleToggleAudioOnly = async () => {
+    if (!isAudioOnlyMode) {
+      const exactSec = Math.max(
+        0,
+        ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeSec
+      );
+      const wasPlaying = isPlaying;
+      setIsAudioFallbackIframe(false);
+      setIsAudioOnlyMode(true);
+      setCurrentTimeSec(exactSec);
+
+      if (isAndroidNative) {
+        try {
+          ytPlayerRef.current?.pauseVideo?.();
+        } catch {
+          // ignore
+        }
+        await setNativeAudioOnlyMode({
+          enabled: true,
+          videoId: video.id,
+          title,
+          channelTitle,
+          thumbnailUrl: coverArtUrl,
+          audioStreamUrl: buildAudioStreamUrl(video.id),
+          currentTime: exactSec,
+          duration: effectiveDurationSec,
+          isPlaying: wasPlaying,
+          hasNext: displayQueue.length > 1 || relatedVideos.length > 0,
+          hasPrev: displayQueue.length > 1,
+        });
+      }
+      return;
+    }
+
+    // Volver al modo Video normal continuando justo en el minuto y segundo exacto donde iba el audio
+    if (isAndroidNative && !isAudioFallbackIframe) {
+      const res = await setNativeAudioOnlyMode({ enabled: false });
+      const exactSec =
+        typeof res?.currentTime === 'number' && Number.isFinite(res.currentTime)
+          ? Math.max(0, res.currentTime)
+          : currentTimeSec;
+      const wasPlaying = typeof res?.isPlaying === 'boolean' ? res.isPlaying : isPlaying;
+
+      setCurrentTimeSec(exactSec);
+      setIsPlaying(wasPlaying);
+
+      if (loadedVideoIdRef.current !== video.id) {
+        pendingStartSecRef.current = {
+          videoId: video.id,
+          sec: exactSec,
+          shouldPlay: wasPlaying,
+        };
+        setIsAudioFallbackIframe(false);
+        setIsAudioOnlyMode(false);
+        return;
+      }
+
+      setIsAudioFallbackIframe(false);
+      setIsAudioOnlyMode(false);
+      ytPlayerRef.current?.seekTo?.(exactSec, true);
+      if (wasPlaying) {
+        ytPlayerRef.current?.playVideo?.();
+      } else {
+        ytPlayerRef.current?.pauseVideo?.();
+      }
+      verifyIframeSeek(video.id, exactSec, wasPlaying);
+      return;
+    }
+
+    setIsAudioFallbackIframe(false);
+    setIsAudioOnlyMode(false);
+  };
+
   const handleTogglePlayPause = () => {
+    if (isNativeAudioOnlyActiveRef.current) {
+      const nextPlaying = !isPlaying;
+      setIsPlaying(nextPlaying);
+      void controlNativeAudio({ action: nextPlaying ? 'play' : 'pause' });
+      return;
+    }
     const player = ytPlayerRef.current;
     if (isPlaying) {
       player?.pauseVideo?.();
@@ -1042,14 +1330,20 @@ export function MobileSpotifySkin({
 
   const handleAccumulativeSeek = (deltaSeconds: number) => {
     const player = ytPlayerRef.current;
-    const effectiveDuration =
-      (player?.getDuration?.() ?? 0) > 0 ? (player?.getDuration?.() ?? durationSec) : durationSec;
-    const maxCap = effectiveDuration > 0 ? effectiveDuration : Number.MAX_SAFE_INTEGER;
+    const rawDur = isNativeAudioOnlyActiveRef.current
+      ? durationSec
+      : (player?.getDuration?.() ?? 0) > 0
+      ? (player?.getDuration?.() ?? durationSec)
+      : durationSec;
+    const maxCap = rawDur > 0 ? rawDur : Number.MAX_SAFE_INTEGER;
 
     const now = Date.now();
     const prevSeek = seekStateRef.current;
     const isChained = now < prevSeek.expiresAt;
-    const baseTime = isChained ? prevSeek.targetTime : (player?.getCurrentTime?.() ?? currentTimeSec);
+    const liveBase = isNativeAudioOnlyActiveRef.current
+      ? currentTimeSec
+      : (player?.getCurrentTime?.() ?? currentTimeSec);
+    const baseTime = isChained ? prevSeek.targetTime : liveBase;
     const nextTarget = Math.max(0, Math.min(maxCap, baseTime + deltaSeconds));
     const nextTotalDelta = isChained ? prevSeek.totalDelta + deltaSeconds : deltaSeconds;
 
@@ -1059,8 +1353,7 @@ export function MobileSpotifySkin({
       totalDelta: nextTotalDelta,
     };
 
-    player?.seekTo?.(nextTarget, true);
-    setCurrentTimeSec(nextTarget);
+    seekPlaybackTo(nextTarget);
     setSeekFeedbackText(nextTotalDelta > 0 ? `+${nextTotalDelta}s` : `${nextTotalDelta}s`);
     if (seekFeedbackTimerRef.current) clearTimeout(seekFeedbackTimerRef.current);
     seekFeedbackTimerRef.current = setTimeout(() => setSeekFeedbackText(null), 950);
@@ -1090,7 +1383,11 @@ export function MobileSpotifySkin({
 
   const handleCloseMiniPlayer = () => {
     try {
-      ytPlayerRef.current?.pauseVideo?.();
+      if (isNativeAudioOnlyActiveRef.current) {
+        void controlNativeAudio({ action: 'pause' });
+      } else {
+        ytPlayerRef.current?.pauseVideo?.();
+      }
     } catch {
       // ignore
     }
@@ -1219,6 +1516,18 @@ export function MobileSpotifySkin({
           ref={playerWrapperRef}
           className="w-full h-full bg-black [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:outline-none"
         />
+
+        {/* Portada limpia de YouTube cuando Solo Audio está activado */}
+        {isAudioOnlyMode && coverArtUrl && (
+          <div className="absolute inset-0 z-[5] bg-black pointer-events-none select-none overflow-hidden">
+            <img
+              src={coverArtUrl}
+              alt={title}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
 
         {/* Mini-player swipe + tap to expand */}
         {isMinimized && !isFullscreenView && (
@@ -1400,13 +1709,13 @@ export function MobileSpotifySkin({
                       }}
                       onMouseUp={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        ytPlayerRef.current?.seekTo?.(val, true);
+                        seekPlaybackTo(val);
                         setIsScrubbing(false);
                         scheduleHideFullscreenHud();
                       }}
                       onTouchEnd={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        ytPlayerRef.current?.seekTo?.(val, true);
+                        seekPlaybackTo(val);
                         setIsScrubbing(false);
                         scheduleHideFullscreenHud();
                       }}
@@ -1568,12 +1877,12 @@ export function MobileSpotifySkin({
                       }}
                       onMouseUp={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        ytPlayerRef.current?.seekTo?.(val, true);
+                        seekPlaybackTo(val);
                         setIsScrubbing(false);
                       }}
                       onTouchEnd={(e) => {
                         const val = Number((e.target as HTMLInputElement).value);
-                        ytPlayerRef.current?.seekTo?.(val, true);
+                        seekPlaybackTo(val);
                         setIsScrubbing(false);
                       }}
                       aria-label="Posición del video"
@@ -1661,7 +1970,7 @@ export function MobileSpotifySkin({
                   </button>
                 </div>
 
-                {/* Fila inferior de utilidades: Paletas (izquierda) | Compartir + Cola (derecha) */}
+                {/* Fila inferior de utilidades: Paletas (izquierda) | Solo Audio + Compartir + Cola (derecha) */}
                 <div className="flex items-center justify-between pt-2">
                   <button
                     type="button"
@@ -1679,6 +1988,24 @@ export function MobileSpotifySkin({
                   </button>
 
                   <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleAudioOnly()}
+                      aria-label={isAudioOnlyMode ? 'Cambiar a modo video' : 'Activar solo audio'}
+                      aria-pressed={isAudioOnlyMode}
+                      title={isAudioOnlyMode ? 'Solo Audio activo' : 'Solo Audio'}
+                      className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                    >
+                      <Music
+                        className={`h-5 w-5 ${
+                          isAudioOnlyMode ? 'text-[#1ED760]' : 'text-white'
+                        }`}
+                      />
+                      {isAudioOnlyMode && (
+                        <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#1ED760]" />
+                      )}
+                    </button>
+
                     <button
                       type="button"
                       onClick={onCopyVideoLink}
@@ -2100,10 +2427,7 @@ export function MobileSpotifySkin({
                     ref={isActive ? activeLyricRowRef : null}
                     type="button"
                     onClick={() => {
-                      ytPlayerRef.current?.seekTo?.(seg.start, true);
-                      ytPlayerRef.current?.playVideo?.();
-                      setCurrentTimeSec(seg.start);
-                      setIsPlaying(true);
+                      seekPlaybackTo(seg.start, true);
                     }}
                     style={isActive ? { color: activeLyricColor } : undefined}
                     className={`w-full text-left rounded-xl px-2 py-1.5 transition-all cursor-pointer block ${

@@ -8,6 +8,8 @@ import {
   clearNativePlayerState,
   getNativePlaybackPosition,
   isCapacitorAndroid,
+  type NativeAudioFallbackEvent,
+  subscribeNativeAudioFallback,
   subscribeNativeSeekSync,
   subscribeNativeTransportAction,
   syncNativePlayerState,
@@ -21,15 +23,19 @@ interface UseNativeAndroidPlaybackSyncParams {
   thumbnailUrl?: string;
   audioTrackId?: string;
   durationSec?: number;
+  currentTimeSec?: number;
   isPlaying: boolean;
   skinId: 'skin_reproductor' | 'youtube_mobile' | 'skin_spotify' | 'default';
   floatingOverlayEnabled?: boolean;
   backgroundAudioEnabled?: boolean;
   isMobileViewport?: boolean;
+  audioOnlyMode?: boolean;
+  audioFallbackActive?: boolean;
   hasNext?: boolean;
   hasPrev?: boolean;
   ytPlayerRef: React.MutableRefObject<YTPlayerInstance | null>;
   onSyncTimeFromNative?: (currentTime: number, isPlaying: boolean) => void;
+  onAudioFallback?: (ev: NativeAudioFallbackEvent) => void;
   onNextTrack?: () => void;
   onPrevTrack?: () => void;
   onClosePlayer?: () => void;
@@ -44,15 +50,19 @@ export function useNativeAndroidPlaybackSync({
   thumbnailUrl,
   audioTrackId,
   durationSec = 0,
+  currentTimeSec = 0,
   isPlaying,
   skinId,
   floatingOverlayEnabled = true,
   backgroundAudioEnabled = true,
   isMobileViewport = false,
+  audioOnlyMode = false,
+  audioFallbackActive = false,
   hasNext = false,
   hasPrev = false,
   ytPlayerRef,
   onSyncTimeFromNative,
+  onAudioFallback,
   onNextTrack,
   onPrevTrack,
   onClosePlayer,
@@ -65,10 +75,27 @@ export function useNativeAndroidPlaybackSync({
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
 
+  const currentTimeSecRef = useRef(currentTimeSec);
+  currentTimeSecRef.current = currentTimeSec;
+
+  const audioOnlyModeRef = useRef(audioOnlyMode);
+  audioOnlyModeRef.current = audioOnlyMode;
+
+  const audioFallbackRef = useRef(audioFallbackActive);
+  audioFallbackRef.current = audioFallbackActive;
+
   const lastSeekSyncAtRef = useRef(0);
+  const resumeSeekGuardRef = useRef<{
+    videoId: string;
+    targetSec: number;
+    shouldPlay: boolean;
+    expiresAt: number;
+  } | null>(null);
 
   const onSyncTimeRef = useRef(onSyncTimeFromNative);
   onSyncTimeRef.current = onSyncTimeFromNative;
+  const onAudioFallbackRef = useRef(onAudioFallback);
+  onAudioFallbackRef.current = onAudioFallback;
   const onNextRef = useRef(onNextTrack);
   onNextRef.current = onNextTrack;
   const onPrevRef = useRef(onPrevTrack);
@@ -90,6 +117,8 @@ export function useNativeAndroidPlaybackSync({
     floatingOverlayEnabled,
     backgroundAudioEnabled,
     isMobileViewport,
+    audioOnlyMode,
+    audioFallbackActive,
     hasNext,
     hasPrev,
   });
@@ -106,6 +135,8 @@ export function useNativeAndroidPlaybackSync({
     floatingOverlayEnabled,
     backgroundAudioEnabled,
     isMobileViewport,
+    audioOnlyMode,
+    audioFallbackActive,
     hasNext,
     hasPrev,
   };
@@ -136,13 +167,40 @@ export function useNativeAndroidPlaybackSync({
       }
 
       lastSyncedVideoIdRef.current = p.videoId;
+      const isNativeAudioOnly = Boolean(p.audioOnlyMode && !p.audioFallbackActive);
       const player = ytPlayerRef.current;
-      const rawTime = !isHidden ? player?.getCurrentTime?.() : 0;
+      const rawTime = isNativeAudioOnly
+        ? videoChanged
+          ? 0
+          : currentTimeSecRef.current
+        : !isHidden
+        ? player?.getCurrentTime?.()
+        : 0;
       const rawDuration = player?.getDuration?.();
-      const currentTime =
+      let currentTime =
         typeof rawTime === 'number' && Number.isFinite(rawTime) && rawTime >= 0
           ? rawTime
           : 0;
+      let effectivePlaying = isHidden && videoChanged ? true : p.isPlaying;
+
+      // Proteger contra lecturas a 0:00 mientras el IFrame de YouTube despierta tras volver a la app
+      const guard = resumeSeekGuardRef.current;
+      if (
+        !isNativeAudioOnly &&
+        !videoChanged &&
+        guard &&
+        guard.videoId === p.videoId &&
+        Date.now() < guard.expiresAt &&
+        guard.targetSec > 2.0
+      ) {
+        if (currentTime < Math.max(1.5, guard.targetSec - 2.5)) {
+          currentTime = guard.targetSec;
+          effectivePlaying = guard.shouldPlay;
+        } else if (currentTime >= guard.targetSec - 1.5) {
+          resumeSeekGuardRef.current = null;
+        }
+      }
+
       const duration =
         typeof rawDuration === 'number' && Number.isFinite(rawDuration) && rawDuration > 0
           ? rawDuration
@@ -158,11 +216,12 @@ export function useNativeAndroidPlaybackSync({
         audioTrackId: p.audioTrackId || '',
         currentTime,
         duration,
-        isPlaying: isHidden && videoChanged ? true : p.isPlaying,
+        isPlaying: effectivePlaying,
         skinId: p.skinId,
         floatingOverlayEnabled: p.floatingOverlayEnabled,
         backgroundAudioEnabled: p.backgroundAudioEnabled,
         isMobileViewport: p.isMobileViewport,
+        audioOnlyMode: Boolean(p.audioOnlyMode),
         hasNext: p.hasNext,
         hasPrev: p.hasPrev,
       });
@@ -186,6 +245,8 @@ export function useNativeAndroidPlaybackSync({
     floatingOverlayEnabled,
     backgroundAudioEnabled,
     isMobileViewport,
+    audioOnlyMode,
+    audioFallbackActive,
     hasNext,
     hasPrev,
     ytPlayerRef,
@@ -199,61 +260,107 @@ export function useNativeAndroidPlaybackSync({
     };
   }, [enabled]);
 
-  // Escuchar eventos nativos (seek al regresar a la app + controles Next/Prev/Play/Pause/Cerrar/Maximizar)
+  // Escuchar eventos nativos (seek al regresar a la app + controles Next/Prev/Play/Pause/Cerrar/Maximizar + Fallback Solo Audio)
   useEffect(() => {
     if (!enabled || !isCapacitorAndroid()) return;
     let mounted = true;
     let unsubSeek = () => {};
     let unsubAction = () => {};
+    let unsubFallback = () => {};
     let removeAppState: (() => Promise<void>) | null = null;
+    let seekTimers: Array<ReturnType<typeof setTimeout>> = [];
 
-    const applySeekToWebPlayer = (targetSec: number, shouldPlay: boolean) => {
-      const player = ytPlayerRef.current;
-      if (player) {
+    const clearSeekTimers = () => {
+      for (const t of seekTimers) clearTimeout(t);
+      seekTimers = [];
+    };
+
+    const applySeekToWebPlayer = (
+      targetSec: number,
+      shouldPlay: boolean,
+      nativeMode?: 'none' | 'overlay' | 'audio'
+    ) => {
+      // En Solo Audio con MediaPlaybackService activo, no tocar el IFrame: la UI lee el segundo vivo
+      if (
+        audioOnlyModeRef.current &&
+        !audioFallbackRef.current &&
+        (nativeMode === 'audio' || nativeMode === undefined)
+      ) {
+        onSyncTimeRef.current?.(targetSec, shouldPlay);
+        return;
+      }
+
+      clearSeekTimers();
+      const targetVideoId = videoIdRef.current;
+      const safeTarget =
+        typeof targetSec === 'number' && Number.isFinite(targetSec) && targetSec >= 0
+          ? targetSec
+          : 0;
+
+      resumeSeekGuardRef.current = {
+        videoId: targetVideoId,
+        targetSec: safeTarget,
+        shouldPlay,
+        expiresAt: Date.now() + 3500,
+      };
+      onSyncTimeRef.current?.(safeTarget, shouldPlay);
+
+      const enforce = (allowReseek: boolean) => {
+        if (!mounted || videoIdRef.current !== targetVideoId) return;
+        const player = ytPlayerRef.current;
+        if (!player) return;
         try {
-          if (typeof targetSec === 'number' && Number.isFinite(targetSec) && targetSec >= 0) {
-            player.seekTo?.(targetSec, true);
+          const cur = player.getCurrentTime?.();
+          const curValid = typeof cur === 'number' && Number.isFinite(cur);
+          if (allowReseek) {
+            if (!curValid || (safeTarget > 1.5 && cur < safeTarget - 1.8) || Math.abs(cur - safeTarget) > 2.5) {
+              player.seekTo?.(safeTarget, true);
+            }
           }
+          const state = player.getPlayerState?.();
           if (shouldPlay) {
-            player.playVideo?.();
-            setTimeout(() => {
-              if (!mounted) return;
-              try {
-                if (ytPlayerRef.current?.getPlayerState?.() !== 1) {
-                  ytPlayerRef.current?.playVideo?.();
-                }
-              } catch {
-                // ignore
-              }
-            }, 220);
-            setTimeout(() => {
-              if (!mounted) return;
-              try {
-                if (ytPlayerRef.current?.getPlayerState?.() !== 1) {
-                  ytPlayerRef.current?.playVideo?.();
-                }
-              } catch {
-                // ignore
-              }
-            }, 550);
-            setTimeout(() => {
-              if (!mounted) return;
-              try {
-                if (ytPlayerRef.current?.getPlayerState?.() !== 1) {
-                  ytPlayerRef.current?.playVideo?.();
-                }
-              } catch {
-                // ignore
-              }
-            }, 950);
-          } else {
+            if (state !== 1) {
+              player.playVideo?.();
+            }
+          } else if (state === 1) {
             player.pauseVideo?.();
           }
         } catch {
           // ignore if iframe reloading
         }
+      };
+
+      enforce(true);
+
+      for (const delayMs of [180, 450, 850, 1400, 2100]) {
+        const timer = setTimeout(() => {
+          if (!mounted || videoIdRef.current !== targetVideoId) return;
+          if (audioOnlyModeRef.current && !audioFallbackRef.current) return;
+          const player = ytPlayerRef.current;
+          if (!player) return;
+          try {
+            const cur = player.getCurrentTime?.();
+            const state = player.getPlayerState?.();
+            const curValid = typeof cur === 'number' && Number.isFinite(cur);
+            const fellBackToZero = safeTarget > 1.5 && (!curValid || cur < safeTarget - 1.8);
+            if (fellBackToZero) {
+              player.seekTo?.(safeTarget, true);
+            }
+            if (shouldPlay && state !== 1) {
+              player.playVideo?.();
+            } else if (!shouldPlay && state === 1) {
+              player.pauseVideo?.();
+            }
+            const aligned = !fellBackToZero && (!shouldPlay || state === 1);
+            if (aligned && delayMs >= 850) {
+              resumeSeekGuardRef.current = null;
+            }
+          } catch {
+            // ignore
+          }
+        }, delayMs);
+        seekTimers.push(timer);
       }
-      onSyncTimeRef.current?.(targetSec, shouldPlay);
     };
 
     void (async () => {
@@ -275,19 +382,23 @@ export function useNativeAndroidPlaybackSync({
         } else if (ev.action === 'prev') {
           onPrevRef.current?.();
         } else if (ev.action === 'play') {
-          ytPlayerRef.current?.playVideo?.();
+          if (!(audioOnlyModeRef.current && !audioFallbackRef.current)) {
+            ytPlayerRef.current?.playVideo?.();
+          }
           onSyncTimeRef.current?.(
             typeof ev.currentTime === 'number'
               ? ev.currentTime
-              : (ytPlayerRef.current?.getCurrentTime?.() ?? 0),
+              : (ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeSecRef.current),
             true
           );
         } else if (ev.action === 'pause') {
-          ytPlayerRef.current?.pauseVideo?.();
+          if (!(audioOnlyModeRef.current && !audioFallbackRef.current)) {
+            ytPlayerRef.current?.pauseVideo?.();
+          }
           onSyncTimeRef.current?.(
             typeof ev.currentTime === 'number'
               ? ev.currentTime
-              : (ytPlayerRef.current?.getCurrentTime?.() ?? 0),
+              : (ytPlayerRef.current?.getCurrentTime?.() ?? currentTimeSecRef.current),
             false
           );
         } else if (ev.action === 'close') {
@@ -303,15 +414,29 @@ export function useNativeAndroidPlaybackSync({
         unsubAction = s2;
       }
 
+      const s3 = await subscribeNativeAudioFallback((ev) => {
+        if (!mounted || !ev.videoId || ev.videoId !== videoIdRef.current) return;
+        onAudioFallbackRef.current?.(ev);
+      });
+      if (!mounted) {
+        s3();
+      } else {
+        unsubFallback = s3;
+      }
+
       try {
         const handle = await CapacitorApp.addListener('appStateChange', ({ isActive }) => {
           if (!mounted || !isActive) return;
-          if (Date.now() - lastSeekSyncAtRef.current < 500) return;
+          if (Date.now() - lastSeekSyncAtRef.current < 450) return;
           void (async () => {
             const pos = await getNativePlaybackPosition();
             if (!mounted || !pos || !pos.active || pos.videoId !== videoIdRef.current) return;
+            if (pos.mode === 'audio' && audioOnlyModeRef.current && !audioFallbackRef.current) {
+              onSyncTimeRef.current?.(pos.currentTime, pos.isPlaying);
+              return;
+            }
             if (pos.mode !== 'none' || pos.currentTime > 0) {
-              applySeekToWebPlayer(pos.currentTime, pos.isPlaying);
+              applySeekToWebPlayer(pos.currentTime, pos.isPlaying, pos.mode);
             }
           })();
         });
@@ -327,8 +452,10 @@ export function useNativeAndroidPlaybackSync({
 
     return () => {
       mounted = false;
+      clearSeekTimers();
       unsubSeek();
       unsubAction();
+      unsubFallback();
       if (removeAppState) {
         void removeAppState();
       }

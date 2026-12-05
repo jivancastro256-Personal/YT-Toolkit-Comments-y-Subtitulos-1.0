@@ -63,10 +63,16 @@ public class MediaPlaybackService extends Service {
 
     public static final String ACTION_START = "com.ytcontent2.app.action.MEDIA_START";
     public static final String ACTION_PLAY_PAUSE = "com.ytcontent2.app.action.MEDIA_PLAY_PAUSE";
+    public static final String ACTION_PLAY = "com.ytcontent2.app.action.MEDIA_PLAY";
+    public static final String ACTION_PAUSE = "com.ytcontent2.app.action.MEDIA_PAUSE";
+    public static final String ACTION_SEEK = "com.ytcontent2.app.action.MEDIA_SEEK";
+    public static final String EXTRA_SEEK_SEC = "seekSec";
     public static final String ACTION_NEXT = "com.ytcontent2.app.action.MEDIA_NEXT";
     public static final String ACTION_PREV = "com.ytcontent2.app.action.MEDIA_PREV";
     public static final String ACTION_STOP = "com.ytcontent2.app.action.MEDIA_STOP";
     public static final String ACTION_UPDATE_TRACK = "com.ytcontent2.app.action.MEDIA_UPDATE_TRACK";
+
+    private static volatile MediaPlaybackService activeInstance = null;
 
     private ExoPlayer player;
     private MediaSessionCompat mediaSession;
@@ -84,25 +90,26 @@ public class MediaPlaybackService extends Service {
     private int retryCount = 0;
     private BroadcastReceiver screenUnlockReceiver;
     private boolean receiverRegistered = false;
+    private volatile double pendingInitialStartSec = 0.0;
+    private volatile boolean initialSeekApplied = true;
 
     private final Runnable progressSyncRunnable = new Runnable() {
         @Override
         public void run() {
             if (player != null) {
+                syncCurrentPositionToHolder();
                 PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-                long posMs = player.getCurrentPosition();
                 long durMs = player.getDuration();
-                if (posMs >= 0) {
-                    holder.currentTimeSec = posMs / 1000.0;
-                }
                 if (durMs > 0) {
                     holder.durationSec = durMs / 1000.0;
                 }
-                holder.isPlaying = player.isPlaying();
+                if (player.getPlaybackState() == Player.STATE_READY) {
+                    holder.isPlaying = player.isPlaying();
+                }
                 updateMediaSessionState();
             }
             if (mainHandler != null) {
-                mainHandler.postDelayed(this, 500);
+                mainHandler.postDelayed(this, 250);
             }
         }
     };
@@ -121,6 +128,38 @@ public class MediaPlaybackService extends Service {
         ContextCompat.startForegroundService(context, intent);
     }
 
+    public static void play(Context context) {
+        if (activeInstance == null) {
+            start(context, false);
+            return;
+        }
+        Intent intent = new Intent(context, MediaPlaybackService.class);
+        intent.setAction(ACTION_PLAY);
+        ContextCompat.startForegroundService(context, intent);
+    }
+
+    public static void pause(Context context) {
+        if (activeInstance == null) return;
+        Intent intent = new Intent(context, MediaPlaybackService.class);
+        intent.setAction(ACTION_PAUSE);
+        ContextCompat.startForegroundService(context, intent);
+    }
+
+    public static void seekTo(Context context, double seconds) {
+        if (activeInstance == null) return;
+        Intent intent = new Intent(context, MediaPlaybackService.class);
+        intent.setAction(ACTION_SEEK);
+        intent.putExtra(EXTRA_SEEK_SEC, Math.max(0.0, seconds));
+        ContextCompat.startForegroundService(context, intent);
+    }
+
+    public static void syncLivePositionNow() {
+        MediaPlaybackService svc = activeInstance;
+        if (svc != null && Looper.myLooper() == Looper.getMainLooper()) {
+            svc.syncCurrentPositionToHolder();
+        }
+    }
+
     public static void stop(Context context) {
         Intent intent = new Intent(context, MediaPlaybackService.class);
         context.stopService(intent);
@@ -129,6 +168,7 @@ public class MediaPlaybackService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        activeInstance = this;
         mainHandler = new Handler(Looper.getMainLooper());
         artExecutor = Executors.newSingleThreadExecutor();
         streamExecutor = Executors.newSingleThreadExecutor();
@@ -187,7 +227,10 @@ public class MediaPlaybackService extends Service {
                 if (intent == null) return;
                 if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
                     PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
-                    if (holder.handoffFromOverlay && holder.isFloatingOverlaySkin() && holder.hasActiveVideo) {
+                    if (!holder.audioOnlyMode
+                        && holder.handoffFromOverlay
+                        && holder.isFloatingOverlaySkin()
+                        && holder.hasActiveVideo) {
                         boolean canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
                             || Settings.canDrawOverlays(context);
                         if (canOverlay) {
@@ -219,9 +262,13 @@ public class MediaPlaybackService extends Service {
                 if (player != null) {
                     acquireWakeLock();
                     player.play();
-                    PlaybackStateHolder.getInstance().isPlaying = true;
+                    PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+                    holder.markPlayingConfirmed();
                     updateMediaSessionState();
                     refreshNotification();
+                    if (holder.audioOnlyMode) {
+                        holder.notifySeekSync(holder.videoId, holder.currentTimeSec, true);
+                    }
                 }
             }
 
@@ -229,10 +276,14 @@ public class MediaPlaybackService extends Service {
             public void onPause() {
                 if (player != null) {
                     player.pause();
-                    PlaybackStateHolder.getInstance().isPlaying = false;
+                    PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+                    holder.markExplicitPause();
                     releaseWakeLock();
                     updateMediaSessionState();
                     refreshNotification();
+                    if (holder.audioOnlyMode) {
+                        holder.notifySeekSync(holder.videoId, holder.currentTimeSec, false);
+                    }
                 }
             }
 
@@ -253,9 +304,14 @@ public class MediaPlaybackService extends Service {
             @Override
             public void onSeekTo(long pos) {
                 if (player != null) {
+                    initialSeekApplied = true;
                     player.seekTo(pos);
-                    PlaybackStateHolder.getInstance().currentTimeSec = pos / 1000.0;
+                    PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+                    holder.currentTimeSec = pos / 1000.0;
                     updateMediaSessionState();
+                    if (holder.audioOnlyMode) {
+                        holder.notifySeekSync(holder.videoId, holder.currentTimeSec, holder.isPlaying);
+                    }
                 }
             }
 
@@ -373,6 +429,14 @@ public class MediaPlaybackService extends Service {
                     }
                 } else if (playbackState == Player.STATE_READY) {
                     retryCount = 0;
+                    if (!initialSeekApplied && pendingInitialStartSec > 1.5) {
+                        long posMs = player.getCurrentPosition();
+                        long targetMs = Math.round(pendingInitialStartSec * 1000.0);
+                        if (posMs < Math.max(0L, targetMs - 2500L)) {
+                            player.seekTo(targetMs);
+                        }
+                        initialSeekApplied = true;
+                    }
                     long durMs = player.getDuration();
                     if (durMs > 0) {
                         PlaybackStateHolder.getInstance().durationSec = durMs / 1000.0;
@@ -386,11 +450,13 @@ public class MediaPlaybackService extends Service {
                 PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
                 if (retryCount < 3 && "audio".equals(holder.activeMode) && !holder.videoId.isEmpty()) {
                     retryCount++;
-                    long posMs = player != null ? player.getCurrentPosition() : 0L;
-                    if (posMs > 0) {
-                        holder.currentTimeSec = posMs / 1000.0;
-                    }
+                    syncCurrentPositionToHolder();
                     loadAndPlayFromHolder(true);
+                    return;
+                }
+                boolean wasPlaying = holder.isPlaying;
+                if (holder.audioOnlyMode && !holder.videoId.isEmpty()) {
+                    triggerAudioOnlyFallback(holder.videoId, holder.currentTimeSec, wasPlaying);
                     return;
                 }
                 holder.isPlaying = false;
@@ -420,6 +486,17 @@ public class MediaPlaybackService extends Service {
                 case ACTION_PLAY_PAUSE:
                     togglePlayPause();
                     break;
+                case ACTION_PLAY:
+                    handleExplicitPlay();
+                    break;
+                case ACTION_PAUSE:
+                    handleExplicitPause();
+                    break;
+                case ACTION_SEEK: {
+                    double sec = Math.max(0.0, intent.getDoubleExtra(EXTRA_SEEK_SEC, 0.0));
+                    handleExplicitSeek(sec);
+                    break;
+                }
                 case ACTION_NEXT: {
                     PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
                     syncCurrentPositionToHolder();
@@ -453,6 +530,7 @@ public class MediaPlaybackService extends Service {
 
         final String targetVideoId = holder.videoId;
         final String targetTrackId = holder.audioTrackId != null ? holder.audioTrackId : "";
+        final boolean desiredPlay = holder.isPlaying || holder.handoffFromOverlay || !holder.audioOnlyMode;
         boolean sameVideoAndTrack =
             targetVideoId.equals(loadedVideoId) && targetTrackId.equals(loadedAudioTrackId);
 
@@ -460,15 +538,20 @@ public class MediaPlaybackService extends Service {
             && !forceRefresh
             && (player.getPlaybackState() == Player.STATE_READY
                 || player.getPlaybackState() == Player.STATE_BUFFERING)) {
-            acquireWakeLock();
-            player.setPlayWhenReady(true);
-            holder.isPlaying = true;
+            if (desiredPlay) {
+                acquireWakeLock();
+                holder.markPlayingConfirmed();
+            } else {
+                releaseWakeLock();
+                holder.markExplicitPause();
+            }
+            player.setPlayWhenReady(desiredPlay);
             loadArtworkIfNeeded(holder.thumbnailUrl);
             updateMediaMetadata();
             updateMediaSessionState();
             refreshNotification();
             mainHandler.removeCallbacks(progressSyncRunnable);
-            mainHandler.postDelayed(progressSyncRunnable, 500);
+            mainHandler.postDelayed(progressSyncRunnable, 250);
             return;
         }
 
@@ -476,14 +559,22 @@ public class MediaPlaybackService extends Service {
         if (!forceRefresh) {
             retryCount = 0;
         }
-        acquireWakeLock();
-        holder.isPlaying = true;
+        if (desiredPlay) {
+            acquireWakeLock();
+            holder.markPlayingConfirmed();
+        } else {
+            releaseWakeLock();
+            holder.markExplicitPause();
+        }
         loadArtworkIfNeeded(holder.thumbnailUrl);
         updateMediaMetadata();
         updateMediaSessionState();
         refreshNotification();
 
         final double startSec = Math.max(0.0, holder.currentTimeSec);
+        pendingInitialStartSec = startSec;
+        initialSeekApplied = (startSec <= 1.5);
+
         streamExecutor.execute(() -> {
             NativeYouTubeExtractor.ResolvedStream resolved =
                 NativeYouTubeExtractor.resolveStream(targetVideoId, targetTrackId, forceRefresh);
@@ -500,11 +591,16 @@ public class MediaPlaybackService extends Service {
                 if (gen != loadGeneration.get() || player == null) {
                     return;
                 }
-                if (!"audio".equals(PlaybackStateHolder.getInstance().activeMode)) {
+                PlaybackStateHolder h = PlaybackStateHolder.getInstance();
+                if (!"audio".equals(h.activeMode)) {
                     return;
                 }
                 if (resolvedUrl == null || resolvedUrl.isEmpty()) {
-                    PlaybackStateHolder.getInstance().isPlaying = false;
+                    if (h.audioOnlyMode && !h.videoId.isEmpty()) {
+                        triggerAudioOnlyFallback(targetVideoId, startSec, h.isPlaying);
+                        return;
+                    }
+                    h.isPlaying = false;
                     releaseWakeLock();
                     updateMediaSessionState();
                     refreshNotification();
@@ -521,22 +617,78 @@ public class MediaPlaybackService extends Service {
                 MediaItem item = itemBuilder.build();
                 player.setMediaItem(item);
                 long seekMs = Math.max(0L, Math.round(startSec * 1000.0));
-                if (seekMs > 0 && !isHlsStream) {
-                    player.seekTo(seekMs);
-                } else if (seekMs > 0) {
+                if (seekMs > 0) {
                     player.seekTo(seekMs);
                 }
+                boolean shouldPlayNow = h.isPlaying || h.handoffFromOverlay || !h.audioOnlyMode;
                 player.prepare();
-                player.setPlayWhenReady(true);
-                PlaybackStateHolder.getInstance().markPlayingConfirmed();
+                player.setPlayWhenReady(shouldPlayNow);
+                if (shouldPlayNow) {
+                    h.markPlayingConfirmed();
+                } else {
+                    h.markExplicitPause();
+                }
                 updateMediaMetadata();
                 updateMediaSessionState();
                 refreshNotification();
 
                 mainHandler.removeCallbacks(progressSyncRunnable);
-                mainHandler.postDelayed(progressSyncRunnable, 500);
+                mainHandler.postDelayed(progressSyncRunnable, 250);
             });
         });
+    }
+
+    private void triggerAudioOnlyFallback(String videoId, double fallbackTimeSec, boolean shouldPlay) {
+        loadGeneration.incrementAndGet();
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        holder.audioFallbackActive = true;
+        holder.activeMode = "none";
+        holder.currentTimeSec = Math.max(0.0, fallbackTimeSec);
+        releaseWakeLock();
+        holder.notifyAudioFallback(videoId, holder.currentTimeSec, shouldPlay);
+        stopForegroundCompat();
+        stopSelf();
+    }
+
+    private void handleExplicitPlay() {
+        if (player == null) {
+            loadAndPlayFromHolder(false);
+            return;
+        }
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        acquireWakeLock();
+        if (player.getPlaybackState() == Player.STATE_IDLE) {
+            holder.markPlayingConfirmed();
+            loadAndPlayFromHolder(false);
+            return;
+        }
+        player.play();
+        holder.markPlayingConfirmed();
+        updateMediaSessionState();
+        refreshNotification();
+    }
+
+    private void handleExplicitPause() {
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        holder.markExplicitPause();
+        if (player != null) {
+            player.pause();
+        }
+        releaseWakeLock();
+        updateMediaSessionState();
+        refreshNotification();
+    }
+
+    private void handleExplicitSeek(double seconds) {
+        double target = Math.max(0.0, seconds);
+        PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        holder.currentTimeSec = target;
+        pendingInitialStartSec = target;
+        initialSeekApplied = true;
+        if (player != null && player.getPlaybackState() != Player.STATE_IDLE) {
+            player.seekTo(Math.round(target * 1000.0));
+        }
+        updateMediaSessionState();
     }
 
     private void togglePlayPause() {
@@ -544,22 +696,25 @@ public class MediaPlaybackService extends Service {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         if (player.isPlaying()) {
             player.pause();
-            holder.isPlaying = false;
+            holder.markExplicitPause();
             releaseWakeLock();
         } else {
             acquireWakeLock();
             player.play();
-            holder.isPlaying = true;
+            holder.markPlayingConfirmed();
         }
         updateMediaSessionState();
         refreshNotification();
+        if (holder.audioOnlyMode) {
+            holder.notifySeekSync(holder.videoId, holder.currentTimeSec, holder.isPlaying);
+        }
     }
 
     private void handleStopService() {
         loadGeneration.incrementAndGet();
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         syncCurrentPositionToHolder();
-        holder.isPlaying = false;
+        holder.markExplicitPause();
         holder.activeMode = "none";
         holder.handoffFromOverlay = false;
         releaseWakeLock();
@@ -570,10 +725,17 @@ public class MediaPlaybackService extends Service {
     }
 
     private void syncCurrentPositionToHolder() {
-        if (player != null) {
+        if (player != null && player.getPlaybackState() != Player.STATE_IDLE) {
             long posMs = player.getCurrentPosition();
             if (posMs >= 0) {
-                PlaybackStateHolder.getInstance().currentTimeSec = posMs / 1000.0;
+                double sec = posMs / 1000.0;
+                if (!initialSeekApplied && pendingInitialStartSec > 1.5 && sec < Math.max(0.5, pendingInitialStartSec - 2.5)) {
+                    return;
+                }
+                if (!initialSeekApplied && sec >= Math.max(0.0, pendingInitialStartSec - 2.0)) {
+                    initialSeekApplied = true;
+                }
+                PlaybackStateHolder.getInstance().currentTimeSec = sec;
             }
         }
     }
@@ -795,6 +957,9 @@ public class MediaPlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
         loadGeneration.incrementAndGet();
         if (mainHandler != null) {
             mainHandler.removeCallbacks(progressSyncRunnable);
