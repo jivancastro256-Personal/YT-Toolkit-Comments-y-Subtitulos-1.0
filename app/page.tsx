@@ -178,6 +178,14 @@ export default function HomePage() {
 
     const onUnhandledRejection = (event: PromiseRejectionEvent) => {
       const reason = event.reason;
+      if (
+        reason &&
+        typeof reason === 'object' &&
+        'name' in reason &&
+        (reason as { name?: string }).name === 'AbortError'
+      ) {
+        return;
+      }
       const stack = reason instanceof Error ? reason.stack : undefined;
       if (isExtensionOrigin(stack)) {
         return;

@@ -1106,7 +1106,6 @@ export function MobileYouTubeWatchSkin({
 
   // Consultar pistas de audio disponibles (nativo desde el teléfono en APK + fallback web) y priorizar Español automáticamente
   useEffect(() => {
-    const controller = new AbortController();
     let active = true;
     setAudioTracks([DEFAULT_AUDIO_TRACK]);
     setSelectedAudioTrackId('original');
@@ -1145,9 +1144,7 @@ export function MobileYouTubeWatchSkin({
           }
         }
 
-        const res = await fetch(`/api/youtube/audio-tracks?videoId=${encodeURIComponent(video.id)}`, {
-          signal: controller.signal,
-        });
+        const res = await fetch(`/api/youtube/audio-tracks?videoId=${encodeURIComponent(video.id)}`);
         const data = res.ok
           ? ((await res.json()) as { tracks?: AudioTrackOption[] } | null)
           : null;
@@ -1164,7 +1161,6 @@ export function MobileYouTubeWatchSkin({
 
     return () => {
       active = false;
-      controller.abort();
     };
   }, [video.id]);
 

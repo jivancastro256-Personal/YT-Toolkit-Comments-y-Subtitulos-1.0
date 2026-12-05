@@ -206,8 +206,7 @@ export function HomeFeedTab({
     async (
       query: string,
       topicLabel: string,
-      freshness?: HomeTopicFreshness,
-      signal?: AbortSignal
+      freshness?: HomeTopicFreshness
     ): Promise<HomeFeedItem[]> => {
       const preset = resolveSearchParamsForFreshness(freshness);
 
@@ -224,7 +223,7 @@ export function HomeFeedTab({
         });
         if (apiKey) q.set('apiKey', apiKey);
 
-        const res = await fetch(`/api/youtube/search?${q.toString()}`, { signal });
+        const res = await fetch(`/api/youtube/search?${q.toString()}`);
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || 'No se pudieron cargar los videos recomendados');
@@ -239,7 +238,7 @@ export function HomeFeedTab({
       };
 
       const primary = await runSearch(preset.uploadDate, preset.sortBy);
-      if (primary.length >= 6 || !preset.fallbackUploadDate || signal?.aborted) {
+      if (primary.length >= 6 || !preset.fallbackUploadDate) {
         return primary;
       }
 
@@ -307,7 +306,6 @@ export function HomeFeedTab({
   useEffect(() => {
     if (!isMenuLoaded) return;
     let isMounted = true;
-    const controller = new AbortController();
 
     const loadInitialFeed = async () => {
       setIsLoadingFeed(true);
@@ -318,14 +316,14 @@ export function HomeFeedTab({
         const seedsSnapshot = initialSeedsRef.current;
         const queryBatches = await Promise.allSettled(
           seedsSnapshot.map((seed) =>
-            fetchFeedByTopic(seed.query, seed.label, seed.freshness, controller.signal).then((items) => ({
+            fetchFeedByTopic(seed.query, seed.label, seed.freshness).then((items) => ({
               label: seed.label,
               items,
             }))
           )
         );
 
-        if (!isMounted || controller.signal.aborted) return;
+        if (!isMounted) return;
 
         const merged: HomeFeedItem[] = [];
         const seen = new Set<string>();
@@ -363,10 +361,10 @@ export function HomeFeedTab({
           setChipVideosMap((prev) => ({ ...prev, ...nextChipMap }));
         }
       } catch (err: unknown) {
-        if (!isMounted || controller.signal.aborted) return;
+        if (!isMounted) return;
         setFeedError((err as Error).message || 'Error al cargar los videos de inicio.');
       } finally {
-        if (isMounted && !controller.signal.aborted) setIsLoadingFeed(false);
+        if (isMounted) setIsLoadingFeed(false);
       }
     };
 
@@ -374,7 +372,6 @@ export function HomeFeedTab({
 
     return () => {
       isMounted = false;
-      controller.abort();
     };
   }, [isMenuLoaded, initialSeedSignature, reloadNonce, fetchFeedByTopic]);
 
