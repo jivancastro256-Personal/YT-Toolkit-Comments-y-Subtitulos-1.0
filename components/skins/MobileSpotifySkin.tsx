@@ -127,6 +127,26 @@ const SPOTIFY_PALETTES: SpotifyPaletteTheme[] = [
   },
 ];
 
+interface LyricTextColorOption {
+  id: string;
+  label: string;
+  hex: string;
+  darkCheck: boolean;
+}
+
+const LYRIC_TEXT_COLORS: LyricTextColorOption[] = [
+  { id: 'white', label: 'Blanco', hex: '#FFFFFF', darkCheck: true },
+  { id: 'yellow', label: 'Amarillo', hex: '#FDE047', darkCheck: true },
+  { id: 'red', label: 'Rojo', hex: '#FF4D4D', darkCheck: false },
+  { id: 'blue', label: 'Azul', hex: '#3B82F6', darkCheck: false },
+  { id: 'green', label: 'Verde', hex: '#1ED760', darkCheck: true },
+  { id: 'gold', label: 'Dorado', hex: '#D4AF37', darkCheck: true },
+  { id: 'sky', label: 'Celeste', hex: '#38BDF8', darkCheck: true },
+  { id: 'orange', label: 'Naranja', hex: '#FB923C', darkCheck: true },
+  { id: 'pink', label: 'Rosa', hex: '#F472B6', darkCheck: true },
+  { id: 'lavender', label: 'Lavanda', hex: '#C084FC', darkCheck: true },
+];
+
 function formatTimeMMSS(totalSeconds: number): string {
   if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '0:00';
   const rounded = Math.floor(totalSeconds);
@@ -219,6 +239,15 @@ export function MobileSpotifySkin({
   const activePalette = useMemo(
     () => SPOTIFY_PALETTES.find((p) => p.id === paletteId) || SPOTIFY_PALETTES[0],
     [paletteId]
+  );
+
+  const [lyricColorHex, setLyricColorHex] = useSupabaseSettingString(
+    'yt_skin3_spotify_lyric_color',
+    '#FFFFFF'
+  );
+  const activeLyricColor = useMemo(
+    () => LYRIC_TEXT_COLORS.find((c) => c.hex === lyricColorHex)?.hex || '#FFFFFF',
+    [lyricColorHex]
   );
 
   const [ytReady, setYtReady] = useState(false);
@@ -1435,237 +1464,245 @@ export function MobileSpotifySkin({
           {/* 2. Reserva exacta para el video 16:9 a lo ancho completo sin márgenes */}
           <div className="w-full aspect-video shrink-0 pointer-events-none" />
 
-          {/* 3. Zona inferior desplazable: Letra activa + Info + Controles + Paletas + Vista previa plegable */}
+          {/* 3. Zona inferior desplazable: Letra activa + Info + Controles centrados + Paletas + Vista previa plegable */}
           <div className="flex-1 min-h-0 flex flex-col justify-between overflow-y-auto overscroll-y-contain">
-            <div className="px-5 pt-2.5 pb-1 space-y-2.5 shrink-0">
-              {/* Línea sincronizada en vivo debajo del video */}
-              <button
-                type="button"
-                onClick={() => setIsLyricsOpen(true)}
-                className="w-full text-left min-h-[28px] flex items-center cursor-pointer group"
-              >
-                {isLoadingTranscript ? (
-                  <span className="text-[13px] text-white/60 italic truncate">
-                    Cargando letra sincronizada...
-                  </span>
-                ) : activeLyricText ? (
-                  <p className="text-[14px] sm:text-[15px] font-bold text-white leading-snug line-clamp-2 group-hover:underline">
-                    {activeLyricText}
-                  </p>
-                ) : hasNoCaptions ? (
-                  <span className="text-[12px] text-white/55 truncate">
-                    Letra no disponible para este video
-                  </span>
-                ) : (
-                  <span className="text-[12px] text-white/60 truncate">
-                    Toca para abrir la transcripción
-                  </span>
-                )}
-              </button>
-
-              {/* Título, canal y botón circular (+) */}
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <h1 className="text-[18px] sm:text-[20px] font-bold text-white leading-tight truncate">
-                    {title}
-                  </h1>
-                  <button
-                    type="button"
-                    onClick={handleOpenVideoChannel}
-                    disabled={!onOpenChannel}
-                    className={`mt-0.5 text-[13px] text-white/75 truncate max-w-full block ${
-                      onOpenChannel ? 'hover:text-white cursor-pointer text-left' : ''
-                    }`}
-                  >
-                    {channelTitle}
-                  </button>
-                </div>
-
+            <div className="flex-1 flex flex-col justify-between px-5 pt-2.5 pb-1">
+              <div className="space-y-2 shrink-0">
+                {/* Línea sincronizada en vivo debajo del video */}
                 <button
                   type="button"
-                  onClick={onOpenPlaylistModal}
-                  aria-label="Añadir a lista de reproducción"
-                  title="Añadir a lista"
-                  className="flex h-11 w-11 items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+                  onClick={() => setIsLyricsOpen(true)}
+                  className="w-full text-left min-h-[26px] flex items-center cursor-pointer group"
                 >
-                  <span
-                    className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors ${
-                      isFavorite
-                        ? 'bg-[#1ED760] border-[#1ED760] text-[#121212]'
-                        : 'border-white/85 text-white hover:border-white'
-                    }`}
-                  >
-                    {isFavorite ? (
-                      <Check className="h-4 w-4 stroke-[3]" />
-                    ) : (
-                      <Plus className="h-4 w-4 stroke-[2.5]" />
-                    )}
-                  </span>
-                </button>
-              </div>
-
-              {/* Barra de progreso + tiempos */}
-              <div className="space-y-0.5">
-                <div className="relative w-full h-6 flex items-center">
-                  <div className="w-full h-[3.5px] rounded-full bg-white/25 overflow-hidden">
-                    <div
-                      className="h-full bg-white transition-[width] duration-150"
-                      style={{ width: `${progressPercent}%` }}
-                    />
-                  </div>
-                  <div
-                    className="pointer-events-none absolute h-3 w-3 -ml-1.5 rounded-full bg-white shadow"
-                    style={{ left: `${progressPercent}%` }}
-                  />
-                  <input
-                    type="range"
-                    min={0}
-                    max={effectiveDurationSec > 0 ? effectiveDurationSec : 100}
-                    step={1}
-                    value={
-                      effectiveDurationSec > 0 ? Math.min(effectiveDurationSec, displayTimeSec) : 0
-                    }
-                    disabled={effectiveDurationSec <= 0}
-                    onMouseDown={() => setIsScrubbing(true)}
-                    onTouchStart={() => setIsScrubbing(true)}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setScrubTimeSec(val);
-                      setCurrentTimeSec(val);
-                    }}
-                    onMouseUp={(e) => {
-                      const val = Number((e.target as HTMLInputElement).value);
-                      ytPlayerRef.current?.seekTo?.(val, true);
-                      setIsScrubbing(false);
-                    }}
-                    onTouchEnd={(e) => {
-                      const val = Number((e.target as HTMLInputElement).value);
-                      ytPlayerRef.current?.seekTo?.(val, true);
-                      setIsScrubbing(false);
-                    }}
-                    aria-label="Posición del video"
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-white/70">
-                  <span>{formatTimeMMSS(displayTimeSec)}</span>
-                  <span>{formatTimeMMSS(effectiveDurationSec)}</span>
-                </div>
-              </div>
-
-              {/* Controles centrales de transporte */}
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={handleToggleShuffle}
-                  aria-label="Modo aleatorio"
-                  title="Al azar"
-                  className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-                >
-                  <Shuffle
-                    className={`h-5 w-5 ${isShuffled ? 'text-[#1ED760]' : 'text-white/80'}`}
-                  />
-                  {isShuffled && (
-                    <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#1ED760]" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handlePrevTrack}
-                  aria-label="Anterior"
-                  title="Anterior"
-                  className="flex h-12 w-12 items-center justify-center rounded-full text-white hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-                >
-                  <SkipBack className="h-7 w-7 fill-current" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleTogglePlayPause}
-                  aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
-                  title={isPlaying ? 'Pausar' : 'Reproducir'}
-                  className="flex h-[56px] w-[56px] items-center justify-center rounded-full bg-white text-[#121212] shadow-xl hover:scale-[1.03] active:scale-95 transition-transform cursor-pointer"
-                >
-                  {isPlaying ? (
-                    <Pause className="h-7 w-7 fill-current" />
+                  {isLoadingTranscript ? (
+                    <span className="text-[13px] text-white/60 italic truncate">
+                      Cargando letra sincronizada...
+                    </span>
+                  ) : activeLyricText ? (
+                    <p
+                      style={{ color: activeLyricColor }}
+                      className="text-[14px] sm:text-[15px] font-bold leading-snug line-clamp-2 group-hover:underline transition-colors"
+                    >
+                      {activeLyricText}
+                    </p>
+                  ) : hasNoCaptions ? (
+                    <span className="text-[12px] text-white/55 truncate">
+                      Letra no disponible para este video
+                    </span>
                   ) : (
-                    <Play className="h-7 w-7 fill-current ml-0.5" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleNextTrack}
-                  disabled={displayQueue.length <= 1}
-                  aria-label="Siguiente"
-                  title="Siguiente"
-                  className="flex h-12 w-12 items-center justify-center rounded-full text-white hover:bg-white/10 disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
-                >
-                  <SkipForward className="h-7 w-7 fill-current" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsTimerOpen(true)}
-                  aria-label="Temporizador de apagado"
-                  title="Temporizador"
-                  className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-                >
-                  <Timer className={`h-5 w-5 ${sleepActive ? 'text-[#1ED760]' : 'text-white/85'}`} />
-                  {sleepRemainingText && (
-                    <span className="absolute -bottom-0.5 rounded bg-black/75 px-1 text-[9px] font-mono font-bold text-[#1ED760]">
-                      {sleepRemainingText}
+                    <span className="text-[12px] text-white/60 truncate">
+                      Toca para abrir la transcripción
                     </span>
                   )}
-                  {!sleepRemainingText && sleepAtEndOfTrack && (
-                    <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#1ED760]" />
-                  )}
-                </button>
-              </div>
-
-              {/* Fila inferior de utilidades: Paletas (izquierda) | Compartir + Cola (derecha) */}
-              <div className="flex items-center justify-between pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => setIsPaletteOpen(true)}
-                  aria-label="Cambiar paleta de colores"
-                  title="Cambiar paleta de colores"
-                  className="flex h-11 items-center gap-2 rounded-full px-3 -ml-2 bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-all cursor-pointer"
-                >
-                  <Palette className="h-4.5 w-4.5" />
-                  <span
-                    className="h-3 w-3 rounded-full border border-white/70 shadow-xs"
-                    style={{ backgroundColor: activePalette.swatchHex }}
-                  />
-                  <span className="text-[11px] font-semibold">Paletas</span>
                 </button>
 
-                <div className="flex items-center gap-1">
+                {/* Título, canal y botón circular (+) */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h1 className="text-[18px] sm:text-[20px] font-bold text-white leading-tight truncate">
+                      {title}
+                    </h1>
+                    <button
+                      type="button"
+                      onClick={handleOpenVideoChannel}
+                      disabled={!onOpenChannel}
+                      className={`mt-0.5 text-[13px] text-white/75 truncate max-w-full block ${
+                        onOpenChannel ? 'hover:text-white cursor-pointer text-left' : ''
+                      }`}
+                    >
+                      {channelTitle}
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    onClick={onCopyVideoLink}
-                    aria-label="Compartir o copiar enlace"
-                    title="Copiar enlace"
-                    className="flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                    onClick={onOpenPlaylistModal}
+                    aria-label="Añadir a lista de reproducción"
+                    title="Añadir a lista"
+                    className="flex h-11 w-11 items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
                   >
-                    {copiedVideoLink ? (
-                      <Check className="h-5 w-5 text-[#1ED760]" />
-                    ) : (
-                      <Share2 className="h-5 w-5" />
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors ${
+                        isFavorite
+                          ? 'bg-[#1ED760] border-[#1ED760] text-[#121212]'
+                          : 'border-white/85 text-white hover:border-white'
+                      }`}
+                    >
+                      {isFavorite ? (
+                        <Check className="h-4 w-4 stroke-[3]" />
+                      ) : (
+                        <Plus className="h-4 w-4 stroke-[2.5]" />
+                      )}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Barra de progreso + tiempos */}
+                <div className="space-y-0.5 pt-0.5">
+                  <div className="relative w-full h-6 flex items-center">
+                    <div className="w-full h-[3.5px] rounded-full bg-white/25 overflow-hidden">
+                      <div
+                        className="h-full bg-white transition-[width] duration-150"
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                    </div>
+                    <div
+                      className="pointer-events-none absolute h-3 w-3 -ml-1.5 rounded-full bg-white shadow"
+                      style={{ left: `${progressPercent}%` }}
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={effectiveDurationSec > 0 ? effectiveDurationSec : 100}
+                      step={1}
+                      value={
+                        effectiveDurationSec > 0 ? Math.min(effectiveDurationSec, displayTimeSec) : 0
+                      }
+                      disabled={effectiveDurationSec <= 0}
+                      onMouseDown={() => setIsScrubbing(true)}
+                      onTouchStart={() => setIsScrubbing(true)}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setScrubTimeSec(val);
+                        setCurrentTimeSec(val);
+                      }}
+                      onMouseUp={(e) => {
+                        const val = Number((e.target as HTMLInputElement).value);
+                        ytPlayerRef.current?.seekTo?.(val, true);
+                        setIsScrubbing(false);
+                      }}
+                      onTouchEnd={(e) => {
+                        const val = Number((e.target as HTMLInputElement).value);
+                        ytPlayerRef.current?.seekTo?.(val, true);
+                        setIsScrubbing(false);
+                      }}
+                      aria-label="Posición del video"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-white/70">
+                    <span>{formatTimeMMSS(displayTimeSec)}</span>
+                    <span>{formatTimeMMSS(effectiveDurationSec)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bloque central equilibrado: Controles de reproducción + fila de Paletas */}
+              <div className="flex-1 flex flex-col justify-evenly py-2 min-h-[128px]">
+                {/* Controles centrales de transporte */}
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={handleToggleShuffle}
+                    aria-label="Modo aleatorio"
+                    title="Al azar"
+                    className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Shuffle
+                      className={`h-5 w-5 ${isShuffled ? 'text-[#1ED760]' : 'text-white/80'}`}
+                    />
+                    {isShuffled && (
+                      <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#1ED760]" />
                     )}
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setIsQueueOpen(true)}
-                    aria-label="Abrir cola de reproducción"
-                    title="Cola de reproducción"
-                    className="flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                    onClick={handlePrevTrack}
+                    aria-label="Anterior"
+                    title="Anterior"
+                    className="flex h-[52px] w-[52px] items-center justify-center rounded-full text-white hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
                   >
-                    <ListMusic className="h-5 w-5" />
+                    <SkipBack className="h-8 w-8 fill-current" />
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTogglePlayPause}
+                    aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
+                    title={isPlaying ? 'Pausar' : 'Reproducir'}
+                    className="flex h-[70px] w-[70px] items-center justify-center rounded-full bg-white text-[#121212] shadow-xl hover:scale-[1.03] active:scale-95 transition-transform cursor-pointer"
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-8 w-8 fill-current" />
+                    ) : (
+                      <Play className="h-8 w-8 fill-current ml-0.5" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleNextTrack}
+                    disabled={displayQueue.length <= 1}
+                    aria-label="Siguiente"
+                    title="Siguiente"
+                    className="flex h-[52px] w-[52px] items-center justify-center rounded-full text-white hover:bg-white/10 disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <SkipForward className="h-8 w-8 fill-current" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsTimerOpen(true)}
+                    aria-label="Temporizador de apagado"
+                    title="Temporizador"
+                    className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Timer className={`h-5 w-5 ${sleepActive ? 'text-[#1ED760]' : 'text-white/85'}`} />
+                    {sleepRemainingText && (
+                      <span className="absolute -bottom-0.5 rounded bg-black/75 px-1 text-[9px] font-mono font-bold text-[#1ED760]">
+                        {sleepRemainingText}
+                      </span>
+                    )}
+                    {!sleepRemainingText && sleepAtEndOfTrack && (
+                      <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#1ED760]" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Fila inferior de utilidades: Paletas (izquierda) | Compartir + Cola (derecha) */}
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsPaletteOpen(true)}
+                    aria-label="Cambiar paleta de colores"
+                    title="Cambiar paleta de colores"
+                    className="flex h-11 items-center gap-2 rounded-full px-3.5 -ml-2 bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Palette className="h-4.5 w-4.5" />
+                    <span
+                      className="h-3 w-3 rounded-full border border-white/70 shadow-xs"
+                      style={{ backgroundColor: activePalette.swatchHex }}
+                    />
+                    <span className="text-[11px] font-semibold">Paletas</span>
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={onCopyVideoLink}
+                      aria-label="Compartir o copiar enlace"
+                      title="Copiar enlace"
+                      className="flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                    >
+                      {copiedVideoLink ? (
+                        <Check className="h-5 w-5 text-[#1ED760]" />
+                      ) : (
+                        <Share2 className="h-5 w-5" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsQueueOpen(true)}
+                      aria-label="Abrir cola de reproducción"
+                      title="Cola de reproducción"
+                      className="flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                    >
+                      <ListMusic className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1754,8 +1791,9 @@ export function MobileSpotifySkin({
                       {previewIndices.slice(0, 2).map((segIdx, offset) => (
                         <p
                           key={`${segments[segIdx]?.start}-${segIdx}`}
+                          style={offset === 0 ? { color: activeLyricColor } : undefined}
                           className={`text-[13.5px] font-bold leading-snug truncate ${
-                            offset === 0 ? 'text-white' : 'text-white/65'
+                            offset === 0 ? '' : 'text-white/65'
                           }`}
                         >
                           {getSegmentText(segIdx)}
@@ -1886,7 +1924,7 @@ export function MobileSpotifySkin({
       )}
 
       {/* =====================================================================
-          SHEET 1: SELECTOR DE 6 PALETAS DE COLORES
+          SHEET 1: SELECTOR DE COLOR DE LETRA (10) Y PALETAS DEL TEMA (6)
          ===================================================================== */}
       {!isMinimized && !isFullscreenView && isPaletteOpen && (
         <div
@@ -1895,16 +1933,16 @@ export function MobileSpotifySkin({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-3xl bg-[#181818] border-t border-white/15 p-5 pb-8 text-white shadow-2xl space-y-4"
+            className="w-full max-w-md max-h-[76dvh] overflow-y-auto rounded-t-3xl bg-[#181818] border-t border-white/15 p-5 pb-8 text-white shadow-2xl space-y-5"
           >
             <div className="w-10 h-1.5 rounded-full bg-white/25 mx-auto" />
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Palette className="h-5 w-5 text-white" />
                 <div>
-                  <h2 className="text-base font-bold text-white">Paleta de colores</h2>
+                  <h2 className="text-base font-bold text-white">Paletas</h2>
                   <p className="text-[11px] text-white/65">
-                    Cambia el ambiente sin alterar la estructura del reproductor
+                    Personaliza el color de la letra y del tema
                   </p>
                 </div>
               </div>
@@ -1918,36 +1956,77 @@ export function MobileSpotifySkin({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              {SPOTIFY_PALETTES.map((pal) => {
-                const selected = pal.id === activePalette.id;
-                return (
-                  <button
-                    key={pal.id}
-                    type="button"
-                    onClick={() => {
-                      setPaletteId(pal.id);
-                      setIsPaletteOpen(false);
-                    }}
-                    className={`flex items-center gap-3 rounded-2xl p-3 text-left border transition-all cursor-pointer min-h-[60px] ${
-                      selected
-                        ? 'border-white bg-white/15 ring-1 ring-white/40'
-                        : 'border-white/10 bg-white/5 hover:bg-white/10'
-                    }`}
-                  >
-                    <span
-                      className="h-9 w-9 rounded-xl border border-white/25 shrink-0 shadow-md flex items-center justify-center"
-                      style={{ background: pal.gradient }}
+            {/* Sección superior: Paleta de colores de la letra (2 filas de 5 circulitos = 10 colores) */}
+            <div className="space-y-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-white/80">
+                Paleta de colores de la letra
+              </p>
+              <div className="grid grid-cols-5 gap-3.5 justify-items-center py-1">
+                {LYRIC_TEXT_COLORS.map((colorOpt) => {
+                  const selected = colorOpt.hex === activeLyricColor;
+                  return (
+                    <button
+                      key={colorOpt.id}
+                      type="button"
+                      onClick={() => setLyricColorHex(colorOpt.hex)}
+                      aria-label={`Color de letra ${colorOpt.label}`}
+                      title={colorOpt.label}
+                      style={{ backgroundColor: colorOpt.hex }}
+                      className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all cursor-pointer active:scale-95 ${
+                        selected
+                          ? 'border-white ring-2 ring-white ring-offset-2 ring-offset-[#181818] scale-105 shadow-lg'
+                          : 'border-white/25 hover:scale-105'
+                      }`}
                     >
-                      {selected && <Check className="h-4 w-4 text-white stroke-[3]" />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-white truncate">{pal.name}</p>
-                      <p className="text-[10px] text-white/65 truncate">{pal.subtitle}</p>
-                    </div>
-                  </button>
-                );
-              })}
+                      {selected && (
+                        <Check
+                          className={`h-5 w-5 stroke-[3] ${
+                            colorOpt.darkCheck ? 'text-[#121212]' : 'text-white'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Sección inferior: Paleta de colores del tema (6 paletas existentes) */}
+            <div className="space-y-2.5 pt-1 border-t border-white/10">
+              <p className="text-xs font-bold uppercase tracking-wider text-white/80 pt-2">
+                Paleta de colores del tema
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {SPOTIFY_PALETTES.map((pal) => {
+                  const selected = pal.id === activePalette.id;
+                  return (
+                    <button
+                      key={pal.id}
+                      type="button"
+                      onClick={() => {
+                        setPaletteId(pal.id);
+                        setIsPaletteOpen(false);
+                      }}
+                      className={`flex items-center gap-3 rounded-2xl p-3 text-left border transition-all cursor-pointer min-h-[60px] ${
+                        selected
+                          ? 'border-white bg-white/15 ring-1 ring-white/40'
+                          : 'border-white/10 bg-white/5 hover:bg-white/10'
+                      }`}
+                    >
+                      <span
+                        className="h-9 w-9 rounded-xl border border-white/25 shrink-0 shadow-md flex items-center justify-center"
+                        style={{ background: pal.gradient }}
+                      >
+                        {selected && <Check className="h-4 w-4 text-white stroke-[3]" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-white truncate">{pal.name}</p>
+                        <p className="text-[10px] text-white/65 truncate">{pal.subtitle}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -2026,9 +2105,10 @@ export function MobileSpotifySkin({
                       setCurrentTimeSec(seg.start);
                       setIsPlaying(true);
                     }}
+                    style={isActive ? { color: activeLyricColor } : undefined}
                     className={`w-full text-left rounded-xl px-2 py-1.5 transition-all cursor-pointer block ${
                       isActive
-                        ? 'text-white text-[20px] font-extrabold leading-snug bg-black/15'
+                        ? 'text-[20px] font-extrabold leading-snug bg-black/15'
                         : isPast
                         ? 'text-white/55 text-[18px] font-bold leading-snug hover:text-white/85'
                         : 'text-white/80 text-[18px] font-bold leading-snug hover:text-white'
