@@ -56,10 +56,10 @@ public class PlaybackStateHolder {
     /**
      * Habilita la ventana flotante nativa al pulsar Home para:
      * - Vista Original móvil ("default") cuando está activada en Preferencias.
-     * - Skin #1 ("youtube_mobile").
+     * - Skin #1 ("youtube_mobile") y Skin #3 ("skin_spotify").
      */
     public boolean isFloatingOverlaySkin() {
-        if ("youtube_mobile".equals(skinId)) {
+        if ("youtube_mobile".equals(skinId) || "skin_spotify".equals(skinId)) {
             return true;
         }
         return "default".equals(skinId) && floatingOverlayEnabled && isMobileViewport;

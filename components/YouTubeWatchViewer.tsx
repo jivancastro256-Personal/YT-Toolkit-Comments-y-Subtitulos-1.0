@@ -74,6 +74,7 @@ import {
 import { useMobilePlayerSkin } from '@/lib/useMobilePlayerSkin';
 import { MobileYouTubeWatchSkin } from '@/components/skins/MobileYouTubeWatchSkin';
 import { MobileReproductorSkin } from '@/components/skins/MobileReproductorSkin';
+import { MobileSpotifySkin } from '@/components/skins/MobileSpotifySkin';
 import { ensureYouTubeIframeApi, YTPlayerInstance } from '@/lib/youtube-iframe-api';
 import { formatDuration, parseDurationTextToSeconds } from '@/lib/youtube';
 import { useMediaSessionMetadata } from '@/lib/useMediaSessionMetadata';
@@ -256,9 +257,13 @@ export function YouTubeWatchViewer({
     isLandscape,
     isYoutubeMobileSkinActive,
     isReproductorMobileSkinActive,
+    isSpotifyMobileSkinActive,
   } = useMobilePlayerSkin();
   const isDefaultMobileView =
-    isMobileViewport && !isYoutubeMobileSkinActive && !isReproductorMobileSkinActive;
+    isMobileViewport &&
+    !isYoutubeMobileSkinActive &&
+    !isReproductorMobileSkinActive &&
+    !isSpotifyMobileSkinActive;
   const isDefaultMobileMinimized = isDefaultMobileView && isMinimized;
   const isDefaultMobileFullscreen = isDefaultMobileView && isLandscape && !isMinimized;
   const isDefaultMobilePortraitExpanded =
@@ -596,7 +601,13 @@ export function YouTubeWatchViewer({
   handlePlaylistEndedNextRef.current = handlePlaylistEndedNext;
 
   useEffect(() => {
-    if (isYoutubeMobileSkinActive || isReproductorMobileSkinActive || isViewingPauResults) return;
+    if (
+      isYoutubeMobileSkinActive ||
+      isReproductorMobileSkinActive ||
+      isSpotifyMobileSkinActive ||
+      isViewingPauResults
+    )
+      return;
     let active = true;
     const host = desktopPlayerWrapperRef.current;
     if (!host) return;
@@ -751,10 +762,18 @@ export function YouTubeWatchViewer({
       desktopYtPlayerRef.current = null;
       desktopLoadedVideoIdRef.current = null;
     };
-  }, [isYoutubeMobileSkinActive, isReproductorMobileSkinActive, isViewingPauResults]);
+  }, [
+    isYoutubeMobileSkinActive,
+    isReproductorMobileSkinActive,
+    isSpotifyMobileSkinActive,
+    isViewingPauResults,
+  ]);
 
   const isDefaultPlayerEnabled =
-    !isYoutubeMobileSkinActive && !isReproductorMobileSkinActive && !isViewingPauResults;
+    !isYoutubeMobileSkinActive &&
+    !isReproductorMobileSkinActive &&
+    !isSpotifyMobileSkinActive &&
+    !isViewingPauResults;
 
   useMediaSessionMetadata({
     enabled: isDefaultPlayerEnabled,
@@ -828,7 +847,8 @@ export function YouTubeWatchViewer({
   });
 
   useEffect(() => {
-    if (isYoutubeMobileSkinActive || isReproductorMobileSkinActive) return;
+    if (isYoutubeMobileSkinActive || isReproductorMobileSkinActive || isSpotifyMobileSkinActive)
+      return;
     if (desktopLoadedVideoIdRef.current === currentVideo.id) return;
     desktopLoadedVideoIdRef.current = currentVideo.id;
     if (desktopYtReady && desktopYtPlayerRef.current?.loadVideoById) {
@@ -848,6 +868,7 @@ export function YouTubeWatchViewer({
     desktopYtReady,
     isYoutubeMobileSkinActive,
     isReproductorMobileSkinActive,
+    isSpotifyMobileSkinActive,
   ]);
 
   const [isDescExpanded, setIsDescExpanded] = useState(false);
@@ -2003,6 +2024,54 @@ export function YouTubeWatchViewer({
     return (
       <>
         <MobileReproductorSkin
+          video={currentVideo}
+          fullMetadata={fullMetadata}
+          fallbackMetadata={fallbackMetadata}
+          isLoadingMetadata={isLoadingMetadata}
+          isLandscape={isLandscape}
+          isFavorite={isFavorite}
+          isSavingFavorite={isSavingFavorite}
+          favoriteToast={favoriteToast}
+          playlistToast={playlistToast}
+          copiedVideoLink={copiedVideoLink}
+          relatedVideos={relatedVideos}
+          isLoadingRelated={isLoadingRelated}
+          onSelectVideo={(nextVideo) => setCurrentVideo(nextVideo)}
+          onBackToResults={onBackToResults}
+          onGoHome={() => {
+            if (onGoHome) {
+              onGoHome();
+            } else {
+              onBackToResults();
+            }
+          }}
+          onNavigateToSearch={(searchTerm?: string) => {
+            if (onNavigateToSearch) {
+              onNavigateToSearch(searchTerm);
+            } else {
+              onBackToResults();
+            }
+          }}
+          onOpenChannel={onOpenChannel}
+          onToggleFavorite={handleToggleFavorite}
+          onOpenPlaylistModal={handleOpenPlaylistModal}
+          onCopyVideoLink={handleCopyVideoLink}
+          playlist={activePlaylist}
+          playlistIndex={effectivePlaylistIndex}
+          onSelectPlaylistItem={handleSelectPlaylistIndex}
+          isMinimized={isMinimized}
+          onMinimizedChange={onMinimizedChange}
+          onClosePlayer={onClosePlayer}
+        />
+        {playlistModalEl}
+      </>
+    );
+  }
+
+  if (isSpotifyMobileSkinActive) {
+    return (
+      <>
+        <MobileSpotifySkin
           video={currentVideo}
           fullMetadata={fullMetadata}
           fallbackMetadata={fallbackMetadata}

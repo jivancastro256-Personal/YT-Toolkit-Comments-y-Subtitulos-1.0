@@ -324,6 +324,16 @@ VALUES
     TRUE,
     3,
     '{"edgeToEdge": true, "hideMobileNavbar": false, "showAiTools": false, "collapsedComments": false, "showRelatedVideos": true, "autoplayDefault": true, "landscapeFullscreen": true}'::jsonb
+  ),
+  (
+    'skin_spotify',
+    'Skin Spotify',
+    'Reproductor tipo Spotify bajo la barra superior con video cuadrado en vivo, letra sincronizada interactiva, 6 paletas de colores intercambiables, mini barra inferior continua y ventana flotante al salir.',
+    'Skin #3 · Spotify',
+    FALSE,
+    TRUE,
+    4,
+    '{"edgeToEdge": true, "hideMobileNavbar": false, "showAiTools": false, "collapsedComments": false, "showRelatedVideos": true, "autoplayDefault": true, "landscapeFullscreen": true}'::jsonb
   )
 ON CONFLICT (id) DO NOTHING;
 

@@ -22,7 +22,7 @@ interface UseNativeAndroidPlaybackSyncParams {
   audioTrackId?: string;
   durationSec?: number;
   isPlaying: boolean;
-  skinId: 'skin_reproductor' | 'youtube_mobile' | 'default';
+  skinId: 'skin_reproductor' | 'youtube_mobile' | 'skin_spotify' | 'default';
   floatingOverlayEnabled?: boolean;
   backgroundAudioEnabled?: boolean;
   isMobileViewport?: boolean;

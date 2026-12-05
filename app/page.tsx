@@ -62,6 +62,7 @@ export default function HomePage() {
     isMobileViewport: isMobilePlayerViewport,
     isYoutubeMobileSkinActive,
     isReproductorMobileSkinActive,
+    isSpotifyMobileSkinActive,
   } = useMobilePlayerSkin();
   const isMinimizableMobileSkinActive = isMobilePlayerViewport;
 
@@ -127,7 +128,8 @@ export default function HomePage() {
         custom.detail?.skinId &&
         custom.detail.skinId !== 'default' &&
         custom.detail.skinId !== 'skin_reproductor' &&
-        custom.detail.skinId !== 'youtube_mobile'
+        custom.detail.skinId !== 'youtube_mobile' &&
+        custom.detail.skinId !== 'skin_spotify'
       ) {
         setIsWatchMinimized(false);
         setActiveWatchVideo(null);
@@ -525,13 +527,16 @@ export default function HomePage() {
     activeWatchVideo && !(isMinimizableMobileSkinActive && isWatchMinimized)
   );
   const isMiniPlayerDocked = Boolean(
-    activeWatchVideo && isReproductorMobileSkinActive && isWatchMinimized
+    activeWatchVideo &&
+      (isReproductorMobileSkinActive || isSpotifyMobileSkinActive) &&
+      isWatchMinimized
   );
   const isDefaultMobileExpandedWatch = Boolean(
     isExpandedWatchMode &&
       isMobilePlayerViewport &&
       !isYoutubeMobileSkinActive &&
-      !isReproductorMobileSkinActive
+      !isReproductorMobileSkinActive &&
+      !isSpotifyMobileSkinActive
   );
 
   return (

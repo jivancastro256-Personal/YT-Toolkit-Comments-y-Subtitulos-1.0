@@ -506,6 +506,27 @@ const DEFAULT_FALLBACK_MOBILE_SKINS: MobilePlayerSkinRecord[] = [
     createdAt: 0,
     updatedAt: 0,
   },
+  {
+    id: 'skin_spotify',
+    name: 'Skin Spotify',
+    description:
+      'Skin #3: reproductor tipo Spotify debajo de la barra superior con video en vivo en cuadro central, letra sincronizada interactiva, 6 paletas de colores, mini barra continua y ventana flotante al salir.',
+    badgeLabel: 'Skin #3',
+    isActive: false,
+    isEnabled: true,
+    sortOrder: 4,
+    config: {
+      edgeToEdge: true,
+      hideMobileNavbar: false,
+      showAiTools: false,
+      collapsedComments: false,
+      showRelatedVideos: true,
+      autoplayDefault: true,
+      landscapeFullscreen: true,
+    },
+    createdAt: 0,
+    updatedAt: 0,
+  },
 ];
 
 // =====================================================================

@@ -82,5 +82,6 @@ export function useMobilePlayerSkin() {
     isSkinLoaded,
     isYoutubeMobileSkinActive: isMobileViewport && activeSkinId === 'youtube_mobile',
     isReproductorMobileSkinActive: isMobileViewport && activeSkinId === 'skin_reproductor',
+    isSpotifyMobileSkinActive: isMobileViewport && activeSkinId === 'skin_spotify',
   };
 }
