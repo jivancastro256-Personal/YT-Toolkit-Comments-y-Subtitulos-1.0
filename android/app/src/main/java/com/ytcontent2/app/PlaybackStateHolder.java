@@ -182,11 +182,11 @@ public class PlaybackStateHolder {
                 }
             }
 
-            // Durante onPause/onUserLeaveHint o apagado de pantalla evitamos que WebView sobrescriba isPlaying a false
+            // Durante onPause/onUserLeaveHint, apagado de pantalla o transición a Solo Audio evitamos falsas pausas del WebView
             if (isPlaying) {
                 this.isPlaying = true;
                 this.lastActivePlayingAtMs = System.currentTimeMillis();
-            } else if (!inTransition) {
+            } else if (!inTransition && !(audioOnlyMode && !audioFallbackActive && videoChanged)) {
                 this.isPlaying = false;
             }
         }

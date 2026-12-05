@@ -431,6 +431,14 @@ export function useNativeAndroidPlaybackSync({
           void (async () => {
             const pos = await getNativePlaybackPosition();
             if (!mounted || !pos || !pos.active || pos.videoId !== videoIdRef.current) return;
+            if (pos.audioFallback && audioOnlyModeRef.current) {
+              onAudioFallbackRef.current?.({
+                videoId: pos.videoId,
+                currentTime: pos.currentTime,
+                isPlaying: pos.isPlaying,
+              });
+              return;
+            }
             if (pos.mode === 'audio' && audioOnlyModeRef.current && !audioFallbackRef.current) {
               onSyncTimeRef.current?.(pos.currentTime, pos.isPlaying);
               return;

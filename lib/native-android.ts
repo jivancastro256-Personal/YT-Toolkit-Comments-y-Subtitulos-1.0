@@ -97,6 +97,7 @@ export interface YTNativePlayerPluginInterface {
     hasPrev?: boolean;
   }): Promise<{
     active: boolean;
+    fallback?: boolean;
     mode?: string;
     currentTime?: number;
     isPlaying?: boolean;
@@ -105,7 +106,13 @@ export interface YTNativePlayerPluginInterface {
   controlNativeAudio(payload: {
     action: 'play' | 'pause' | 'seek';
     currentTime?: number;
-  }): Promise<{ currentTime: number; isPlaying: boolean }>;
+  }): Promise<{
+    currentTime: number;
+    isPlaying: boolean;
+    active?: boolean;
+    fallback?: boolean;
+    mode?: string;
+  }>;
   getPermissionStatus(): Promise<NativePermissionStatus>;
   requestOverlayPermission(): Promise<void>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
@@ -347,6 +354,7 @@ export async function setNativeAudioOnlyMode(payload: {
   hasPrev?: boolean;
 }): Promise<{
   active: boolean;
+  fallback?: boolean;
   mode?: string;
   currentTime?: number;
   isPlaying?: boolean;
@@ -363,7 +371,13 @@ export async function setNativeAudioOnlyMode(payload: {
 export async function controlNativeAudio(payload: {
   action: 'play' | 'pause' | 'seek';
   currentTime?: number;
-}): Promise<{ currentTime: number; isPlaying: boolean } | null> {
+}): Promise<{
+  currentTime: number;
+  isPlaying: boolean;
+  active?: boolean;
+  fallback?: boolean;
+  mode?: string;
+} | null> {
   if (!isCapacitorAndroid()) return null;
   try {
     return await YTNativePlayer.controlNativeAudio(payload);
