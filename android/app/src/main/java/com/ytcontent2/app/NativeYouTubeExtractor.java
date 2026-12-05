@@ -17,7 +17,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletionService;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Extractor nativo de pistas y flujos de audio directo desde YouTube Innertube
@@ -26,7 +33,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class NativeYouTubeExtractor {
 
     private static final long CACHE_TTL_MS = 20L * 60L * 1000L;
-    private static final int TIMEOUT_MS = 12000;
+    private static final int TIMEOUT_MS = 7000;
+    private static final int VERIFY_TIMEOUT_MS = 3500;
 
     private static volatile String cachedVisitorData = "";
     private static volatile long visitorFetchedAtMs = 0L;
@@ -38,6 +46,13 @@ public class NativeYouTubeExtractor {
         "https://pipedapi.adminforge.de",
         "https://pipedapi.leptons.xyz",
         "https://pipedapi.owo.si"
+    };
+
+    private static final String[] INVIDIOUS_HOSTS = new String[] {
+        "https://inv.nadeko.net",
+        "https://yt.chocolatemoo53.com",
+        "https://invidious.nerdvpn.de",
+        "https://invidious.tiekoetter.com"
     };
 
     public static class TrackInfo {
@@ -141,6 +156,8 @@ public class NativeYouTubeExtractor {
 
     private static final ConcurrentHashMap<String, ExtractionCacheEntry> VIDEO_CACHE =
         new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Object> VIDEO_LOCKS =
+        new ConcurrentHashMap<>();
 
     private enum ClientSpec {
         ANDROID_VR(
@@ -225,7 +242,7 @@ public class NativeYouTubeExtractor {
         if (videoId == null || videoId.trim().isEmpty()) {
             return Collections.emptyList();
         }
-        ExtractionCacheEntry entry = getOrFetch(videoId.trim(), false);
+        ExtractionCacheEntry entry = getOrFetch(videoId.trim(), false, true);
         if (entry != null && !entry.tracks.isEmpty()) {
             return entry.tracks;
         }
@@ -248,14 +265,35 @@ public class NativeYouTubeExtractor {
             return null;
         }
         String cleanId = videoId.trim();
-        ExtractionCacheEntry entry = getOrFetch(cleanId, forceRefresh);
-        if (entry == null || entry.candidates.isEmpty()) {
-            return null;
-        }
-
         String req = requestedTrackId != null ? requestedTrackId.trim() : "";
         boolean hasSpecificReq =
             !req.isEmpty() && !"default".equalsIgnoreCase(req);
+        boolean needAllTracks =
+            hasSpecificReq && !"original".equalsIgnoreCase(req);
+
+        ExtractionCacheEntry entry = getOrFetch(cleanId, forceRefresh, needAllTracks);
+        ResolvedStream picked = pickVerifiedStream(entry, req, hasSpecificReq);
+        if (picked != null) {
+            return picked;
+        }
+
+        // Si los enlaces cacheados estaban caducados o devolvieron 403, re-extraer una vez forzando recarga
+        if (!forceRefresh) {
+            VIDEO_CACHE.remove(cleanId);
+            ExtractionCacheEntry refreshed = getOrFetch(cleanId, true, needAllTracks);
+            return pickVerifiedStream(refreshed, req, hasSpecificReq);
+        }
+        return null;
+    }
+
+    private static ResolvedStream pickVerifiedStream(
+        ExtractionCacheEntry entry,
+        String req,
+        boolean hasSpecificReq
+    ) {
+        if (entry == null || entry.candidates.isEmpty()) {
+            return null;
+        }
 
         List<CandidateFormat> matched = new ArrayList<>();
         if (hasSpecificReq) {
@@ -278,7 +316,6 @@ public class NativeYouTubeExtractor {
 
         if (matched.isEmpty()) {
             if (hasSpecificReq) {
-                // Si se pidió idioma específico y solo hay HLS general, caer a los disponibles solo si no hay pista específica
                 for (CandidateFormat c : entry.candidates) {
                     if (!c.isHls && c.isOriginal) {
                         matched.add(c);
@@ -303,15 +340,50 @@ public class NativeYouTubeExtractor {
             return Integer.compare(b.bitrate, a.bitrate);
         });
 
-        CandidateFormat best = matched.get(0);
-        return new ResolvedStream(
-            best.url,
-            best.userAgent,
-            best.mimeType,
-            best.trackId,
-            best.contentLength,
-            best.isHls
-        );
+        int maxVerifyAttempts = Math.min(matched.size(), 4);
+        for (int i = 0; i < maxVerifyAttempts; i++) {
+            CandidateFormat candidate = matched.get(i);
+            if (verifyStreamUrl(candidate.url, candidate.userAgent, candidate.isHls)) {
+                return new ResolvedStream(
+                    candidate.url,
+                    candidate.userAgent,
+                    candidate.mimeType,
+                    candidate.trackId,
+                    candidate.contentLength,
+                    candidate.isHls
+                );
+            }
+        }
+        return null;
+    }
+
+    private static boolean verifyStreamUrl(String urlStr, String userAgent, boolean isHls) {
+        if (urlStr == null || urlStr.isEmpty()) {
+            return false;
+        }
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(VERIFY_TIMEOUT_MS);
+            conn.setReadTimeout(VERIFY_TIMEOUT_MS);
+            conn.setRequestMethod("GET");
+            if (userAgent != null && !userAgent.isEmpty()) {
+                conn.setRequestProperty("User-Agent", userAgent);
+            }
+            if (!isHls) {
+                conn.setRequestProperty("Range", "bytes=0-1");
+            }
+            int code = conn.getResponseCode();
+            return code == HttpURLConnection.HTTP_OK
+                || code == HttpURLConnection.HTTP_PARTIAL
+                || (code >= 200 && code < 300);
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static boolean matchesTrack(CandidateFormat c, String req) {
@@ -332,55 +404,89 @@ public class NativeYouTubeExtractor {
         return false;
     }
 
-    private static ExtractionCacheEntry getOrFetch(String videoId, boolean forceRefresh) {
-        if (!forceRefresh) {
-            ExtractionCacheEntry cached = VIDEO_CACHE.get(videoId);
-            if (cached != null && System.currentTimeMillis() < cached.expiresAtMs) {
-                return cached;
-            }
-        } else {
-            VIDEO_CACHE.remove(videoId);
-        }
-
-        String visitorData = ensureVisitorData();
-        ExtractionCacheEntry bestEntry = null;
-
-        ClientSpec[] order = new ClientSpec[] {
-            ClientSpec.ANDROID_VR,
-            ClientSpec.IOS,
-            ClientSpec.ANDROID,
-            ClientSpec.TV_EMBEDDED
-        };
-
-        for (ClientSpec spec : order) {
-            ExtractionCacheEntry fetched = fetchFromInnertubeClient(videoId, spec, visitorData);
-            if (fetched != null && !fetched.candidates.isEmpty()) {
-                boolean bestOnlyHls = bestEntry != null && hasOnlyHls(bestEntry.candidates);
-                boolean fetchedOnlyHls = hasOnlyHls(fetched.candidates);
-
-                if (bestEntry == null
-                    || (bestOnlyHls && !fetchedOnlyHls)
-                    || (bestOnlyHls == fetchedOnlyHls && fetched.tracks.size() > bestEntry.tracks.size())) {
-                    bestEntry = fetched;
+    private static ExtractionCacheEntry getOrFetch(
+        String videoId,
+        boolean forceRefresh,
+        boolean needAllTracks
+    ) {
+        Object lock = VIDEO_LOCKS.computeIfAbsent(videoId, k -> new Object());
+        synchronized (lock) {
+            if (!forceRefresh) {
+                ExtractionCacheEntry cached = VIDEO_CACHE.get(videoId);
+                if (cached != null && System.currentTimeMillis() < cached.expiresAtMs) {
+                    return cached;
                 }
-                // Si ya encontró audio directo (no solo HLS) con múltiples pistas, terminar de inmediato
-                if (!hasOnlyHls(bestEntry.candidates) && bestEntry.tracks.size() > 1) {
-                    break;
+            } else {
+                VIDEO_CACHE.remove(videoId);
+            }
+
+            String visitorData = ensureVisitorData();
+            ExtractionCacheEntry bestEntry = null;
+            boolean bestVerified = false;
+
+            ClientSpec[] order = new ClientSpec[] {
+                ClientSpec.ANDROID_VR,
+                ClientSpec.IOS,
+                ClientSpec.TV_EMBEDDED,
+                ClientSpec.ANDROID
+            };
+
+            for (ClientSpec spec : order) {
+                ExtractionCacheEntry fetched = fetchFromInnertubeClient(videoId, spec, visitorData);
+                if (fetched != null && !fetched.candidates.isEmpty()) {
+                    boolean fetchedVerified = hasVerifiedCandidate(fetched.candidates);
+                    if (!fetchedVerified) {
+                        continue;
+                    }
+
+                    boolean bestOnlyHls = bestEntry != null && hasOnlyHls(bestEntry.candidates);
+                    boolean fetchedOnlyHls = hasOnlyHls(fetched.candidates);
+
+                    if (bestEntry == null
+                        || !bestVerified
+                        || (bestOnlyHls && !fetchedOnlyHls)
+                        || (bestOnlyHls == fetchedOnlyHls && fetched.tracks.size() > bestEntry.tracks.size())) {
+                        bestEntry = fetched;
+                        bestVerified = true;
+                    }
+
+                    // Cortar de inmediato en cuanto encontremos audio directo verificado
+                    // (solo continuar si se pidieron explícitamente todas las pistas dobladas y aún hay 1)
+                    if (!hasOnlyHls(bestEntry.candidates) && (!needAllTracks || bestEntry.tracks.size() > 1)) {
+                        break;
+                    }
                 }
             }
-        }
 
-        if (bestEntry == null || bestEntry.candidates.isEmpty()) {
-            ExtractionCacheEntry pipedEntry = fetchFromPipedFallback(videoId);
-            if (pipedEntry != null && !pipedEntry.candidates.isEmpty()) {
-                bestEntry = pipedEntry;
+            if (bestEntry == null || bestEntry.candidates.isEmpty()) {
+                ExtractionCacheEntry fallbackEntry = fetchFromPipedAndInvidiousParallel(videoId);
+                if (fallbackEntry != null && !fallbackEntry.candidates.isEmpty()) {
+                    bestEntry = fallbackEntry;
+                }
+            }
+
+            if (bestEntry != null) {
+                VIDEO_CACHE.put(videoId, bestEntry);
+            }
+            return bestEntry;
+        }
+    }
+
+    private static boolean hasVerifiedCandidate(List<CandidateFormat> candidates) {
+        List<CandidateFormat> sorted = new ArrayList<>(candidates);
+        Collections.sort(sorted, (a, b) -> {
+            if (a.isHls != b.isHls) return a.isHls ? 1 : -1;
+            if (a.isMp4 != b.isMp4) return b.isMp4 ? 1 : -1;
+            return Integer.compare(b.bitrate, a.bitrate);
+        });
+        int limit = Math.min(sorted.size(), 2);
+        for (int i = 0; i < limit; i++) {
+            CandidateFormat c = sorted.get(i);
+            if (verifyStreamUrl(c.url, c.userAgent, c.isHls)) {
+                return true;
             }
         }
-
-        if (bestEntry != null) {
-            VIDEO_CACHE.put(videoId, bestEntry);
-        }
-        return bestEntry;
+        return false;
     }
 
     private static boolean hasOnlyHls(List<CandidateFormat> candidates) {
@@ -655,85 +761,187 @@ public class NativeYouTubeExtractor {
         }
     }
 
-    private static ExtractionCacheEntry fetchFromPipedFallback(String videoId) {
-        for (String host : PIPED_HOSTS) {
-            HttpURLConnection conn = null;
-            try {
-                URL url = new URL(host + "/streams/" + videoId);
-                conn = (HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(4500);
-                conn.setReadTimeout(4500);
-                conn.setRequestMethod("GET");
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0");
-                int code = conn.getResponseCode();
-                if (code < 200 || code >= 300) {
-                    continue;
-                }
-                String jsonText = readStream(conn.getInputStream());
-                JSONObject data = new JSONObject(jsonText);
-                JSONArray audioStreams = data.optJSONArray("audioStreams");
-                List<CandidateFormat> candidates = new ArrayList<>();
+    private static ExtractionCacheEntry fetchFromPipedAndInvidiousParallel(final String videoId) {
+        List<Callable<ExtractionCacheEntry>> tasks = new ArrayList<>();
+        for (final String host : PIPED_HOSTS) {
+            tasks.add(() -> fetchSinglePipedHost(host, videoId));
+        }
+        for (final String host : INVIDIOUS_HOSTS) {
+            tasks.add(() -> fetchSingleInvidiousHost(host, videoId));
+        }
 
-                if (audioStreams != null) {
-                    for (int i = 0; i < audioStreams.length(); i++) {
-                        JSONObject s = audioStreams.optJSONObject(i);
-                        if (s == null) continue;
-                        String streamUrl = s.optString("url", "").trim();
-                        if (streamUrl.isEmpty()) continue;
-
-                        String mimeType = s.optString("mimeType", "audio/mp4");
-                        String trackId = s.optString("audioTrackId", "").trim();
-                        String locale = s.optString("audioTrackLocale", "").trim();
-                        String name = s.optString("audioTrackName", "").trim();
-                        String trackType = s.optString("audioTrackType", "").trim();
-                        boolean isOrig = "ORIGINAL".equalsIgnoreCase(trackType) || trackId.isEmpty();
-                        int bitrate = s.optInt("bitrate", 0);
-                        long cl = s.optLong("contentLength", 0L);
-
-                        candidates.add(
-                            new CandidateFormat(
-                                streamUrl,
-                                mimeType,
-                                !trackId.isEmpty() ? trackId : (!locale.isEmpty() ? locale : "original"),
-                                locale,
-                                name,
-                                isOrig,
-                                bitrate,
-                                mimeType.contains("mp4"),
-                                false,
-                                cl,
-                                "Mozilla/5.0"
-                            )
-                        );
+        ExecutorService pool = Executors.newFixedThreadPool(Math.min(6, tasks.size()));
+        CompletionService<ExtractionCacheEntry> ecs = new ExecutorCompletionService<>(pool);
+        List<Future<ExtractionCacheEntry>> futures = new ArrayList<>(tasks.size());
+        try {
+            for (Callable<ExtractionCacheEntry> task : tasks) {
+                futures.add(ecs.submit(task));
+            }
+            long deadlineNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(5500);
+            for (int i = 0; i < tasks.size(); i++) {
+                long remainingMs = TimeUnit.NANOSECONDS.toMillis(deadlineNs - System.nanoTime());
+                if (remainingMs <= 0) break;
+                Future<ExtractionCacheEntry> future = ecs.poll(remainingMs, TimeUnit.MILLISECONDS);
+                if (future == null) break;
+                try {
+                    ExtractionCacheEntry entry = future.get();
+                    if (entry != null && !entry.candidates.isEmpty()) {
+                        return entry;
                     }
-                }
+                } catch (Exception ignored) {}
+            }
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        } finally {
+            for (Future<ExtractionCacheEntry> f : futures) {
+                f.cancel(true);
+            }
+            pool.shutdownNow();
+        }
+        return null;
+    }
 
-                String hls = data.optString("hls", "").trim();
-                if (!hls.isEmpty()) {
+    private static ExtractionCacheEntry fetchSinglePipedHost(String host, String videoId) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(host + "/streams/" + videoId);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4000);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                return null;
+            }
+            String jsonText = readStream(conn.getInputStream());
+            JSONObject data = new JSONObject(jsonText);
+            JSONArray audioStreams = data.optJSONArray("audioStreams");
+            List<CandidateFormat> candidates = new ArrayList<>();
+
+            if (audioStreams != null) {
+                for (int i = 0; i < audioStreams.length(); i++) {
+                    JSONObject s = audioStreams.optJSONObject(i);
+                    if (s == null) continue;
+                    String streamUrl = s.optString("url", "").trim();
+                    if (streamUrl.isEmpty()) continue;
+
+                    String mimeType = s.optString("mimeType", "audio/mp4");
+                    String trackId = s.optString("audioTrackId", "").trim();
+                    String locale = s.optString("audioTrackLocale", "").trim();
+                    String name = s.optString("audioTrackName", "").trim();
+                    String trackType = s.optString("audioTrackType", "").trim();
+                    boolean isOrig = "ORIGINAL".equalsIgnoreCase(trackType) || trackId.isEmpty();
+                    int bitrate = s.optInt("bitrate", 0);
+                    long cl = s.optLong("contentLength", 0L);
+
                     candidates.add(
                         new CandidateFormat(
-                            hls,
-                            "application/x-mpegURL",
-                            "original",
-                            "",
-                            "Original (HLS)",
-                            true,
-                            128000,
+                            streamUrl,
+                            mimeType,
+                            !trackId.isEmpty() ? trackId : (!locale.isEmpty() ? locale : "original"),
+                            locale,
+                            name,
+                            isOrig,
+                            bitrate,
+                            mimeType.contains("mp4"),
                             false,
-                            true,
-                            0L,
+                            cl,
                             "Mozilla/5.0"
                         )
                     );
                 }
-
-                if (!candidates.isEmpty()) {
-                    return buildEntryFromCandidates(candidates);
-                }
-            } catch (Exception ignored) {
-            } finally {
-                if (conn != null) conn.disconnect();
             }
+
+            String hls = data.optString("hls", "").trim();
+            if (!hls.isEmpty()) {
+                candidates.add(
+                    new CandidateFormat(
+                        hls,
+                        "application/x-mpegURL",
+                        "original",
+                        "",
+                        "Original (HLS)",
+                        true,
+                        128000,
+                        false,
+                        true,
+                        0L,
+                        "Mozilla/5.0"
+                    )
+                );
+            }
+
+            if (!candidates.isEmpty() && hasVerifiedCandidate(candidates)) {
+                return buildEntryFromCandidates(candidates);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return null;
+    }
+
+    private static ExtractionCacheEntry fetchSingleInvidiousHost(String host, String videoId) {
+        HttpURLConnection conn = null;
+        String ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+        try {
+            URL url = new URL(host + "/api/v1/videos/" + videoId);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4000);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", ua);
+            conn.setRequestProperty("Accept", "application/json");
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                return null;
+            }
+            String jsonText = readStream(conn.getInputStream());
+            JSONObject data = new JSONObject(jsonText);
+            JSONArray adaptiveFormats = data.optJSONArray("adaptiveFormats");
+            List<CandidateFormat> candidates = new ArrayList<>();
+
+            if (adaptiveFormats != null) {
+                for (int i = 0; i < adaptiveFormats.length(); i++) {
+                    JSONObject f = adaptiveFormats.optJSONObject(i);
+                    if (f == null) continue;
+                    String type = f.optString("type", "");
+                    if (!type.startsWith("audio/")) continue;
+                    String streamUrl = f.optString("url", "").trim();
+                    if (streamUrl.isEmpty()) continue;
+                    int bitrate = 0;
+                    try {
+                        bitrate = Integer.parseInt(f.optString("bitrate", "0"));
+                    } catch (NumberFormatException ignored) {}
+                    long cl = 0L;
+                    try {
+                        cl = Long.parseLong(f.optString("clen", "0"));
+                    } catch (NumberFormatException ignored) {}
+                    candidates.add(
+                        new CandidateFormat(
+                            streamUrl,
+                            type,
+                            "original",
+                            "",
+                            "Original",
+                            true,
+                            bitrate,
+                            type.contains("mp4"),
+                            false,
+                            cl,
+                            ua
+                        )
+                    );
+                }
+            }
+
+            if (!candidates.isEmpty() && hasVerifiedCandidate(candidates)) {
+                return buildEntryFromCandidates(candidates);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
         }
         return null;
     }

@@ -32,6 +32,7 @@ public class PlaybackStateHolder {
 
     // Modo Solo Audio (Skin #3) y respaldo automático si falla la extracción directa
     public volatile boolean audioOnlyMode = false;
+    public volatile boolean audioReady = false;
     public volatile boolean audioFallbackActive = false;
 
     // Protección temporal del segundo exacto al volver a la app para evitar que el IFrame al despertar lo pise con 0:00
@@ -161,12 +162,14 @@ public class PlaybackStateHolder {
         if (videoChanged) {
             this.lastActivePlayingAtMs = 0L;
             this.audioFallbackActive = false;
+            this.audioReady = false;
             clearResumeProtection();
         }
 
         boolean inTransition = System.currentTimeMillis() < this.transitionLockUntilMs;
+        boolean awaitingNativeAudioReady = "audio".equals(this.activeMode) && !this.audioReady;
 
-        if ("none".equals(this.activeMode) || videoChanged) {
+        if ("none".equals(this.activeMode) || videoChanged || awaitingNativeAudioReady) {
             boolean resumeProtected =
                 !videoChanged
                     && System.currentTimeMillis() < this.resumeSeekLockUntilMs
@@ -211,6 +214,7 @@ public class PlaybackStateHolder {
         this.handoffFromOverlay = false;
         this.transitionLockUntilMs = 0L;
         this.audioOnlyMode = false;
+        this.audioReady = false;
         this.audioFallbackActive = false;
         clearResumeProtection();
     }
@@ -233,6 +237,13 @@ public class PlaybackStateHolder {
         YTNativePlayerPlugin plugin = getPlugin();
         if (plugin != null) {
             plugin.emitAudioFallback(videoId, currentTime, shouldPlay);
+        }
+    }
+
+    public void notifyAudioReady(String videoId, double currentTime, boolean isPlaying) {
+        YTNativePlayerPlugin plugin = getPlugin();
+        if (plugin != null) {
+            plugin.emitAudioReady(videoId, currentTime, isPlaying);
         }
     }
 }

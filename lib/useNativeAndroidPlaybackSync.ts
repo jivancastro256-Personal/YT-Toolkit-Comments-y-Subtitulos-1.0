@@ -9,7 +9,9 @@ import {
   getNativePlaybackPosition,
   isCapacitorAndroid,
   type NativeAudioFallbackEvent,
+  type NativeAudioReadyEvent,
   subscribeNativeAudioFallback,
+  subscribeNativeAudioReady,
   subscribeNativeSeekSync,
   subscribeNativeTransportAction,
   syncNativePlayerState,
@@ -30,12 +32,14 @@ interface UseNativeAndroidPlaybackSyncParams {
   backgroundAudioEnabled?: boolean;
   isMobileViewport?: boolean;
   audioOnlyMode?: boolean;
+  audioReady?: boolean;
   audioFallbackActive?: boolean;
   hasNext?: boolean;
   hasPrev?: boolean;
   ytPlayerRef: React.MutableRefObject<YTPlayerInstance | null>;
   onSyncTimeFromNative?: (currentTime: number, isPlaying: boolean) => void;
   onAudioFallback?: (ev: NativeAudioFallbackEvent) => void;
+  onAudioReady?: (ev: NativeAudioReadyEvent) => void;
   onNextTrack?: () => void;
   onPrevTrack?: () => void;
   onClosePlayer?: () => void;
@@ -57,12 +61,14 @@ export function useNativeAndroidPlaybackSync({
   backgroundAudioEnabled = true,
   isMobileViewport = false,
   audioOnlyMode = false,
+  audioReady = true,
   audioFallbackActive = false,
   hasNext = false,
   hasPrev = false,
   ytPlayerRef,
   onSyncTimeFromNative,
   onAudioFallback,
+  onAudioReady,
   onNextTrack,
   onPrevTrack,
   onClosePlayer,
@@ -81,6 +87,9 @@ export function useNativeAndroidPlaybackSync({
   const audioOnlyModeRef = useRef(audioOnlyMode);
   audioOnlyModeRef.current = audioOnlyMode;
 
+  const audioReadyRef = useRef(audioReady);
+  audioReadyRef.current = audioReady;
+
   const audioFallbackRef = useRef(audioFallbackActive);
   audioFallbackRef.current = audioFallbackActive;
 
@@ -96,6 +105,8 @@ export function useNativeAndroidPlaybackSync({
   onSyncTimeRef.current = onSyncTimeFromNative;
   const onAudioFallbackRef = useRef(onAudioFallback);
   onAudioFallbackRef.current = onAudioFallback;
+  const onAudioReadyRef = useRef(onAudioReady);
+  onAudioReadyRef.current = onAudioReady;
   const onNextRef = useRef(onNextTrack);
   onNextRef.current = onNextTrack;
   const onPrevRef = useRef(onPrevTrack);
@@ -267,6 +278,7 @@ export function useNativeAndroidPlaybackSync({
     let unsubSeek = () => {};
     let unsubAction = () => {};
     let unsubFallback = () => {};
+    let unsubReady = () => {};
     let removeAppState: (() => Promise<void>) | null = null;
     let seekTimers: Array<ReturnType<typeof setTimeout>> = [];
 
@@ -284,6 +296,7 @@ export function useNativeAndroidPlaybackSync({
       if (
         audioOnlyModeRef.current &&
         !audioFallbackRef.current &&
+        audioReadyRef.current &&
         (nativeMode === 'audio' || nativeMode === undefined)
       ) {
         onSyncTimeRef.current?.(targetSec, shouldPlay);
@@ -382,7 +395,7 @@ export function useNativeAndroidPlaybackSync({
         } else if (ev.action === 'prev') {
           onPrevRef.current?.();
         } else if (ev.action === 'play') {
-          if (!(audioOnlyModeRef.current && !audioFallbackRef.current)) {
+          if (!(audioOnlyModeRef.current && !audioFallbackRef.current && audioReadyRef.current)) {
             ytPlayerRef.current?.playVideo?.();
           }
           onSyncTimeRef.current?.(
@@ -392,7 +405,7 @@ export function useNativeAndroidPlaybackSync({
             true
           );
         } else if (ev.action === 'pause') {
-          if (!(audioOnlyModeRef.current && !audioFallbackRef.current)) {
+          if (!(audioOnlyModeRef.current && !audioFallbackRef.current && audioReadyRef.current)) {
             ytPlayerRef.current?.pauseVideo?.();
           }
           onSyncTimeRef.current?.(
@@ -424,6 +437,16 @@ export function useNativeAndroidPlaybackSync({
         unsubFallback = s3;
       }
 
+      const s4 = await subscribeNativeAudioReady((ev) => {
+        if (!mounted || !ev.videoId || ev.videoId !== videoIdRef.current) return;
+        onAudioReadyRef.current?.(ev);
+      });
+      if (!mounted) {
+        s4();
+      } else {
+        unsubReady = s4;
+      }
+
       try {
         const handle = await CapacitorApp.addListener('appStateChange', ({ isActive }) => {
           if (!mounted || !isActive) return;
@@ -440,7 +463,15 @@ export function useNativeAndroidPlaybackSync({
               return;
             }
             if (pos.mode === 'audio' && audioOnlyModeRef.current && !audioFallbackRef.current) {
-              onSyncTimeRef.current?.(pos.currentTime, pos.isPlaying);
+              if (pos.audioReady) {
+                onAudioReadyRef.current?.({
+                  videoId: pos.videoId,
+                  currentTime: pos.currentTime,
+                  isPlaying: pos.isPlaying,
+                });
+              } else {
+                onSyncTimeRef.current?.(pos.currentTime, pos.isPlaying);
+              }
               return;
             }
             if (pos.mode !== 'none' || pos.currentTime > 0) {
@@ -464,6 +495,7 @@ export function useNativeAndroidPlaybackSync({
       unsubSeek();
       unsubAction();
       unsubFallback();
+      unsubReady();
       if (removeAppState) {
         void removeAppState();
       }

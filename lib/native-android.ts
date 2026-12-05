@@ -43,6 +43,7 @@ export interface NativePlaybackPosition {
   isPlaying: boolean;
   mode: 'none' | 'overlay' | 'audio';
   audioOnly?: boolean;
+  audioReady?: boolean;
   audioFallback?: boolean;
 }
 
@@ -53,6 +54,12 @@ export interface NativeSeekSyncEvent {
 }
 
 export interface NativeAudioFallbackEvent {
+  videoId: string;
+  currentTime: number;
+  isPlaying: boolean;
+}
+
+export interface NativeAudioReadyEvent {
   videoId: string;
   currentTime: number;
   isPlaying: boolean;
@@ -97,6 +104,7 @@ export interface YTNativePlayerPluginInterface {
     hasPrev?: boolean;
   }): Promise<{
     active: boolean;
+    audioReady?: boolean;
     fallback?: boolean;
     mode?: string;
     currentTime?: number;
@@ -110,6 +118,7 @@ export interface YTNativePlayerPluginInterface {
     currentTime: number;
     isPlaying: boolean;
     active?: boolean;
+    audioReady?: boolean;
     fallback?: boolean;
     mode?: string;
   }>;
@@ -134,6 +143,10 @@ export interface YTNativePlayerPluginInterface {
   addListener(
     eventName: 'nativeAudioFallback',
     listenerFunc: (event: NativeAudioFallbackEvent) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'nativeAudioReady',
+    listenerFunc: (event: NativeAudioReadyEvent) => void
   ): Promise<PluginListenerHandle>;
 }
 
@@ -354,6 +367,7 @@ export async function setNativeAudioOnlyMode(payload: {
   hasPrev?: boolean;
 }): Promise<{
   active: boolean;
+  audioReady?: boolean;
   fallback?: boolean;
   mode?: string;
   currentTime?: number;
@@ -375,6 +389,7 @@ export async function controlNativeAudio(payload: {
   currentTime: number;
   isPlaying: boolean;
   active?: boolean;
+  audioReady?: boolean;
   fallback?: boolean;
   mode?: string;
 } | null> {
@@ -420,6 +435,20 @@ export async function subscribeNativeAudioFallback(
   if (!isCapacitorAndroid()) return () => {};
   try {
     const handle = await YTNativePlayer.addListener('nativeAudioFallback', handler);
+    return () => {
+      void handle.remove();
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+export async function subscribeNativeAudioReady(
+  handler: (ev: NativeAudioReadyEvent) => void
+): Promise<() => void> {
+  if (!isCapacitorAndroid()) return () => {};
+  try {
+    const handle = await YTNativePlayer.addListener('nativeAudioReady', handler);
     return () => {
       void handle.remove();
     };

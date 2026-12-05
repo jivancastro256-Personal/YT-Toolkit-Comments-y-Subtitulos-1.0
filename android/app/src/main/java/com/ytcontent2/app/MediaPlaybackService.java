@@ -464,18 +464,38 @@ public class MediaPlaybackService extends Service {
                     }
                 } else if (playbackState == Player.STATE_READY) {
                     retryCount = 0;
-                    if (!initialSeekApplied && pendingInitialStartSec > 1.5) {
+                    PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+                    double latestTargetSec = holder.audioOnlyMode && !holder.audioReady
+                        ? Math.max(pendingInitialStartSec, holder.currentTimeSec)
+                        : pendingInitialStartSec;
+                    if ((!initialSeekApplied || (holder.audioOnlyMode && !holder.audioReady)) && latestTargetSec > 1.5) {
                         long posMs = player.getCurrentPosition();
-                        long targetMs = Math.round(pendingInitialStartSec * 1000.0);
-                        if (posMs < Math.max(0L, targetMs - 2500L)) {
+                        long targetMs = Math.round(latestTargetSec * 1000.0);
+                        if (Math.abs(posMs - targetMs) > 1500L) {
                             player.seekTo(targetMs);
                         }
                         initialSeekApplied = true;
                     }
                     long durMs = player.getDuration();
                     if (durMs > 0) {
-                        PlaybackStateHolder.getInstance().durationSec = durMs / 1000.0;
+                        holder.durationSec = durMs / 1000.0;
                         updateMediaMetadata();
+                    }
+                    if (holder.audioOnlyMode && "audio".equals(holder.activeMode) && !holder.audioReady) {
+                        boolean shouldPlayNow = holder.isPlaying || holder.isEffectivelyPlaying(6000L);
+                        player.setPlayWhenReady(shouldPlayNow);
+                        if (shouldPlayNow) {
+                            acquireWakeLock();
+                            holder.markPlayingConfirmed();
+                        } else {
+                            releaseWakeLock();
+                        }
+                        holder.audioReady = true;
+                        double syncedSec = Math.max(latestTargetSec, player.getCurrentPosition() / 1000.0);
+                        holder.currentTimeSec = syncedSec;
+                        updateMediaSessionState();
+                        refreshNotification();
+                        holder.notifyAudioReady(holder.videoId, syncedSec, shouldPlayNow);
                     }
                 }
             }
@@ -486,10 +506,11 @@ public class MediaPlaybackService extends Service {
                 boolean desiredPlay =
                     holder.isPlaying
                         || (player != null && player.getPlayWhenReady())
-                        || holder.isEffectivelyPlaying(5000L);
-                int maxRetries = holder.audioOnlyMode ? 1 : 3;
+                        || holder.isEffectivelyPlaying(6000L);
+                int maxRetries = holder.audioOnlyMode ? 2 : 3;
                 if (retryCount < maxRetries && "audio".equals(holder.activeMode) && !holder.videoId.isEmpty()) {
                     retryCount++;
+                    holder.audioReady = false;
                     syncCurrentPositionToHolder();
                     if (desiredPlay) {
                         holder.markPlayingConfirmed();
@@ -502,6 +523,7 @@ public class MediaPlaybackService extends Service {
                     return;
                 }
                 holder.isPlaying = false;
+                holder.audioReady = false;
                 releaseWakeLock();
                 updateMediaSessionState();
                 refreshNotification();
@@ -598,7 +620,17 @@ public class MediaPlaybackService extends Service {
                 releaseWakeLock();
                 holder.markExplicitPause();
             }
+            if (holder.audioOnlyMode && holder.currentTimeSec > 1.5) {
+                long targetMs = Math.round(holder.currentTimeSec * 1000.0);
+                if (Math.abs(player.getCurrentPosition() - targetMs) > 1500L) {
+                    player.seekTo(targetMs);
+                }
+            }
             player.setPlayWhenReady(desiredPlay);
+            if (player.getPlaybackState() == Player.STATE_READY && holder.audioOnlyMode) {
+                holder.audioReady = true;
+                holder.notifyAudioReady(holder.videoId, holder.currentTimeSec, desiredPlay);
+            }
             loadArtworkIfNeeded(holder.thumbnailUrl);
             updateMediaMetadata();
             updateMediaSessionState();
@@ -610,6 +642,7 @@ public class MediaPlaybackService extends Service {
 
         final int gen = loadGeneration.incrementAndGet();
         isResolvingStream = true;
+        holder.audioReady = false;
         resolvingVideoId = targetVideoId;
         resolvingTrackId = targetTrackId;
         if (!forceRefresh) {
@@ -668,6 +701,10 @@ public class MediaPlaybackService extends Service {
                     return;
                 }
 
+                double liveStartSec = Math.max(startSec, h.currentTimeSec);
+                pendingInitialStartSec = liveStartSec;
+                initialSeekApplied = (liveStartSec <= 1.5);
+
                 loadedVideoId = targetVideoId;
                 loadedAudioTrackId = targetTrackId;
                 activeStreamUserAgent = resolvedUa;
@@ -677,11 +714,11 @@ public class MediaPlaybackService extends Service {
                 }
                 MediaItem item = itemBuilder.build();
                 player.setMediaItem(item);
-                long seekMs = Math.max(0L, Math.round(startSec * 1000.0));
+                long seekMs = Math.max(0L, Math.round(liveStartSec * 1000.0));
                 if (seekMs > 0) {
                     player.seekTo(seekMs);
                 }
-                boolean shouldPlayNow = h.isPlaying || h.handoffFromOverlay || !h.audioOnlyMode;
+                boolean shouldPlayNow = h.isPlaying || h.handoffFromOverlay || !h.audioOnlyMode || h.isEffectivelyPlaying(6000L);
                 player.prepare();
                 player.setPlayWhenReady(shouldPlayNow);
                 if (shouldPlayNow) {
@@ -703,6 +740,7 @@ public class MediaPlaybackService extends Service {
         loadGeneration.incrementAndGet();
         isResolvingStream = false;
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
+        holder.audioReady = false;
         holder.audioFallbackActive = true;
         holder.activeMode = "none";
         holder.currentTimeSec = Math.max(0.0, fallbackTimeSec);
@@ -1065,6 +1103,7 @@ public class MediaPlaybackService extends Service {
         if ("audio".equals(PlaybackStateHolder.getInstance().activeMode)) {
             PlaybackStateHolder.getInstance().activeMode = "none";
         }
+        PlaybackStateHolder.getInstance().audioReady = false;
         super.onDestroy();
     }
 

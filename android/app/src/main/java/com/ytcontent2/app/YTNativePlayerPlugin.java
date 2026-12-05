@@ -89,7 +89,7 @@ public class YTNativePlayerPlugin extends Plugin {
                     if (holder.backgroundAudioEnabled
                         && "none".equals(holder.activeMode)
                         && holder.hasActiveVideo
-                        && (holder.isEffectivelyPlaying(2500L) || dubPendingPlaying)
+                        && (holder.isEffectivelyPlaying(6000L) || dubPendingPlaying)
                         && !holder.videoId.isEmpty()) {
                         acquireTransitionWakeLock();
                         holder.markPlayingConfirmed();
@@ -184,6 +184,7 @@ public class YTNativePlayerPlugin extends Plugin {
         } else if (videoChanged && holder.audioOnlyMode && !holder.audioFallbackActive && "none".equals(holder.activeMode) && holder.hasActiveVideo && !holder.videoId.isEmpty()) {
             FloatingVideoService.stop(getContext());
             holder.markBackgroundTransition();
+            holder.audioReady = false;
             holder.activeMode = "audio";
             if (!MediaPlaybackService.start(getContext(), false)) {
                 holder.audioFallbackActive = true;
@@ -625,6 +626,7 @@ public class YTNativePlayerPlugin extends Plugin {
             }
 
             holder.audioFallbackActive = false;
+            holder.audioReady = false;
             holder.handoffFromOverlay = false;
             holder.clearResumeProtection();
             holder.markBackgroundTransition();
@@ -648,6 +650,7 @@ public class YTNativePlayerPlugin extends Plugin {
 
             JSObject res = new JSObject();
             res.put("active", startedAudio);
+            res.put("audioReady", holder.audioReady);
             res.put("fallback", enteredFallback);
             res.put("mode", holder.activeMode);
             res.put("currentTime", holder.currentTimeSec);
@@ -665,6 +668,7 @@ public class YTNativePlayerPlugin extends Plugin {
         boolean wasPlaying = holder.isPlaying;
 
         holder.audioOnlyMode = false;
+        holder.audioReady = false;
         holder.audioFallbackActive = false;
         holder.handoffFromOverlay = false;
 
@@ -678,6 +682,7 @@ public class YTNativePlayerPlugin extends Plugin {
 
         JSObject res = new JSObject();
         res.put("active", false);
+        res.put("audioReady", false);
         res.put("fallback", false);
         res.put("mode", holder.activeMode);
         res.put("currentTime", exactTime);
@@ -703,6 +708,7 @@ public class YTNativePlayerPlugin extends Plugin {
             }
             JSObject res = new JSObject();
             res.put("active", false);
+            res.put("audioReady", false);
             res.put("fallback", true);
             res.put("mode", holder.activeMode);
             res.put("currentTime", holder.currentTimeSec);
@@ -719,6 +725,7 @@ public class YTNativePlayerPlugin extends Plugin {
                 && holder.hasActiveVideo
                 && !holder.videoId.isEmpty()) {
                 holder.activeMode = "audio";
+                holder.audioReady = false;
                 if (!MediaPlaybackService.start(ctx, false)) {
                     holder.audioFallbackActive = true;
                     holder.activeMode = "none";
@@ -726,6 +733,7 @@ public class YTNativePlayerPlugin extends Plugin {
             } else if ("audio".equals(holder.activeMode)) {
                 if (!MediaPlaybackService.play(ctx)) {
                     holder.audioFallbackActive = true;
+                    holder.audioReady = false;
                     holder.activeMode = "none";
                 }
             }
@@ -742,6 +750,7 @@ public class YTNativePlayerPlugin extends Plugin {
 
         JSObject res = new JSObject();
         res.put("active", "audio".equals(holder.activeMode) && !holder.audioFallbackActive);
+        res.put("audioReady", holder.audioReady);
         res.put("fallback", holder.audioFallbackActive);
         res.put("mode", holder.activeMode);
         res.put("currentTime", holder.currentTimeSec);
@@ -765,6 +774,7 @@ public class YTNativePlayerPlugin extends Plugin {
         res.put("isPlaying", holder.isPlaying);
         res.put("mode", holder.activeMode);
         res.put("audioOnly", holder.audioOnlyMode);
+        res.put("audioReady", holder.audioReady);
         res.put("audioFallback", holder.audioFallbackActive);
         call.resolve(res);
     }
@@ -804,12 +814,25 @@ public class YTNativePlayerPlugin extends Plugin {
     public void onAppPause() {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         holder.markBackgroundTransition();
+        boolean effectivelyPlaying = holder.isEffectivelyPlaying(6000L) || dubPendingPlaying;
+        if (holder.audioOnlyMode
+            && holder.backgroundAudioEnabled
+            && holder.hasActiveVideo
+            && !holder.videoId.isEmpty()
+            && effectivelyPlaying) {
+            acquireTransitionWakeLock();
+            holder.markPlayingConfirmed();
+            if ("none".equals(holder.activeMode)) {
+                handleEnterBackground(false);
+            }
+            return;
+        }
         if (!isScreenInteractive()
             && holder.backgroundAudioEnabled
             && "none".equals(holder.activeMode)
             && holder.hasActiveVideo
             && !holder.videoId.isEmpty()
-            && (holder.isEffectivelyPlaying(2500L) || dubPendingPlaying)) {
+            && effectivelyPlaying) {
             acquireTransitionWakeLock();
             holder.markPlayingConfirmed();
             handleEnterBackground(false);
@@ -897,7 +920,7 @@ public class YTNativePlayerPlugin extends Plugin {
         PlaybackStateHolder holder = PlaybackStateHolder.getInstance();
         if (!holder.hasActiveVideo
             || holder.videoId.isEmpty()
-            || (!holder.isEffectivelyPlaying(2500L) && !dubPendingPlaying)) {
+            || (!holder.isEffectivelyPlaying(6000L) && !dubPendingPlaying)) {
             return;
         }
 
@@ -922,15 +945,17 @@ public class YTNativePlayerPlugin extends Plugin {
         boolean canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
             || Settings.canDrawOverlays(ctx);
 
-        // En Solo Audio nunca abrir ventana flotante; mantener audio nativo continuo
+        // En Solo Audio nunca abrir ventana flotante; reintentar audio nativo incluso si antes había caído en respaldo
         if (holder.audioOnlyMode) {
-            if (holder.audioFallbackActive) {
-                return;
-            }
             FloatingVideoService.stop(ctx);
+            holder.audioFallbackActive = false;
+            holder.audioReady = false;
             holder.markPlayingConfirmed();
             holder.activeMode = "audio";
-            MediaPlaybackService.start(ctx, false);
+            if (!MediaPlaybackService.start(ctx, false)) {
+                holder.audioFallbackActive = true;
+                holder.activeMode = "none";
+            }
             return;
         }
 
@@ -971,5 +996,14 @@ public class YTNativePlayerPlugin extends Plugin {
         data.put("currentTime", currentTime);
         data.put("isPlaying", isPlaying);
         getBridge().executeOnMainThread(() -> notifyListeners("nativeAudioFallback", data));
+    }
+
+    public void emitAudioReady(String videoId, double currentTime, boolean isPlaying) {
+        if (getBridge() == null) return;
+        JSObject data = new JSObject();
+        data.put("videoId", videoId != null ? videoId : "");
+        data.put("currentTime", currentTime);
+        data.put("isPlaying", isPlaying);
+        getBridge().executeOnMainThread(() -> notifyListeners("nativeAudioReady", data));
     }
 }
