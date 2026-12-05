@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Menu,
   Search,
@@ -42,6 +43,7 @@ export function Navbar({
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
   const [isMobileSearchExpanded, setIsMobileSearchExpanded] = useState(false);
   const actionMenuRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -58,6 +60,18 @@ export function Navbar({
       onToggleSidebarCollapse?.();
     } else {
       onOpenMobileMenu?.();
+    }
+  };
+
+  const focusNavbarSearchInput = () => {
+    const inputEl = searchInputRef.current;
+    if (!inputEl) return;
+    inputEl.focus();
+    const len = inputEl.value.length;
+    try {
+      inputEl.setSelectionRange(len, len);
+    } catch {
+      // ignore selection range errors on unsupported input types
     }
   };
 
@@ -123,7 +137,9 @@ export function Navbar({
           <div className="flex flex-1 items-center h-10 rounded-full border border-[#CCCCCC] bg-white dark:border-[#303030] dark:bg-[#121212] overflow-hidden focus-within:border-[#1C62B9] dark:focus-within:border-[#1C62B9] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none transition-colors">
             <div className="flex items-center pl-4 pr-2 flex-1 min-w-0">
               <input
+                ref={searchInputRef}
                 type="text"
+                enterKeyHint="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Buscar"
@@ -132,7 +148,10 @@ export function Navbar({
               {searchInput && (
                 <button
                   type="button"
-                  onClick={() => setSearchInput('')}
+                  onClick={() => {
+                    setSearchInput('');
+                    focusNavbarSearchInput();
+                  }}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#606060] hover:bg-[#F2F2F2] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:bg-[#272727] dark:hover:text-white cursor-pointer"
                   aria-label="Limpiar búsqueda"
                 >
@@ -157,7 +176,12 @@ export function Navbar({
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => setIsMobileSearchExpanded(true)}
+              onClick={() => {
+                flushSync(() => {
+                  setIsMobileSearchExpanded(true);
+                });
+                focusNavbarSearchInput();
+              }}
               className="md:hidden flex h-9 w-9 items-center justify-center rounded-full text-[#0F0F0F] hover:bg-[#F2F2F2] dark:text-[#F1F1F1] dark:hover:bg-[#272727] cursor-pointer"
               aria-label="Buscar"
             >

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -1582,8 +1583,11 @@ export function MobileReproductorSkin({
             <button
               type="button"
               onClick={() => {
-                setIsFabOpen(false);
-                setIsQuickSearchOpen(true);
+                flushSync(() => {
+                  setIsFabOpen(false);
+                  setIsQuickSearchOpen(true);
+                });
+                quickSearchInputRef.current?.focus();
               }}
               aria-label="Abrir buscador rápido"
               className="absolute right-16 bottom-0.5 flex flex-col items-center gap-1 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-150"

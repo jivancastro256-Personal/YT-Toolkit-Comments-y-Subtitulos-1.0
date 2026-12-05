@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { Sidebar, TabType } from '@/components/Sidebar';
 import { Navbar } from '@/components/Navbar';
 import { HomeFeedTab } from '@/components/HomeFeedTab';
@@ -79,6 +80,19 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const searchTabInputRef = useRef<HTMLInputElement | null>(null);
+
+  const focusSearchTabInput = () => {
+    const inputEl = searchTabInputRef.current;
+    if (!inputEl) return;
+    inputEl.focus();
+    const len = inputEl.value.length;
+    try {
+      inputEl.setSelectionRange(len, len);
+    } catch {
+      // ignore
+    }
+  };
 
   // Estados de Canal / Usuario (renderizado dentro del Buscador unificado #1)
   const [activeChannel, setActiveChannel] = useState<ChannelDetails | null>(null);
@@ -288,6 +302,27 @@ export default function HomePage() {
 
   // Manejador de navegación de pestañas en la barra lateral
   const handleSelectTab = (tab: TabType) => {
+    if (tab === 'search') {
+      flushSync(() => {
+        if (isMinimizableMobileSkinActive && activeWatchVideo) {
+          setIsWatchMinimized(true);
+        } else {
+          setActiveWatchVideo(null);
+          setActiveWatchPlaylist(null);
+          setIsWatchMinimized(false);
+        }
+        setPendingQuickSearch(null);
+        // Volver al Buscador de Videos (#1) cerrando cualquier vista de canal o reproductor abierto
+        setActiveChannel(null);
+        setChannelError(null);
+        setResetSearchSignal((prev) => prev + 1);
+        setIsMobileSidebarOpen(false);
+        setActiveTab('search');
+      });
+      focusSearchTabInput();
+      return;
+    }
+
     if (isMinimizableMobileSkinActive && activeWatchVideo) {
       setIsWatchMinimized(true);
     } else {
@@ -296,12 +331,6 @@ export default function HomePage() {
       setIsWatchMinimized(false);
     }
     setPendingQuickSearch(null);
-    if (tab === 'search') {
-      // Volver al Buscador de Videos (#1) cerrando cualquier vista de canal o reproductor abierto
-      setActiveChannel(null);
-      setChannelError(null);
-      setResetSearchSignal((prev) => prev + 1);
-    }
     if (tab === 'playlists') {
       // Al hacer clic en Lista de reproducción en la barra lateral, ir siempre a todas las listas
       setLastOpenedPlaylistId(null);
@@ -681,6 +710,7 @@ export default function HomePage() {
                       resetSignal={resetSearchSignal}
                       externalSearchRequest={pendingQuickSearch}
                       onFavoriteChanged={refreshLibraryData}
+                      searchInputRef={searchTabInputRef}
                     />
                   )
                 )}
@@ -712,10 +742,7 @@ export default function HomePage() {
                 initialPlaylistId={lastOpenedPlaylistId}
                 onActivePlaylistChange={setLastOpenedPlaylistId}
                 resetSignal={resetPlaylistsSignal}
-                onNavigateToSearch={() => {
-                  setResetSearchSignal((prev) => prev + 1);
-                  setActiveTab('search');
-                }}
+                onNavigateToSearch={() => handleSelectTab('search')}
                 onOpenVideoWatch={handleOpenWatchVideo}
               />
             )}
@@ -744,7 +771,7 @@ export default function HomePage() {
                       </p>
                     </div>
                     <button
-                      onClick={() => setActiveTab('search')}
+                      onClick={() => handleSelectTab('search')}
                       className="inline-flex items-center gap-2 rounded-full bg-[#0F0F0F] hover:bg-[#272727] dark:bg-[#F1F1F1] dark:text-[#0F0F0F] dark:hover:bg-[#D9D9D9] px-5 py-2.5 text-xs font-semibold text-white shadow-2xs cursor-pointer transition-colors"
                     >
                       <Search className="h-4 w-4" />
@@ -761,10 +788,7 @@ export default function HomePage() {
               onOpenChannel={handleOpenChannel}
               onOpenVideoWatch={handleOpenWatchVideo}
               onDownloadAudioVideo={(vid) => handleAnalyze(vid, 'downloads')}
-              onNavigateToSearch={() => {
-                setResetSearchSignal((prev) => prev + 1);
-                setActiveTab('search');
-              }}
+              onNavigateToSearch={() => handleSelectTab('search')}
               onFavoriteChanged={refreshLibraryData}
               apiKey={apiKey}
             />
@@ -794,7 +818,7 @@ export default function HomePage() {
           {activeTab === 'outputs' && (
             <PromptOutputsTab
               onOpenVideoWatch={handleOpenWatchVideo}
-              onNavigateToSearch={() => setActiveTab('search')}
+              onNavigateToSearch={() => handleSelectTab('search')}
             />
           )}
 

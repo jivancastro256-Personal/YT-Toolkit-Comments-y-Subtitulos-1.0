@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
   Loader2,
@@ -40,6 +40,7 @@ interface YouTubeSearchTabProps {
   externalSearchRequest?: { query: string; nonce: number } | null;
   onFavoriteChanged?: () => void;
   onOpenVideoWatch?: (video: YouTubeSearchResultItem) => void;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
 export interface SearchFiltersState {
@@ -68,7 +69,9 @@ export function YouTubeSearchTab({
   externalSearchRequest,
   onFavoriteChanged,
   onOpenVideoWatch,
+  searchInputRef,
 }: YouTubeSearchTabProps) {
+  const localSearchInputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState(externalSearchRequest?.query ?? '');
   const [results, setResults] = useState<YouTubeSearchResultItem[]>([]);
   const [isDirectMatchResult, setIsDirectMatchResult] = useState(false);
@@ -398,7 +401,14 @@ export function YouTubeSearchTab({
               <Search className="h-4 w-4" />
             </div>
             <input
+              ref={(el) => {
+                localSearchInputRef.current = el;
+                if (searchInputRef) {
+                  searchInputRef.current = el;
+                }
+              }}
               type="text"
+              enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={
@@ -415,7 +425,10 @@ export function YouTubeSearchTab({
             {query && (
               <button
                 type="button"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  localSearchInputRef.current?.focus();
+                }}
                 className="absolute right-3 top-3.5 text-[#606060] hover:text-[#0F0F0F] dark:text-[#AAAAAA] dark:hover:text-[#F1F1F1] cursor-pointer"
               >
                 <X className="h-4 w-4" />
