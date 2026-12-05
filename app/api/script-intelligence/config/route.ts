@@ -6,7 +6,7 @@ import {
 } from '@/lib/server-script-config';
 import { ScriptAiProvider, ScriptPromptId } from '@/lib/types';
 
-const VALID_PROVIDERS: ScriptAiProvider[] = ['openai', 'deepseek', 'gemini'];
+const VALID_PROVIDERS: ScriptAiProvider[] = ['gemini'];
 const VALID_PROMPT_IDS: ScriptPromptId[] = [
   '00-prompt-maestro',
   '01-script-intelligence',
@@ -33,11 +33,22 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   try {
-    const body = (await req.json()) as Partial<UpdateScriptConfigInput>;
+    const body = (await req.json()) as Omit<
+      Partial<UpdateScriptConfigInput>,
+      'activeProvider'
+    > & {
+      activeProvider?: string;
+    };
 
-    if (body.activeProvider && !VALID_PROVIDERS.includes(body.activeProvider)) {
+    // Compatibilidad con respaldos antiguos que guardaron 'openai' o 'deepseek'
+    const normalizedProvider: ScriptAiProvider | undefined =
+      body.activeProvider === 'openai' || body.activeProvider === 'deepseek'
+        ? 'gemini'
+        : (body.activeProvider as ScriptAiProvider | undefined);
+
+    if (normalizedProvider && !VALID_PROVIDERS.includes(normalizedProvider)) {
       return NextResponse.json(
-        { error: 'Proveedor de IA no válido. Usa openai, deepseek o gemini.' },
+        { error: 'Proveedor de IA no válido. Usa gemini.' },
         { status: 400 }
       );
     }
@@ -50,7 +61,7 @@ export async function PUT(req: NextRequest) {
     }
 
     const updated = updateStoredServerConfig({
-      activeProvider: body.activeProvider,
+      activeProvider: normalizedProvider,
       activeCustomProviderId: body.activeCustomProviderId,
       modelsByProvider: body.modelsByProvider,
       secrets: body.secrets,

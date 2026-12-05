@@ -226,7 +226,7 @@ export function Phase2FormatterView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const effectiveProvider: ScriptAiProvider =
-    providerOverride ?? config?.activeProvider ?? 'openai';
+    providerOverride ?? config?.activeProvider ?? 'gemini';
   const effectiveModel: string =
     modelOverride !== null
       ? modelOverride

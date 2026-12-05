@@ -8,15 +8,6 @@ export const PROVIDER_MODEL_PRESETS: Record<
   ScriptAiProvider,
   Array<{ value: string; label: string }>
 > = {
-  openai: [
-    { value: 'gpt-4.1', label: 'GPT-4.1' },
-    { value: 'gpt-4.1-mini', label: 'GPT-4.1 Mini' },
-    { value: 'gpt-4o', label: 'GPT-4o' },
-  ],
-  deepseek: [
-    { value: 'deepseek-chat', label: 'DeepSeek Chat' },
-    { value: 'deepseek-reasoner', label: 'DeepSeek Reasoner' },
-  ],
   gemini: [
     { value: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite' },
     { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
@@ -43,12 +34,7 @@ export function ModelExecutionSelector({
   const presets = PROVIDER_MODEL_PRESETS[provider] || [];
   const isPreset = presets.some((p) => p.value === model);
 
-  const keyReady =
-    provider === 'openai'
-      ? config?.secretsStatus.openai.configured ?? true
-      : provider === 'deepseek'
-        ? config?.secretsStatus.deepseek.configured ?? true
-        : config?.secretsStatus.geminiServerConfigured ?? true;
+  const keyReady = config?.secretsStatus.geminiServerConfigured ?? true;
 
   const handleProviderSelect = (nextProvider: ScriptAiProvider) => {
     onChangeProvider(nextProvider);
@@ -72,8 +58,6 @@ export function ModelExecutionSelector({
         onChange={(e) => handleProviderSelect(e.target.value as ScriptAiProvider)}
         className="rounded-lg border border-[#CCCCCC] dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-2.5 py-1.5 text-xs font-semibold text-[#0F0F0F] dark:text-[#F1F1F1] focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:ring-[#1C62B9] disabled:opacity-50"
       >
-        <option value="openai" className="dark:bg-[#181818]">OpenAI</option>
-        <option value="deepseek" className="dark:bg-[#181818]">DeepSeek</option>
         <option value="gemini" className="dark:bg-[#181818]">Gemini</option>
       </select>
 

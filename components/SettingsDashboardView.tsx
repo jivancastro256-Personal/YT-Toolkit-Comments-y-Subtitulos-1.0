@@ -108,20 +108,6 @@ const PROVIDER_CARDS: Array<{
     placeholderKey: 'AIzaSy...',
     presets: PROVIDER_MODEL_PRESETS.gemini,
   },
-  {
-    id: 'deepseek',
-    name: 'DeepSeek',
-    description: 'Modelos DeepSeek Chat y DeepSeek Reasoner vía API oficial.',
-    placeholderKey: 'sk-...',
-    presets: PROVIDER_MODEL_PRESETS.deepseek,
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI',
-    description: 'Modelos GPT-4.1, GPT-4.1 Mini y GPT-4o vía API oficial.',
-    placeholderKey: 'sk-proj-...',
-    presets: PROVIDER_MODEL_PRESETS.openai,
-  },
 ];
 
 const BUILTIN_MODEL_PRESETS = PROVIDER_CARDS;
@@ -247,14 +233,10 @@ export function SettingsDashboardView({
   const [activeCustomProviderId, setActiveCustomProviderId] = useState<string | null>(null);
   const [modelsByProvider, setModelsByProvider] = useState<Record<ScriptAiProvider, string>>({
     gemini: 'gemini-4-hydrogen',
-    deepseek: 'deepseek-chat',
-    openai: 'gpt-4.1',
   });
 
   // Campos de claves (solo entrada nueva; las guardadas se muestran enmascaradas)
   const [geminiKeyInput, setGeminiKeyInput] = useState('');
-  const [deepseekKeyInput, setDeepseekKeyInput] = useState('');
-  const [openaiKeyInput, setOpenaiKeyInput] = useState('');
   const [youtubeKeyInput, setYoutubeKeyInput] = useState(apiKey || '');
   const [showKeyField, setShowKeyField] = useState<Record<string, boolean>>({});
 
@@ -439,7 +421,7 @@ export function SettingsDashboardView({
   const handleSaveProvidersConfig = async (options?: {
     overrideActiveProvider?: ScriptAiProvider;
     overrideCustomId?: string | null;
-    clearSecret?: 'gemini' | 'deepseek' | 'openai' | 'youtube';
+    clearSecret?: 'gemini' | 'youtube';
   }) => {
     setIsSavingConfig(true);
     setProviderBanner(null);
@@ -457,8 +439,6 @@ export function SettingsDashboardView({
 
       const secretsPayload: Record<string, string> = {};
       if (geminiKeyInput.trim()) secretsPayload.geminiApiKey = geminiKeyInput.trim();
-      if (deepseekKeyInput.trim()) secretsPayload.deepseekApiKey = deepseekKeyInput.trim();
-      if (openaiKeyInput.trim()) secretsPayload.openaiApiKey = openaiKeyInput.trim();
 
       const cleanYoutube = youtubeKeyInput.trim();
       if (cleanYoutube && cleanYoutube !== apiKey) {
@@ -504,8 +484,6 @@ export function SettingsDashboardView({
       setModelsByProvider(updated.modelsByProvider);
 
       setGeminiKeyInput('');
-      setDeepseekKeyInput('');
-      setOpenaiKeyInput('');
 
       setProviderBanner({
         type: 'ok',
@@ -953,7 +931,7 @@ export function SettingsDashboardView({
                 <span>Proveedores de IA principales</span>
               </h2>
               <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
-                Gemini viene configurado por defecto. Puedes editar modelos, claves de Gemini, DeepSeek, OpenAI y YouTube Data API v3, o añadir proveedores personalizados.
+                Gemini viene configurado por defecto. Puedes editar el modelo, las claves de Gemini y YouTube Data API v3, o añadir proveedores personalizados.
               </p>
             </div>
 
@@ -979,22 +957,12 @@ export function SettingsDashboardView({
             </div>
           ) : (
             <>
-              {/* Grid de proveedores integrados: Gemini (default), DeepSeek, OpenAI */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Proveedor integrado: Google Gemini */}
+              <div className="grid grid-cols-1 gap-4">
                 {BUILTIN_MODEL_PRESETS.map((prov) => {
                   const isActive = !activeCustomProviderId && activeProvider === prov.id;
-                  const keyValue =
-                    prov.id === 'gemini'
-                      ? geminiKeyInput
-                      : prov.id === 'deepseek'
-                        ? deepseekKeyInput
-                        : openaiKeyInput;
-                  const setKeyValue =
-                    prov.id === 'gemini'
-                      ? setGeminiKeyInput
-                      : prov.id === 'deepseek'
-                        ? setDeepseekKeyInput
-                        : setOpenaiKeyInput;
+                  const keyValue = geminiKeyInput;
+                  const setKeyValue = setGeminiKeyInput;
                   const secretStatus = serverConfig?.secretsStatus?.[prov.id];
                   const showKey = Boolean(showKeyField[prov.id]);
 

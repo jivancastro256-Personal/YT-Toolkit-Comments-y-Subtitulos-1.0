@@ -163,8 +163,8 @@ export function ScriptIntelligenceTab() {
     await refreshLibrary();
   };
 
-  const activeProvider = config?.activeProvider || 'openai';
-  const activeModel = config?.modelsByProvider[activeProvider] || 'gpt-4.1';
+  const activeProvider = config?.activeProvider || 'gemini';
+  const activeModel = config?.modelsByProvider[activeProvider] || 'gemini-4-hydrogen';
   const approvedCount = structures.filter((s) => s.status === 'approved').length;
 
   return (
@@ -426,7 +426,7 @@ export function ScriptIntelligenceTab() {
                   </h3>
                 </div>
                 <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
-                  Administra OpenAI (predeterminado), DeepSeek o Gemini integrado, claves API enmascaradas en servidor y los 8 prompts cargados.
+                  Administra Gemini integrado y su modelo activo, claves API enmascaradas en servidor y los 8 prompts cargados.
                 </p>
               </div>
               <button

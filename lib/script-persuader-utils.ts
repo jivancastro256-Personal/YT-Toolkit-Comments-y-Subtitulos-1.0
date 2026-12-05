@@ -63,41 +63,19 @@ export function estimateTokensConservative(text: string): number {
  * según proveedor y modelo seleccionado.
  */
 export function getModelTokenBudgets(
-  provider: ScriptAiProvider,
+  _provider: ScriptAiProvider,
   model: string
 ): PersuaderModelBudget {
   const m = (model || '').toLowerCase().trim();
 
-  if (provider === 'gemini') {
-    // Gemini 4 Hydrogen incluye thinking tokens dentro de maxOutputTokens
-    if (m.includes('gemini-4')) {
-      return { contextWindowTokens: 1_000_000, maxOutputTokens: 32768 };
-    }
-    if (m.includes('flash') || m.includes('gemini-3') || m.includes('gemini-2.5')) {
-      return { contextWindowTokens: 1_000_000, maxOutputTokens: 32768 };
-    }
-    return { contextWindowTokens: 1_000_000, maxOutputTokens: 16384 };
-  }
-
-  if (provider === 'deepseek') {
-    if (m.includes('reasoner')) {
-      return { contextWindowTokens: 64_000, maxOutputTokens: 16384 };
-    }
-    // deepseek-chat admite 64k-128k de entrada pero tope seguro de 8192 tokens de salida en API chat
-    return { contextWindowTokens: 64_000, maxOutputTokens: 8192 };
-  }
-
-  // OpenAI
-  if (m.includes('gpt-4.1')) {
+  // Gemini 4 Hydrogen incluye thinking tokens dentro de maxOutputTokens
+  if (m.includes('gemini-4')) {
     return { contextWindowTokens: 1_000_000, maxOutputTokens: 32768 };
   }
-  if (/^(o1|o3|o4)\b/.test(m)) {
-    return { contextWindowTokens: 200_000, maxOutputTokens: 32768 };
+  if (m.includes('flash') || m.includes('gemini-3') || m.includes('gemini-2.5')) {
+    return { contextWindowTokens: 1_000_000, maxOutputTokens: 32768 };
   }
-  if (m.includes('gpt-4o')) {
-    return { contextWindowTokens: 128_000, maxOutputTokens: 16384 };
-  }
-  return { contextWindowTokens: 128_000, maxOutputTokens: 16384 };
+  return { contextWindowTokens: 1_000_000, maxOutputTokens: 16384 };
 }
 
 /**
@@ -130,7 +108,7 @@ export function validatePersuaderInputLength(params: {
       contextWindowTokens: budget.contextWindowTokens,
       maxOutputTokens: budget.maxOutputTokens,
       reason: 'context_overflow',
-      warningMessage: `El texto (${estimatedInputTokens.toLocaleString()} tokens est. + sistema y salida) excede la ventana de contexto de ${params.model || params.provider} (~${budget.contextWindowTokens.toLocaleString()} tokens). Cambia a un modelo con mayor contexto (como gpt-4.1 o gemini-3.1-flash-lite) o divide el texto por secciones antes de ejecutar.`,
+      warningMessage: `El texto (${estimatedInputTokens.toLocaleString()} tokens est. + sistema y salida) excede la ventana de contexto de ${params.model || params.provider} (~${budget.contextWindowTokens.toLocaleString()} tokens). Cambia a un modelo con mayor contexto (como gemini-4-hydrogen o gemini-3.1-flash-lite) o divide el texto por secciones antes de ejecutar.`,
     };
   }
 
@@ -143,7 +121,7 @@ export function validatePersuaderInputLength(params: {
       contextWindowTokens: budget.contextWindowTokens,
       maxOutputTokens: budget.maxOutputTokens,
       reason: 'output_limit',
-      warningMessage: `El texto es demasiado largo para la respuesta única de ${params.model || params.provider}: la salida estimada (~${expectedOutputTokens.toLocaleString()} tokens) superaría su límite de salida (~${budget.maxOutputTokens.toLocaleString()} tokens) y podría cortarse. Cambia a un modelo con mayor límite de salida (como gpt-4.1 o gemini-3.1-flash-lite) o procésalo en partes.`,
+      warningMessage: `El texto es demasiado largo para la respuesta única de ${params.model || params.provider}: la salida estimada (~${expectedOutputTokens.toLocaleString()} tokens) superaría su límite de salida (~${budget.maxOutputTokens.toLocaleString()} tokens) y podría cortarse. Cambia a un modelo con mayor límite de salida (como gemini-4-hydrogen o gemini-3.1-flash-lite) o procésalo en partes.`,
     };
   }
 

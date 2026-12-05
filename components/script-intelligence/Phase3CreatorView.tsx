@@ -170,7 +170,7 @@ export function Phase3CreatorView({
 
   // Valores derivados (antes de los handlers para cumplir reglas de React Compiler)
   const effectiveProvider: ScriptAiProvider =
-    providerOverride ?? config?.activeProvider ?? 'openai';
+    providerOverride ?? config?.activeProvider ?? 'gemini';
   const effectiveModel: string =
     modelOverride !== null
       ? modelOverride

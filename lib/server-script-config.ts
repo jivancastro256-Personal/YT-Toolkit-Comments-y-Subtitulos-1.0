@@ -18,8 +18,6 @@ export interface StoredScriptServerConfig {
   activeCustomProviderId?: string | null;
   modelsByProvider: Record<ScriptAiProvider, string>;
   secrets: {
-    openaiApiKey?: string;
-    deepseekApiKey?: string;
     youtubeApiKey?: string;
     geminiApiKey?: string;
   };
@@ -33,8 +31,6 @@ const DEFAULT_CONFIG: StoredScriptServerConfig = {
   activeProvider: 'gemini',
   activeCustomProviderId: null,
   modelsByProvider: {
-    openai: 'gpt-4.1',
-    deepseek: 'deepseek-chat',
     gemini: 'gemini-4-hydrogen',
   },
   secrets: {},
@@ -86,13 +82,15 @@ export function readStoredServerConfig(): StoredScriptServerConfig {
       const raw = fs.readFileSync(CONFIG_FILE, 'utf8');
       const parsed = JSON.parse(raw) as Partial<StoredScriptServerConfig>;
       const merged: StoredScriptServerConfig = {
-        activeProvider: parsed.activeProvider || 'gemini',
+        activeProvider: 'gemini',
         activeCustomProviderId: parsed.activeCustomProviderId ?? null,
         modelsByProvider: {
-          ...DEFAULT_CONFIG.modelsByProvider,
-          ...(parsed.modelsByProvider || {}),
+          gemini: parsed.modelsByProvider?.gemini || DEFAULT_CONFIG.modelsByProvider.gemini,
         },
-        secrets: { ...(parsed.secrets || {}) },
+        secrets: {
+          youtubeApiKey: parsed.secrets?.youtubeApiKey,
+          geminiApiKey: parsed.secrets?.geminiApiKey,
+        },
         customProviders: Array.isArray(parsed.customProviders) ? parsed.customProviders : [],
         defaults: {
           ...DEFAULT_CONFIG.defaults,
@@ -139,15 +137,11 @@ export function getEffectivePromptText(promptId: ScriptPromptId): string {
 }
 
 export function getResolvedServerSecrets(): {
-  openaiApiKey: string;
-  deepseekApiKey: string;
   youtubeApiKey: string;
   geminiApiKey: string;
 } {
   const cfg = readStoredServerConfig();
   return {
-    openaiApiKey: cfg.secrets.openaiApiKey?.trim() || process.env.OPENAI_API_KEY?.trim() || '',
-    deepseekApiKey: cfg.secrets.deepseekApiKey?.trim() || process.env.DEEPSEEK_API_KEY?.trim() || '',
     youtubeApiKey: cfg.secrets.youtubeApiKey?.trim() || process.env.YOUTUBE_API_KEY?.trim() || '',
     geminiApiKey: cfg.secrets.geminiApiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '',
   };
@@ -212,8 +206,6 @@ export function getPublicScriptConfig(): ScriptIntelligencePublicConfig {
     activeCustomProviderId: cfg.activeCustomProviderId ?? null,
     modelsByProvider: cfg.modelsByProvider,
     secretsStatus: {
-      openai: buildSecretStatus(cfg.secrets.openaiApiKey, process.env.OPENAI_API_KEY),
-      deepseek: buildSecretStatus(cfg.secrets.deepseekApiKey, process.env.DEEPSEEK_API_KEY),
       youtube: buildSecretStatus(cfg.secrets.youtubeApiKey, process.env.YOUTUBE_API_KEY),
       gemini: geminiStatus,
       geminiServerConfigured: geminiStatus.configured,
@@ -229,14 +221,10 @@ export interface UpdateScriptConfigInput {
   activeCustomProviderId?: string | null;
   modelsByProvider?: Partial<Record<ScriptAiProvider, string>>;
   secrets?: {
-    openaiApiKey?: string;
-    deepseekApiKey?: string;
     youtubeApiKey?: string;
     geminiApiKey?: string;
   };
   clearSecrets?: {
-    openai?: boolean;
-    deepseek?: boolean;
     youtube?: boolean;
     gemini?: boolean;
   };
@@ -261,14 +249,13 @@ export function updateStoredServerConfig(input: UpdateScriptConfigInput): Script
 
   const next: StoredScriptServerConfig = {
     ...current,
-    activeProvider: input.activeProvider || current.activeProvider,
+    activeProvider: 'gemini',
     activeCustomProviderId:
       input.activeCustomProviderId !== undefined
         ? input.activeCustomProviderId
         : current.activeCustomProviderId ?? null,
     modelsByProvider: {
-      ...current.modelsByProvider,
-      ...(input.modelsByProvider || {}),
+      gemini: input.modelsByProvider?.gemini ?? current.modelsByProvider.gemini,
     },
     secrets: { ...current.secrets },
     customProviders: [...(current.customProviders || [])],
@@ -301,17 +288,9 @@ export function updateStoredServerConfig(input: UpdateScriptConfigInput): Script
     next.defaults.persuaderMaxWordPct = next.defaults.persuaderMinWordPct;
   }
 
-  if (input.clearSecrets?.openai) delete next.secrets.openaiApiKey;
-  if (input.clearSecrets?.deepseek) delete next.secrets.deepseekApiKey;
   if (input.clearSecrets?.youtube) delete next.secrets.youtubeApiKey;
   if (input.clearSecrets?.gemini) delete next.secrets.geminiApiKey;
 
-  if (input.secrets?.openaiApiKey && input.secrets.openaiApiKey.trim()) {
-    next.secrets.openaiApiKey = input.secrets.openaiApiKey.trim();
-  }
-  if (input.secrets?.deepseekApiKey && input.secrets.deepseekApiKey.trim()) {
-    next.secrets.deepseekApiKey = input.secrets.deepseekApiKey.trim();
-  }
   if (input.secrets?.youtubeApiKey && input.secrets.youtubeApiKey.trim()) {
     next.secrets.youtubeApiKey = input.secrets.youtubeApiKey.trim();
   }

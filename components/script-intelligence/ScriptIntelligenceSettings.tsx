@@ -43,18 +43,6 @@ const PROVIDER_META: Array<{
   modelPresets: string[];
 }> = [
   {
-    id: 'openai',
-    label: 'OpenAI (predeterminado)',
-    subtitle: 'API oficial de OpenAI · Máxima precisión estructural',
-    modelPresets: ['gpt-4.1', 'gpt-4.1-mini', 'gpt-4o'],
-  },
-  {
-    id: 'deepseek',
-    label: 'DeepSeek',
-    subtitle: 'API de DeepSeek · Modelos de razonamiento y chat',
-    modelPresets: ['deepseek-chat', 'deepseek-reasoner'],
-  },
-  {
     id: 'gemini',
     label: 'Gemini integrado',
     subtitle: 'SDK @google/genai del servidor · Sin clave adicional en navegador',
@@ -73,15 +61,11 @@ export function ScriptIntelligenceSettings({
   const [modelsByProvider, setModelsByProvider] = useState<Record<ScriptAiProvider, string>>(
     () =>
       config?.modelsByProvider || {
-        openai: 'gpt-4.1',
-        deepseek: 'deepseek-chat',
         gemini: 'gemini-4-hydrogen',
       }
   );
 
   // Inputs transitorios para claves (nunca pre-cargamos el valor real)
-  const [openaiKeyInput, setOpenaiKeyInput] = useState('');
-  const [deepseekKeyInput, setDeepseekKeyInput] = useState('');
   const [youtubeKeyInput, setYoutubeKeyInput] = useState('');
 
   const [defaults, setDefaults] = useState<ScriptDefaultParams>(() => ({
@@ -108,7 +92,7 @@ export function ScriptIntelligenceSettings({
 
   const selectedPrompt = config?.prompts.find((p) => p.id === selectedPromptId);
 
-  const handleSaveGeneral = async (clearTarget?: 'openai' | 'deepseek' | 'youtube') => {
+  const handleSaveGeneral = async (clearTarget?: 'youtube') => {
     setIsSavingGeneral(true);
     setStatusMsg(null);
     try {
@@ -119,8 +103,6 @@ export function ScriptIntelligenceSettings({
       };
 
       const secretsPayload: Record<string, string> = {};
-      if (openaiKeyInput.trim()) secretsPayload.openaiApiKey = openaiKeyInput.trim();
-      if (deepseekKeyInput.trim()) secretsPayload.deepseekApiKey = deepseekKeyInput.trim();
       if (youtubeKeyInput.trim()) secretsPayload.youtubeApiKey = youtubeKeyInput.trim();
       if (Object.keys(secretsPayload).length > 0) {
         payload.secrets = secretsPayload;
@@ -144,8 +126,6 @@ export function ScriptIntelligenceSettings({
       }
 
       onConfigUpdated(data);
-      setOpenaiKeyInput('');
-      setDeepseekKeyInput('');
       setYoutubeKeyInput('');
       setStatusMsg({
         type: 'ok',
@@ -351,87 +331,6 @@ export function ScriptIntelligenceSettings({
           <p className="text-xs text-[#606060] dark:text-[#AAAAAA]">
             Las claves se envían al servidor y nunca regresan al navegador: solo se muestra su estado enmascarado.
           </p>
-
-          {/* OpenAI Key */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
-                Clave de OpenAI
-              </label>
-              {config?.secretsStatus.openai.configured ? (
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
-                    {config.secretsStatus.openai.masked}
-                  </span>
-                  {config.secretsStatus.openai.source === 'stored' && (
-                    <button
-                      type="button"
-                      onClick={() => handleSaveGeneral('openai')}
-                      className="text-[11px] text-rose-600 dark:text-[#FF8983] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-                      title="Eliminar clave de OpenAI guardada"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      <span>Quitar</span>
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <span className="text-[11px] text-[#606060] dark:text-[#717171]">Sin configurar</span>
-              )}
-            </div>
-            <input
-              type="password"
-              value={openaiKeyInput}
-              onChange={(e) => setOpenaiKeyInput(e.target.value)}
-              placeholder={
-                config?.secretsStatus.openai.configured
-                  ? 'Ingresa una nueva clave para reemplazar la guardada'
-                  : 'sk-...'
-              }
-              autoComplete="off"
-              className="w-full rounded-xl border border-[#CCCCCC] dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:border-[#1C62B9] dark:focus:ring-[#1C62B9]"
-            />
-          </div>
-
-          {/* DeepSeek Key */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="font-semibold text-[#0F0F0F] dark:text-[#F1F1F1]">
-                Clave de DeepSeek
-              </label>
-              {config?.secretsStatus.deepseek.configured ? (
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
-                    {config.secretsStatus.deepseek.masked}
-                  </span>
-                  {config.secretsStatus.deepseek.source === 'stored' && (
-                    <button
-                      type="button"
-                      onClick={() => handleSaveGeneral('deepseek')}
-                      className="text-[11px] text-rose-600 dark:text-[#FF8983] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      <span>Quitar</span>
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <span className="text-[11px] text-[#606060] dark:text-[#717171]">Sin configurar</span>
-              )}
-            </div>
-            <input
-              type="password"
-              value={deepseekKeyInput}
-              onChange={(e) => setDeepseekKeyInput(e.target.value)}
-              placeholder={
-                config?.secretsStatus.deepseek.configured
-                  ? 'Ingresa una nueva clave para reemplazar la guardada'
-                  : 'sk-...'
-              }
-              autoComplete="off"
-              className="w-full rounded-xl border border-[#CCCCCC] dark:border-[#303030] bg-neutral-50 dark:bg-[#121212] px-3 py-2 text-xs font-mono text-[#0F0F0F] dark:text-[#F1F1F1] dark:placeholder-[#AAAAAA] focus:outline-none focus:border-[#1C62B9] focus:ring-1 focus:ring-[#1C62B9] dark:focus:border-[#1C62B9] dark:focus:ring-[#1C62B9]"
-            />
-          </div>
 
           {/* YouTube API Key */}
           <div className="space-y-1.5">

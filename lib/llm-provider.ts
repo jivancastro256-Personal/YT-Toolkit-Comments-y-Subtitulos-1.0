@@ -111,7 +111,7 @@ export async function runWithConfiguredProvider(
       });
       return {
         text: res.text,
-        provider: 'openai',
+        provider: 'gemini',
         model: `${custom.name}:${customModel}`,
         finishReason: res.finishReason,
         truncated: res.truncated,
@@ -122,64 +122,10 @@ export async function runWithConfiguredProvider(
   const provider: ScriptAiProvider = req.providerOverride || cfg.activeProvider || 'gemini';
   const configuredModel = (req.modelOverride || cfg.modelsByProvider[provider] || '').trim();
 
-  if (provider === 'openai') {
-    const apiKey = secrets.openaiApiKey;
-    if (!apiKey) {
-      throw new Error(
-        'Falta la clave de OpenAI en Configuración. Agrégala en Configuración de Script Intelligence o cambia el proveedor activo a Gemini integrado / DeepSeek.'
-      );
-    }
-    const model = configuredModel || 'gpt-4.1';
-    const res = await callOpenAiCompatible({
-      endpoint: 'https://api.openai.com/v1/chat/completions',
-      apiKey,
-      model,
-      systemPrompt: req.systemPrompt,
-      userPrompt: req.userPrompt,
-      providerLabel: 'OpenAI',
-      maxOutputTokens: req.maxOutputTokens,
-      signal: req.signal,
-    });
-    return {
-      text: res.text,
-      provider: 'openai',
-      model,
-      finishReason: res.finishReason,
-      truncated: res.truncated,
-    };
-  }
-
-  if (provider === 'deepseek') {
-    const apiKey = secrets.deepseekApiKey;
-    if (!apiKey) {
-      throw new Error(
-        'Falta la clave de DeepSeek en Configuración. Agrégala en Configuración de Script Intelligence o cambia el proveedor activo.'
-      );
-    }
-    const model = configuredModel || 'deepseek-chat';
-    const res = await callOpenAiCompatible({
-      endpoint: 'https://api.deepseek.com/chat/completions',
-      apiKey,
-      model,
-      systemPrompt: req.systemPrompt,
-      userPrompt: req.userPrompt,
-      providerLabel: 'DeepSeek',
-      maxOutputTokens: req.maxOutputTokens,
-      signal: req.signal,
-    });
-    return {
-      text: res.text,
-      provider: 'deepseek',
-      model,
-      finishReason: res.finishReason,
-      truncated: res.truncated,
-    };
-  }
-
-  // Gemini integrado (usa exclusivamente GEMINI_API_KEY del entorno del servidor)
+  // Gemini integrado (usa GEMINI_API_KEY guardada o del entorno del servidor)
   if (!secrets.geminiApiKey) {
     throw new Error(
-      'GEMINI_API_KEY no está configurada en el servidor. Configúrala en Secrets o selecciona OpenAI / DeepSeek.'
+      'GEMINI_API_KEY no está configurada en el servidor. Configúrala en Proveedores IA o agrega un proveedor personalizado.'
     );
   }
 

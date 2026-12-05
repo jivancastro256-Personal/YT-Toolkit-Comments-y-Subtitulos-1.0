@@ -481,7 +481,7 @@ export interface StoredPromptRecord {
 // Tipos para Script Intelligence Studio
 // -------------------------------------------------------------
 
-export type ScriptAiProvider = 'openai' | 'deepseek' | 'gemini';
+export type ScriptAiProvider = 'gemini';
 
 export type ScriptPromptId =
   | '00-prompt-maestro'
@@ -629,8 +629,6 @@ export interface ScriptIntelligencePublicConfig {
   activeCustomProviderId?: string | null;
   modelsByProvider: Record<ScriptAiProvider, string>;
   secretsStatus: {
-    openai: ScriptSecretMaskStatus;
-    deepseek: ScriptSecretMaskStatus;
     youtube: ScriptSecretMaskStatus;
     gemini: ScriptSecretMaskStatus;
     geminiServerConfigured: boolean;

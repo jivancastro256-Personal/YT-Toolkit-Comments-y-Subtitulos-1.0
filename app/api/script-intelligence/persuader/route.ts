@@ -12,7 +12,7 @@ import { ScriptAiProvider } from '@/lib/types';
 
 export const maxDuration = 180;
 
-const VALID_PROVIDERS: ScriptAiProvider[] = ['openai', 'deepseek', 'gemini'];
+const VALID_PROVIDERS: ScriptAiProvider[] = ['gemini'];
 
 interface PersuaderRequestBody {
   inputText?: string;
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
     const provider: ScriptAiProvider =
       body.providerOverride && VALID_PROVIDERS.includes(body.providerOverride)
         ? body.providerOverride
-        : cfg.activeProvider || 'openai';
+        : cfg.activeProvider || 'gemini';
 
     const model = (
       body.modelOverride?.trim() ||

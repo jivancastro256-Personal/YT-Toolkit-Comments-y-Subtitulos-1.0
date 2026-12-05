@@ -12,7 +12,7 @@ import { ScriptAiProvider } from '@/lib/types';
 
 export const maxDuration = 180;
 
-const VALID_PROVIDERS: ScriptAiProvider[] = ['openai', 'deepseek', 'gemini'];
+const VALID_PROVIDERS: ScriptAiProvider[] = ['gemini'];
 
 interface AvatarRequestBody {
   inputText?: string;
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
     const provider: ScriptAiProvider =
       body.providerOverride && VALID_PROVIDERS.includes(body.providerOverride)
         ? body.providerOverride
-        : cfg.activeProvider || 'openai';
+        : cfg.activeProvider || 'gemini';
 
     const model = (
       body.modelOverride?.trim() ||
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
     if (estSystemTokens + estInputTokens + reservedOutputTokens > budget.contextWindowTokens * 0.96) {
       return NextResponse.json(
         {
-          error: `El guion (${estInputTokens.toLocaleString()} tokens est.) más el prompt de sistema supera la ventana de contexto de ${model || provider} (~${budget.contextWindowTokens.toLocaleString()} tokens). Cambia a un modelo con mayor contexto como gpt-4.1 o gemini-3.1-flash-lite.`,
+          error: `El guion (${estInputTokens.toLocaleString()} tokens est.) más el prompt de sistema supera la ventana de contexto de ${model || provider} (~${budget.contextWindowTokens.toLocaleString()} tokens). Cambia a un modelo con mayor contexto como gemini-4-hydrogen o gemini-3.1-flash-lite.`,
         },
         { status: 400 }
       );

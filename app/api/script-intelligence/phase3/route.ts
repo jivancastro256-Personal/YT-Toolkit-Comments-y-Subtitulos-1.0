@@ -14,7 +14,7 @@ import { ScriptAiProvider } from '@/lib/types';
 
 export const maxDuration = 180;
 
-const VALID_PROVIDERS: ScriptAiProvider[] = ['openai', 'deepseek', 'gemini'];
+const VALID_PROVIDERS: ScriptAiProvider[] = ['gemini'];
 
 interface Phase3RequestBody {
   mode?: 'full' | 'polish_only';
