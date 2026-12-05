@@ -38,8 +38,19 @@ const nextConfig: NextConfig = {
     ],
   },
   output: 'standalone',
+  outputFileTracingExcludes: {
+    '*': [
+      './public/assets/aistudio/**/*.png',
+      './public/assets/aistudio/**/*.html',
+      './public/assets/aistudio/**/*.webp',
+      './android/**',
+    ],
+  },
+  experimental: {
+    webpackMemoryOptimizations: true,
+    cpus: 1,
+  },
   serverExternalPackages: ['youtubei.js'],
-  transpilePackages: ['motion'],
   webpack: (config, {dev}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.
     // Do not modify—file watching is disabled to prevent flickering during agent edits.
