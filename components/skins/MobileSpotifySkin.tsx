@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
+  ChevronUp,
   Copy,
   FastForward,
   Languages,
@@ -289,6 +290,7 @@ export function MobileSpotifySkin({
   const [isLyricsOpen, setIsLyricsOpen] = useState(false);
   const [isTimerOpen, setIsTimerOpen] = useState(false);
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
+  const [isLyricsPreviewCollapsed, setIsLyricsPreviewCollapsed] = useState(false);
 
   // Sleep Timer state (minutes or 'end_of_track')
   const [sleepTimerEndsAt, setSleepTimerEndsAt] = useState<number | null>(null);
@@ -1180,8 +1182,8 @@ export function MobileSpotifySkin({
           isFullscreenView
             ? 'absolute inset-0 z-30 bg-black overflow-hidden pointer-events-auto'
             : isMinimized
-            ? 'absolute left-4 bottom-[15px] z-30 w-[68px] h-[46px] rounded-md overflow-hidden bg-black shadow-md pointer-events-auto'
-            : 'absolute top-[52px] left-1/2 -translate-x-1/2 z-20 w-[min(78vw,33dvh,300px)] h-[min(78vw,33dvh,300px)] rounded-xl bg-black overflow-hidden shadow-[0_18px_42px_rgba(0,0,0,0.48)] pointer-events-auto'
+            ? 'absolute left-3.5 bottom-[15px] z-30 w-[76px] h-[44px] rounded-md overflow-hidden bg-black shadow-md pointer-events-auto'
+            : 'absolute top-[48px] left-0 right-0 z-20 aspect-video bg-black overflow-hidden pointer-events-auto'
         }
       >
         <div
@@ -1399,7 +1401,7 @@ export function MobileSpotifySkin({
       {!isFullscreenView && !isMinimized && (
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden justify-between">
           {/* 1. Cabecera: v minimizar | Reproduciendo desde ... | ⋮ */}
-          <div className="h-[52px] shrink-0 px-3 flex items-center justify-between gap-2">
+          <div className="h-[48px] shrink-0 px-3 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setMinimizedState(true)}
@@ -1430,307 +1432,344 @@ export function MobileSpotifySkin({
             </button>
           </div>
 
-          {/* 2. Reserva exacta para el cuadro central del video en vivo */}
-          <div className="h-[min(78vw,33dvh,300px)] shrink-0 pointer-events-none" />
+          {/* 2. Reserva exacta para el video 16:9 a lo ancho completo sin márgenes */}
+          <div className="w-full aspect-video shrink-0 pointer-events-none" />
 
-          {/* 3. Zona media-inferior: Letra activa + Info + Barra + Controles + Utilidades */}
-          <div className="flex-1 min-h-0 flex flex-col justify-evenly px-5 pt-2 pb-1">
-            {/* Línea sincronizada en vivo debajo del cuadro del video */}
-            <button
-              type="button"
-              onClick={() => setIsLyricsOpen(true)}
-              className="w-full text-left min-h-[38px] flex items-center cursor-pointer group"
-            >
-              {isLoadingTranscript ? (
-                <span className="text-[14px] text-white/60 italic truncate">
-                  Cargando letra sincronizada...
-                </span>
-              ) : activeLyricText ? (
-                <p className="text-[15px] sm:text-[16px] font-bold text-white leading-snug line-clamp-2 group-hover:underline">
-                  {activeLyricText}
-                </p>
-              ) : hasNoCaptions ? (
-                <span className="text-[13px] text-white/55 truncate">
-                  Letra no disponible para este video
-                </span>
-              ) : (
-                <span className="text-[13px] text-white/60 truncate">
-                  Toca para abrir la transcripción
-                </span>
-              )}
-            </button>
+          {/* 3. Zona inferior desplazable: Letra activa + Info + Controles + Paletas + Vista previa plegable */}
+          <div className="flex-1 min-h-0 flex flex-col justify-between overflow-y-auto overscroll-y-contain">
+            <div className="px-5 pt-2.5 pb-1 space-y-2.5 shrink-0">
+              {/* Línea sincronizada en vivo debajo del video */}
+              <button
+                type="button"
+                onClick={() => setIsLyricsOpen(true)}
+                className="w-full text-left min-h-[28px] flex items-center cursor-pointer group"
+              >
+                {isLoadingTranscript ? (
+                  <span className="text-[13px] text-white/60 italic truncate">
+                    Cargando letra sincronizada...
+                  </span>
+                ) : activeLyricText ? (
+                  <p className="text-[14px] sm:text-[15px] font-bold text-white leading-snug line-clamp-2 group-hover:underline">
+                    {activeLyricText}
+                  </p>
+                ) : hasNoCaptions ? (
+                  <span className="text-[12px] text-white/55 truncate">
+                    Letra no disponible para este video
+                  </span>
+                ) : (
+                  <span className="text-[12px] text-white/60 truncate">
+                    Toca para abrir la transcripción
+                  </span>
+                )}
+              </button>
 
-            {/* Título, canal y botón circular (+) */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <h1 className="text-[19px] sm:text-[21px] font-bold text-white leading-tight truncate">
-                  {title}
-                </h1>
+              {/* Título, canal y botón circular (+) */}
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-[18px] sm:text-[20px] font-bold text-white leading-tight truncate">
+                    {title}
+                  </h1>
+                  <button
+                    type="button"
+                    onClick={handleOpenVideoChannel}
+                    disabled={!onOpenChannel}
+                    className={`mt-0.5 text-[13px] text-white/75 truncate max-w-full block ${
+                      onOpenChannel ? 'hover:text-white cursor-pointer text-left' : ''
+                    }`}
+                  >
+                    {channelTitle}
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={handleOpenVideoChannel}
-                  disabled={!onOpenChannel}
-                  className={`mt-0.5 text-[14px] text-white/75 truncate max-w-full block ${
-                    onOpenChannel ? 'hover:text-white cursor-pointer text-left' : ''
-                  }`}
+                  onClick={onOpenPlaylistModal}
+                  aria-label="Añadir a lista de reproducción"
+                  title="Añadir a lista"
+                  className="flex h-11 w-11 items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
                 >
-                  {channelTitle}
+                  <span
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors ${
+                      isFavorite
+                        ? 'bg-[#1ED760] border-[#1ED760] text-[#121212]'
+                        : 'border-white/85 text-white hover:border-white'
+                    }`}
+                  >
+                    {isFavorite ? (
+                      <Check className="h-4 w-4 stroke-[3]" />
+                    ) : (
+                      <Plus className="h-4 w-4 stroke-[2.5]" />
+                    )}
+                  </span>
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={onOpenPlaylistModal}
-                aria-label="Añadir a lista de reproducción"
-                title="Añadir a lista"
-                className="flex h-11 w-11 items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
-              >
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors ${
-                    isFavorite
-                      ? 'bg-[#1ED760] border-[#1ED760] text-[#121212]'
-                      : 'border-white/85 text-white hover:border-white'
-                  }`}
-                >
-                  {isFavorite ? <Check className="h-4 w-4 stroke-[3]" /> : <Plus className="h-4 w-4 stroke-[2.5]" />}
-                </span>
-              </button>
-            </div>
-
-            {/* Barra de progreso + tiempos */}
-            <div className="space-y-1">
-              <div className="relative w-full h-6 flex items-center">
-                <div className="w-full h-[3.5px] rounded-full bg-white/25 overflow-hidden">
+              {/* Barra de progreso + tiempos */}
+              <div className="space-y-0.5">
+                <div className="relative w-full h-6 flex items-center">
+                  <div className="w-full h-[3.5px] rounded-full bg-white/25 overflow-hidden">
+                    <div
+                      className="h-full bg-white transition-[width] duration-150"
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
                   <div
-                    className="h-full bg-white transition-[width] duration-150"
-                    style={{ width: `${progressPercent}%` }}
+                    className="pointer-events-none absolute h-3 w-3 -ml-1.5 rounded-full bg-white shadow"
+                    style={{ left: `${progressPercent}%` }}
+                  />
+                  <input
+                    type="range"
+                    min={0}
+                    max={effectiveDurationSec > 0 ? effectiveDurationSec : 100}
+                    step={1}
+                    value={
+                      effectiveDurationSec > 0 ? Math.min(effectiveDurationSec, displayTimeSec) : 0
+                    }
+                    disabled={effectiveDurationSec <= 0}
+                    onMouseDown={() => setIsScrubbing(true)}
+                    onTouchStart={() => setIsScrubbing(true)}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setScrubTimeSec(val);
+                      setCurrentTimeSec(val);
+                    }}
+                    onMouseUp={(e) => {
+                      const val = Number((e.target as HTMLInputElement).value);
+                      ytPlayerRef.current?.seekTo?.(val, true);
+                      setIsScrubbing(false);
+                    }}
+                    onTouchEnd={(e) => {
+                      const val = Number((e.target as HTMLInputElement).value);
+                      ytPlayerRef.current?.seekTo?.(val, true);
+                      setIsScrubbing(false);
+                    }}
+                    aria-label="Posición del video"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   />
                 </div>
-                <div
-                  className="pointer-events-none absolute h-3 w-3 -ml-1.5 rounded-full bg-white shadow"
-                  style={{ left: `${progressPercent}%` }}
-                />
-                <input
-                  type="range"
-                  min={0}
-                  max={effectiveDurationSec > 0 ? effectiveDurationSec : 100}
-                  step={1}
-                  value={
-                    effectiveDurationSec > 0 ? Math.min(effectiveDurationSec, displayTimeSec) : 0
-                  }
-                  disabled={effectiveDurationSec <= 0}
-                  onMouseDown={() => setIsScrubbing(true)}
-                  onTouchStart={() => setIsScrubbing(true)}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setScrubTimeSec(val);
-                    setCurrentTimeSec(val);
-                  }}
-                  onMouseUp={(e) => {
-                    const val = Number((e.target as HTMLInputElement).value);
-                    ytPlayerRef.current?.seekTo?.(val, true);
-                    setIsScrubbing(false);
-                  }}
-                  onTouchEnd={(e) => {
-                    const val = Number((e.target as HTMLInputElement).value);
-                    ytPlayerRef.current?.seekTo?.(val, true);
-                    setIsScrubbing(false);
-                  }}
-                  aria-label="Posición del video"
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
+
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-white/70">
+                  <span>{formatTimeMMSS(displayTimeSec)}</span>
+                  <span>{formatTimeMMSS(effectiveDurationSec)}</span>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-white/70">
-                <span>{formatTimeMMSS(displayTimeSec)}</span>
-                <span>{formatTimeMMSS(effectiveDurationSec)}</span>
-              </div>
-            </div>
-
-            {/* Controles centrales de transporte */}
-            <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={handleToggleShuffle}
-                aria-label="Modo aleatorio"
-                title="Al azar"
-                className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-              >
-                <Shuffle
-                  className={`h-5 w-5 ${isShuffled ? 'text-[#1ED760]' : 'text-white/80'}`}
-                />
-                {isShuffled && (
-                  <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#1ED760]" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handlePrevTrack}
-                aria-label="Anterior"
-                title="Anterior"
-                className="flex h-12 w-12 items-center justify-center rounded-full text-white hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-              >
-                <SkipBack className="h-7 w-7 fill-current" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleTogglePlayPause}
-                aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
-                title={isPlaying ? 'Pausar' : 'Reproducir'}
-                className="flex h-[58px] w-[58px] items-center justify-center rounded-full bg-white text-[#121212] shadow-xl hover:scale-[1.03] active:scale-95 transition-transform cursor-pointer"
-              >
-                {isPlaying ? (
-                  <Pause className="h-7 w-7 fill-current" />
-                ) : (
-                  <Play className="h-7 w-7 fill-current ml-0.5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleNextTrack}
-                disabled={displayQueue.length <= 1}
-                aria-label="Siguiente"
-                title="Siguiente"
-                className="flex h-12 w-12 items-center justify-center rounded-full text-white hover:bg-white/10 disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
-              >
-                <SkipForward className="h-7 w-7 fill-current" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsTimerOpen(true)}
-                aria-label="Temporizador de apagado"
-                title="Temporizador"
-                className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-              >
-                <Timer className={`h-5 w-5 ${sleepActive ? 'text-[#1ED760]' : 'text-white/85'}`} />
-                {sleepRemainingText && (
-                  <span className="absolute -bottom-0.5 rounded bg-black/75 px-1 text-[9px] font-mono font-bold text-[#1ED760]">
-                    {sleepRemainingText}
-                  </span>
-                )}
-                {!sleepRemainingText && sleepAtEndOfTrack && (
-                  <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#1ED760]" />
-                )}
-              </button>
-            </div>
-
-            {/* Fila inferior de utilidades: Paleta de colores (izquierda) | Compartir + Cola (derecha) */}
-            <div className="flex items-center justify-between pt-0.5">
-              <button
-                type="button"
-                onClick={() => setIsPaletteOpen(true)}
-                aria-label="Cambiar paleta de colores"
-                title="Cambiar paleta de colores"
-                className="flex h-11 items-center gap-2 rounded-full px-2 -ml-2 text-white/90 hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-              >
-                <Palette className="h-5 w-5" />
-                <span
-                  className="h-3 w-3 rounded-full border border-white/60 shadow-xs"
-                  style={{ backgroundColor: activePalette.swatchHex }}
-                />
-              </button>
-
-              <div className="flex items-center gap-1">
+              {/* Controles centrales de transporte */}
+              <div className="flex items-center justify-between">
                 <button
                   type="button"
-                  onClick={onCopyVideoLink}
-                  aria-label="Compartir o copiar enlace"
-                  title="Copiar enlace"
-                  className="flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                  onClick={handleToggleShuffle}
+                  aria-label="Modo aleatorio"
+                  title="Al azar"
+                  className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
                 >
-                  {copiedVideoLink ? (
-                    <Check className="h-5 w-5 text-[#1ED760]" />
-                  ) : (
-                    <Share2 className="h-5 w-5" />
+                  <Shuffle
+                    className={`h-5 w-5 ${isShuffled ? 'text-[#1ED760]' : 'text-white/80'}`}
+                  />
+                  {isShuffled && (
+                    <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#1ED760]" />
                   )}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setIsQueueOpen(true)}
-                  aria-label="Abrir cola de reproducción"
-                  title="Cola de reproducción"
-                  className="flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                  onClick={handlePrevTrack}
+                  aria-label="Anterior"
+                  title="Anterior"
+                  className="flex h-12 w-12 items-center justify-center rounded-full text-white hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
                 >
-                  <ListMusic className="h-5 w-5" />
+                  <SkipBack className="h-7 w-7 fill-current" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleTogglePlayPause}
+                  aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
+                  title={isPlaying ? 'Pausar' : 'Reproducir'}
+                  className="flex h-[56px] w-[56px] items-center justify-center rounded-full bg-white text-[#121212] shadow-xl hover:scale-[1.03] active:scale-95 transition-transform cursor-pointer"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-7 w-7 fill-current" />
+                  ) : (
+                    <Play className="h-7 w-7 fill-current ml-0.5" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleNextTrack}
+                  disabled={displayQueue.length <= 1}
+                  aria-label="Siguiente"
+                  title="Siguiente"
+                  className="flex h-12 w-12 items-center justify-center rounded-full text-white hover:bg-white/10 disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
+                >
+                  <SkipForward className="h-7 w-7 fill-current" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsTimerOpen(true)}
+                  aria-label="Temporizador de apagado"
+                  title="Temporizador"
+                  className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                >
+                  <Timer className={`h-5 w-5 ${sleepActive ? 'text-[#1ED760]' : 'text-white/85'}`} />
+                  {sleepRemainingText && (
+                    <span className="absolute -bottom-0.5 rounded bg-black/75 px-1 text-[9px] font-mono font-bold text-[#1ED760]">
+                      {sleepRemainingText}
+                    </span>
+                  )}
+                  {!sleepRemainingText && sleepAtEndOfTrack && (
+                    <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[#1ED760]" />
+                  )}
                 </button>
               </div>
-            </div>
-          </div>
 
-          {/* 4. Tarjeta inferior: "Vista previa de la letra" con botón Traducir */}
-          <div className="px-3.5 pb-3 pt-1 shrink-0">
-            <div
-              onClick={() => setIsLyricsOpen(true)}
-              style={{ backgroundColor: activePalette.lyricsBg }}
-              className="rounded-2xl px-4 pt-3 pb-3.5 shadow-xl border border-white/10 cursor-pointer active:brightness-105 transition-all"
-            >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="text-[14px] font-bold text-white">
-                  Vista previa de la letra
-                </span>
-
-                <div
-                  className="flex items-center gap-1"
-                  onClick={(e) => e.stopPropagation()}
+              {/* Fila inferior de utilidades: Paletas (izquierda) | Compartir + Cola (derecha) */}
+              <div className="flex items-center justify-between pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setIsPaletteOpen(true)}
+                  aria-label="Cambiar paleta de colores"
+                  title="Cambiar paleta de colores"
+                  className="flex h-11 items-center gap-2 rounded-full px-3 -ml-2 bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-all cursor-pointer"
                 >
+                  <Palette className="h-4.5 w-4.5" />
+                  <span
+                    className="h-3 w-3 rounded-full border border-white/70 shadow-xs"
+                    style={{ backgroundColor: activePalette.swatchHex }}
+                  />
+                  <span className="text-[11px] font-semibold">Paletas</span>
+                </button>
+
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => void handleToggleTranslateLyrics()}
-                    disabled={segments.length === 0 || isTranslating}
-                    aria-label="Traducir letra a español"
-                    title={isTranslatedToEs ? 'Ver idioma original' : 'Traducir a español'}
-                    className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer disabled:opacity-40 ${
-                      isTranslatedToEs
-                        ? 'bg-white text-[#121212]'
-                        : 'bg-black/25 hover:bg-black/40 text-white'
-                    }`}
+                    onClick={onCopyVideoLink}
+                    aria-label="Compartir o copiar enlace"
+                    title="Copiar enlace"
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
                   >
-                    {isTranslating ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                    {copiedVideoLink ? (
+                      <Check className="h-5 w-5 text-[#1ED760]" />
                     ) : (
-                      <Languages className="h-4 w-4" />
+                      <Share2 className="h-5 w-5" />
                     )}
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setIsLyricsOpen(true)}
-                    aria-label="Ampliar letra"
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-black/25 hover:bg-black/40 text-white cursor-pointer"
+                    onClick={() => setIsQueueOpen(true)}
+                    aria-label="Abrir cola de reproducción"
+                    title="Cola de reproducción"
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
                   >
-                    <Maximize2 className="h-4 w-4" />
+                    <ListMusic className="h-5 w-5" />
                   </button>
                 </div>
               </div>
+            </div>
 
-              {isLoadingTranscript ? (
-                <p className="text-[13px] font-semibold text-white/75 line-clamp-2">
-                  Extrayendo transcripción en el idioma original...
-                </p>
-              ) : previewIndices.length > 0 ? (
-                <div className="space-y-0.5 max-h-[54px] overflow-hidden">
-                  {previewIndices.slice(0, 2).map((segIdx, offset) => (
-                    <p
-                      key={`${segments[segIdx]?.start}-${segIdx}`}
-                      className={`text-[14px] font-bold leading-snug truncate ${
-                        offset === 0 ? 'text-white' : 'text-white/65'
-                      }`}
-                    >
-                      {getSegmentText(segIdx)}
-                    </p>
-                  ))}
+            {/* 4. Tarjeta inferior plegable: "Vista previa de la letra" */}
+            <div className="px-3.5 pb-3 pt-1 shrink-0">
+              {isLyricsPreviewCollapsed ? (
+                <div className="flex justify-center pt-1 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsLyricsPreviewCollapsed(false)}
+                    style={{ backgroundColor: activePalette.lyricsBg }}
+                    aria-label="Mostrar vista previa de la letra"
+                    title="Mostrar vista previa de la letra"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/20 px-5 py-2 text-xs font-bold text-white shadow-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer min-h-[40px]"
+                  >
+                    <ChevronUp className="h-4.5 w-4.5" />
+                    <span>Letra</span>
+                  </button>
                 </div>
               ) : (
-                <p className="text-[13px] font-medium text-white/70">
-                  {hasNoCaptions
-                    ? 'Este video no tiene subtítulos disponibles.'
-                    : 'Toca aquí para ver las opciones de letra.'}
-                </p>
+                <div
+                  onClick={() => setIsLyricsOpen(true)}
+                  style={{ backgroundColor: activePalette.lyricsBg }}
+                  className="rounded-2xl px-4 pt-2.5 pb-3 shadow-xl border border-white/10 cursor-pointer active:brightness-105 transition-all"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsLyricsPreviewCollapsed(true);
+                        }}
+                        aria-label="Ocultar vista previa de la letra"
+                        title="Ocultar letra"
+                        className="flex h-9 w-9 -ml-1.5 items-center justify-center rounded-full bg-black/25 hover:bg-black/45 text-white cursor-pointer shrink-0"
+                      >
+                        <ChevronDown className="h-4.5 w-4.5" />
+                      </button>
+                      <span className="text-[13.5px] font-bold text-white truncate">
+                        Vista previa de la letra
+                      </span>
+                    </div>
+
+                    <div
+                      className="flex items-center gap-1 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleTranslateLyrics()}
+                        disabled={segments.length === 0 || isTranslating}
+                        aria-label="Traducir letra a español"
+                        title={isTranslatedToEs ? 'Ver idioma original' : 'Traducir a español'}
+                        className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer disabled:opacity-40 ${
+                          isTranslatedToEs
+                            ? 'bg-white text-[#121212]'
+                            : 'bg-black/25 hover:bg-black/40 text-white'
+                        }`}
+                      >
+                        {isTranslating ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Languages className="h-4 w-4" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsLyricsOpen(true)}
+                        aria-label="Ampliar letra"
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-black/25 hover:bg-black/40 text-white cursor-pointer"
+                      >
+                        <Maximize2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isLoadingTranscript ? (
+                    <p className="text-[13px] font-semibold text-white/75 line-clamp-2">
+                      Extrayendo transcripción en el idioma original...
+                    </p>
+                  ) : previewIndices.length > 0 ? (
+                    <div className="space-y-0.5 max-h-[48px] overflow-hidden">
+                      {previewIndices.slice(0, 2).map((segIdx, offset) => (
+                        <p
+                          key={`${segments[segIdx]?.start}-${segIdx}`}
+                          className={`text-[13.5px] font-bold leading-snug truncate ${
+                            offset === 0 ? 'text-white' : 'text-white/65'
+                          }`}
+                        >
+                          {getSegmentText(segIdx)}
+                        </p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[12.5px] font-medium text-white/70">
+                      {hasNoCaptions
+                        ? 'Este video no tiene subtítulos disponibles.'
+                        : 'Toca aquí para ver las opciones de letra.'}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -1780,7 +1819,7 @@ export function MobileSpotifySkin({
           onMouseLeave={() => {
             if (isDraggingSwipe) handleMiniSwipeEnd();
           }}
-          className="relative z-20 mx-2 mb-2 h-[64px] rounded-xl pointer-events-auto border border-white/12 shadow-[0_10px_30px_rgba(0,0,0,0.45)] flex items-center pl-[84px] pr-1.5 text-white select-none touch-pan-y overflow-hidden"
+          className="relative z-20 mx-2 mb-2 h-[64px] rounded-xl pointer-events-auto border border-white/12 shadow-[0_10px_30px_rgba(0,0,0,0.45)] flex items-center pl-[94px] pr-1.5 text-white select-none touch-pan-y overflow-hidden"
         >
           <button
             type="button"
